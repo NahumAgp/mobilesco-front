@@ -32,6 +32,7 @@ export default function ComprasPage() {
   const puedeGestionarCompra = hasPermission(user, "ACTION_PURCHASES_CREATE");
   const puedeEliminarCompra = hasPermission(user, "ACTION_PURCHASES_DELETE");
   const puedeVerAbastecimiento = hasPermission(user, "VIEW_ASSISTED_PROCUREMENT");
+  const puedeVerFacturasXml = hasPermission(user, "VIEW_CFDI_INVOICES");
 
   const [toastMessage, setToastMessage] = useState("");
   const [toastType, setToastType] = useState("success");
@@ -203,6 +204,15 @@ export default function ComprasPage() {
               >
                 <i className="bi bi-stars me-2" aria-hidden="true"></i>
                 Abastecimiento asistido
+              </button>
+            )}
+            {puedeVerFacturasXml && (
+              <button
+                className="btn btn-outline-primary"
+                onClick={() => navigate("/compras/facturas")}
+              >
+                <i className="bi bi-filetype-xml me-2" aria-hidden="true"></i>
+                Facturas XML
               </button>
             )}
             <button

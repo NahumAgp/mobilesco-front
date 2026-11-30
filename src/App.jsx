@@ -70,6 +70,9 @@ const ComprasFormPage = lazy(() => import("./modules/compras/pages/CompraFormPag
 const CuentasPorPagarPage = lazy(() => import("./modules/compras/pages/CuentasPorPagarPage.jsx"));
 const CuentaPorPagarDetallePage = lazy(() => import("./modules/compras/pages/CuentaPorPagarDetallePage.jsx"));
 const CompraDetallePage = lazy(() => import("./modules/compras/pages/CompraDetallePage.jsx"));
+const FacturasCfdiPage = lazy(() => import("./modules/compras/pages/FacturasCfdiPage.jsx"));
+const FacturaCfdiDetallePage = lazy(() => import("./modules/compras/pages/FacturaCfdiDetallePage.jsx"));
+const EquivalenciasCfdiPage = lazy(() => import("./modules/compras/pages/EquivalenciasCfdiPage.jsx"));
 const KardexPage = lazy(() => import("./modules/kardex/pages/KardexPage"));
 const ProductosCompletosPage = lazy(() => import("./modules/productos/pages/ProductosCompletos/ProductosCompletosPage.jsx"));
 const ProductoCatalogoPage = lazy(() => import("./modules/productos/pages/Productos/ProductoCatalogoPage.jsx"));
@@ -262,6 +265,9 @@ export default function App() {
          {/* Compras */}
         <Route path="/compras" element={withPermission(<ComprasPage />, "VIEW_PURCHASES")} />
         <Route path="/compras/abastecimiento" element={withPermission(<AbastecimientoAsistidoPage />, "VIEW_ASSISTED_PROCUREMENT")} />
+        <Route path="/compras/facturas" element={withPermission(<FacturasCfdiPage />, "VIEW_CFDI_INVOICES")} />
+        <Route path="/compras/facturas/equivalencias" element={withPermission(<EquivalenciasCfdiPage />, "VIEW_CFDI_INVOICES")} />
+        <Route path="/compras/facturas/:id" element={withPermission(<FacturaCfdiDetallePage />, "VIEW_CFDI_INVOICES")} />
         <Route path="/compras/cuentas-por-pagar" element={withPermission(<CuentasPorPagarPage />, "VIEW_ACCOUNTS_PAYABLE")} />
         <Route path="/compras/cuentas-por-pagar/:id" element={withPermission(<CuentaPorPagarDetallePage />, ["VIEW_ACCOUNTS_PAYABLE", "ACTION_ACCOUNTS_PAYABLE_EDIT"])} />
         <Route path="/compras/nueva" element={withPermission(<ComprasFormPage />, ["VIEW_PURCHASES", "ACTION_PURCHASES_CREATE"])} />
