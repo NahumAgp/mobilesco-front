@@ -560,6 +560,10 @@
 .catalogo-add-product-info { display: grid; align-content: center; gap: 4px; padding: 1px 2px 5px; }
 .catalogo-add-product-info > small { color: #bd713c; font-size: .74rem; font-weight: 850; letter-spacing: .07em; }
 .catalogo-add-product-info h3 { margin: 0; color: #24463f; font-size: 1.45rem; font-weight: 850; }
+.catalogo-add-product-title { display: flex; align-items: center; gap: 10px; }
+.catalogo-add-edit { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border: 1px solid #d7e2dd; border-radius: 50%; background: #fff; color: #24463f; font-size: 1rem; cursor: pointer; }
+.catalogo-add-edit:hover { background: #24463f; border-color: #24463f; color: #fff; }
+.catalogo-add-edit:focus-visible { outline: 2px solid #bd713c; outline-offset: 2px; }
 .catalogo-add-product-info p { margin: 0; color: #667770; font-size: .91rem; line-height: 1.5; }
 .catalogo-add-product-info > span { color: #31594d; font-size: .84rem; font-weight: 750; }
 

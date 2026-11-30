@@ -451,6 +451,8 @@ function CatalogoAgregarModal({ modelo, initialProduct, onClose, onAdd, validand
   const [costoEstado, setCostoEstado] = useState({ productoId: null, costo: null, error: "" });
   const [errorAgregar, setErrorAgregar] = useState("");
   const [agregando, setAgregando] = useState(false);
+  const navigate = useNavigate();
+  const puedeVerCostos = hasPermission(getUser(), "VIEW_PRODUCTS");
   const productos = useMemo(() => modelo?.productos || [], [modelo?.productos]);
   const productoId = getProductoId(productoSeleccionado);
   // El costo pertenece al producto que lo pidio; mientras no coincida, se esta validando.
@@ -539,7 +541,20 @@ function CatalogoAgregarModal({ modelo, initialProduct, onClose, onAdd, validand
           <div className="catalogo-add-product-details">
             <div className="catalogo-add-product-info">
               <small>{getTexto(productoSeleccionado?.sku, "MODELO MOBILESCO")}</small>
-              <h3>{getTexto(productoSeleccionado?.nombre, modelo.modelo)}</h3>
+              <div className="catalogo-add-product-title">
+                <h3>{getTexto(productoSeleccionado?.nombre, modelo.modelo)}</h3>
+                {puedeVerCostos && productoId && (
+                  <button
+                    type="button"
+                    className="catalogo-add-edit"
+                    aria-label="Editar en la hoja de costos"
+                    title="Editar en la hoja de costos"
+                    onClick={() => navigate(`/productos/${productoId}/hoja-costos`)}
+                  >
+                    <i className="bi bi-pencil" aria-hidden="true"></i>
+                  </button>
+                )}
+              </div>
               <p>{getTexto(productoSeleccionado?.descripcionCorta, productoSeleccionado?.descripcion, "Selecciona las características de tu producto.")}</p>
               <span>{[getAtributo(productoSeleccionado, "material").nombre, getAtributo(productoSeleccionado, "nivel").nombre, getAtributo(productoSeleccionado, "color").nombre].filter((item) => item && !item.startsWith("Sin ")).join(" · ")}</span>
             </div>
