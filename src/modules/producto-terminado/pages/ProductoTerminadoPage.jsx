@@ -11,15 +11,15 @@ const cantidad = (value) => new Intl.NumberFormat("es-MX", { maximumFractionDigi
 export default function ProductoTerminadoPage() {
   const [busqueda, setBusqueda] = usePersistedState("producto-terminado:busqueda", "");
   const texto = useDebouncedValue(busqueda, 350);
-  const [items, setItems] = useState([]);
-  const [cargando, setCargando] = useState(true);
-  const [error, setError] = useState("");
+  // Resultado ligado a la busqueda que lo produjo: "cargando" se deriva sin setState en el efecto.
+  const [resultado, setResultado] = useState({ texto: null, items: [], error: "" });
+  const { items, error } = resultado;
+  const cargando = resultado.texto !== texto;
   useEffect(() => {
     let activa = true;
-    setCargando(true);
-    listarProductoTerminado({ busqueda: texto, size: 100 }).then((data) => { if (activa) { setItems(data.content || []); setError(""); } })
-      .catch((e) => activa && setError(e.message || "No fue posible cargar el inventario"))
-      .finally(() => activa && setCargando(false));
+    listarProductoTerminado({ busqueda: texto, size: 100 })
+      .then((data) => { if (activa) setResultado({ texto, items: data.content || [], error: "" }); })
+      .catch((e) => { if (activa) setResultado((r) => ({ texto, items: r.items, error: e.message || "No fue posible cargar el inventario" })); });
     return () => { activa = false; };
   }, [texto]);
   const totales = items.reduce((a, i) => ({ existencia: a.existencia + Number(i.existencia || 0), reservado: a.reservado + Number(i.reservado || 0), disponible: a.disponible + Number(i.disponible || 0) }), { existencia: 0, reservado: 0, disponible: 0 });

@@ -448,13 +448,16 @@ function CatalogoAgregarModal({ modelo, initialProduct, onClose, onAdd, validand
   const [cantidad, setCantidad] = useState("0");
   const [errorCantidad, setErrorCantidad] = useState("");
   const [utilidadManual, setUtilidadManual] = useState("");
-  const [costo, setCosto] = useState(null);
-  const [cargandoCosto, setCargandoCosto] = useState(false);
-  const [errorCosto, setErrorCosto] = useState("");
+  const [costoEstado, setCostoEstado] = useState({ productoId: null, costo: null, error: "" });
   const [errorAgregar, setErrorAgregar] = useState("");
   const [agregando, setAgregando] = useState(false);
-  const productos = modelo?.productos || [];
+  const productos = useMemo(() => modelo?.productos || [], [modelo?.productos]);
   const productoId = getProductoId(productoSeleccionado);
+  // El costo pertenece al producto que lo pidio; mientras no coincida, se esta validando.
+  const costoVigente = Boolean(productoId) && costoEstado.productoId === productoId;
+  const costo = costoVigente ? costoEstado.costo : null;
+  const errorCosto = costoVigente ? costoEstado.error : "";
+  const cargandoCosto = Boolean(productoId) && !costoVigente;
   const imagen = getImagenesProducto(productoSeleccionado || {})[0] || modelo?.imagen || null;
   const opciones = useMemo(() => Object.fromEntries(["material", "nivel", "color"].map((tipo) => {
     const otrosAtributos = ["material", "nivel", "color"].filter((otroTipo) => otroTipo !== tipo);
@@ -472,22 +475,19 @@ function CatalogoAgregarModal({ modelo, initialProduct, onClose, onAdd, validand
   useEffect(() => {
     if (!productoId) return undefined;
     let vigente = true;
-    setCosto(null);
-    setErrorCosto("");
-    setCargandoCosto(true);
     obtenerProductoCotizable(productoId)
       .then((resultado) => {
         if (!vigente) return;
-        setCosto(resultado);
+        let error = "";
         if (!resultado?.cotizable || !(Number(resultado?.costoTotal) > 0)) {
           const faltantes = resultado?.faltantes?.filter(Boolean).join(", ");
-          setErrorCosto(faltantes || "Este producto todavía no tiene costos completos para cotizar.");
+          error = faltantes || "Este producto todavía no tiene costos completos para cotizar.";
         }
+        setCostoEstado({ productoId, costo: resultado, error });
       })
       .catch((error) => {
-        if (vigente) setErrorCosto(error?.message || "No se pudieron validar los costos de este producto.");
-      })
-      .finally(() => { if (vigente) setCargandoCosto(false); });
+        if (vigente) setCostoEstado({ productoId, costo: null, error: error?.message || "No se pudieron validar los costos de este producto." });
+      });
     return () => { vigente = false; };
   }, [productoId]);
 

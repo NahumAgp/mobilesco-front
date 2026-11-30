@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { CircleDot, ClipboardList, Eye, Factory, FileDown, Search, ShieldCheck, Truck, XCircle } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import useDebouncedValue from "../../../hooks/useDebouncedValue";
@@ -44,15 +44,15 @@ export default function PedidosVentaPage() {
     finally { setGenerandoPdf(false); }
   };
 
-  const cargar = async () => {
+  const cargar = useCallback(async () => {
     try {
       setCargando(true);
       const data = await listarPedidosVenta({ busqueda, estado: filtros.estado, size: 50 });
       setItems(data.content || []); setError("");
     } catch (e) { setError(e.message || "No fue posible cargar los pedidos"); }
     finally { setCargando(false); }
-  };
-  useEffect(() => { cargar(); }, [busqueda, filtros.estado]);
+  }, [busqueda, filtros.estado]);
+  useEffect(() => { cargar(); }, [cargar]);
 
   const abrir = async (id) => {
     try { const pedido = await obtenerPedidoVenta(id); setDetalle(pedido); setFormatoPdf({ ...FORMATO_PDF, representante: pedido.creadoPor || "" }); setError(""); }
