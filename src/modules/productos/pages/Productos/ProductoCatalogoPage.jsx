@@ -973,6 +973,7 @@ function ProductoCatalogoDetalle() {
   const navigate = useNavigate();
   const user = getUser();
   const puedeCotizar = hasPermission(user, "VIEW_QUOTES") && hasPermission(user, "ACTION_QUOTES_CREATE");
+  const puedeVerCostos = hasPermission(user, "VIEW_PRODUCTS");
   const { agregar, validandoIds, items: carrito } = useCatalogoCotizacion();
   const [productos, setProductos] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -1562,6 +1563,16 @@ function ProductoCatalogoDetalle() {
                   <i className="bi bi-pencil me-2"></i>
                   Editar producto
                 </button>
+                {puedeVerCostos && (
+                  <button
+                    type="button"
+                    className="btn productos-brand-primary"
+                    onClick={() => navigate(`/productos/${getProductoId(productoSeleccionado)}/hoja-costos`)}
+                  >
+                    <i className="bi bi-calculator me-2"></i>
+                    Hoja de costos
+                  </button>
+                )}
               </div>
             </section>
           </main>

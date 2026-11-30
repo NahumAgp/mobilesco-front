@@ -241,6 +241,19 @@
   box-shadow: none;
 }
 
+.producto-cost-card-link {
+  background: #fff;
+  border-style: dashed !important;
+  border-color: var(--ms-brand-500, #3f7a70) !important;
+  color: var(--ms-brand-700, #264e48);
+  cursor: pointer;
+}
+
+.producto-cost-card-link:hover,
+.producto-cost-card-link:focus-visible {
+  background: var(--ms-brand-100, #e3eeeb);
+}
+
 .producto-cost-card-value {
   font-size: 1.5rem;
   font-weight: 800;

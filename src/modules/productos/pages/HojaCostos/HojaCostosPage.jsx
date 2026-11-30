@@ -1,0 +1,574 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { ArrowDown, ArrowLeft, ArrowUp, Copy, Plus, Printer, RotateCcw, Save, Trash2 } from "lucide-react";
+import {
+  actualizarInsumoDeProducto,
+  actualizarOperacionDeProducto,
+  agregarInsumoAProducto,
+  agregarOperacionesMasivo,
+  eliminarInsumoDeProducto,
+  eliminarOperacionDeProducto,
+  obtenerEstructuraCostos,
+  obtenerProductoPorId,
+  obtenerProductosPorModelo,
+  reordenarOperaciones,
+} from "../../services/productos.js";
+import { actualizarCostoCotizacion, obtenerInsumosActivos } from "../../../insumos/services/insumos.js";
+import { obtenerOperacionesActivas } from "../../../operaciones/services/operaciones.js";
+import { obtenerConfiguracionSistema } from "../../../configuracion/services/configuracionSistema.js";
+import { getUser, hasPermission } from "../../../auth/services/authService";
+import SearchableSelect from "../../../../components/ui/SearchableSelect.jsx";
+import {
+  agruparVariantes,
+  calcularHoja,
+  cambiosPendientes,
+  filasDesdeEstructura,
+  moverOperacion,
+  validarFilas,
+} from "../../utils/hojaCostos.js";
+import { imprimirPdfHojaCostos } from "../../utils/hojaCostosPdf.js";
+import CopiarVariantesModal from "./CopiarVariantesModal.jsx";
+import "./HojaCostosPage.css";
+
+const VACIO = { insumos: [], operaciones: [] };
+const CLAVE_FIRMAS = "hojaCostos.firmas";
+
+const moneda = (v) => new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", minimumFractionDigits: 2 }).format(Number(v || 0));
+const numero = (v, max = 3) => new Intl.NumberFormat("es-MX", { maximumFractionDigits: max }).format(Number(v || 0));
+const listaDe = (respuesta) => (Array.isArray(respuesta) ? respuesta : respuesta?.content || []);
+
+function leerFirmas() {
+  try {
+    return { elaboro: "", autorizo: "", ...JSON.parse(localStorage.getItem(CLAVE_FIRMAS) || "{}") };
+  } catch {
+    return { elaboro: "", autorizo: "" };
+  }
+}
+
+function SelectorVariantes({ producto, variantes, onCambiar }) {
+  const grupos = useMemo(() => agruparVariantes(variantes), [variantes]);
+  if (variantes.length <= 1) return null;
+  return (
+    <div className="hc-variantes" aria-label="Variantes del modelo">
+      {grupos.map((grupo) => (
+        <div key={grupo.nombre} className="hc-variantes-grupo">
+          <span className="hc-variantes-titulo">{grupo.nombre}</span>
+          <div className="hc-variantes-chips">
+            {grupo.variantes.map((v) => {
+              const activa = String(v.id) === String(producto.id);
+              return (
+                <button
+                  key={v.id}
+                  type="button"
+                  className={`hc-chip ${activa ? "is-active" : ""} ${v.activo === false ? "is-inactiva" : ""}`}
+                  aria-pressed={activa}
+                  title={`${v.sku}${v.activo === false ? " (inactiva)" : ""}`}
+                  onClick={() => !activa && onCambiar(v.id)}
+                >
+                  <span className="hc-color-punto" style={{ background: v.colorHex || "#ccc" }} />
+                  {v.colorNombre || v.sku}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Resumen({ hoja }) {
+  const filas = [
+    ["Mano de obra", moneda(hoja.manoObra)],
+    ["Materia prima", moneda(hoja.materiaPrima)],
+    ["Costo primo", moneda(hoja.costoPrimo), "fuerte"],
+    ["Indirectos por minuto (factor)", moneda(hoja.tasaCifMinuto)],
+    ["Minutos de elaboración", numero(hoja.minutos, 2)],
+    ["Costos indirectos", moneda(hoja.indirectos)],
+    ["Costo de fabricación", moneda(hoja.costoFabricacion), "total"],
+  ];
+  return (
+    <table className="hc-resumen">
+      <tbody>
+        {filas.map(([etiqueta, valor, tono]) => (
+          <tr key={etiqueta} className={tono ? `is-${tono}` : ""}>
+            <th scope="row">{etiqueta}</th>
+            <td>{valor}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function CampoNumero({ value, onChange, disabled, step = "any", min = 0, ariaLabel, entero = false }) {
+  return (
+    <input
+      type="number"
+      className="form-control form-control-sm hc-input"
+      inputMode={entero ? "numeric" : "decimal"}
+      value={value}
+      min={min}
+      step={entero ? 1 : step}
+      disabled={disabled}
+      aria-label={ariaLabel}
+      onChange={(e) => onChange(e.target.value)}
+    />
+  );
+}
+
+function ImprimirModal({ onClose, onImprimir }) {
+  const [firmas, setFirmas] = useState(leerFirmas);
+  const [generando, setGenerando] = useState(false);
+  const [error, setError] = useState("");
+  const imprimir = async () => {
+    try {
+      setGenerando(true);
+      setError("");
+      localStorage.setItem(CLAVE_FIRMAS, JSON.stringify(firmas));
+      await onImprimir(firmas);
+      onClose();
+    } catch (e) {
+      setError(e.message || "No fue posible generar la hoja.");
+    } finally {
+      setGenerando(false);
+    }
+  };
+  return (
+    <div className="hc-modal-backdrop" onClick={onClose}>
+      <div className="hc-modal hc-modal-chico" role="dialog" aria-modal="true" aria-labelledby="hc-imprimir-titulo" onClick={(e) => e.stopPropagation()}>
+        <h4 id="hc-imprimir-titulo"><Printer size={19} /> Imprimir hoja de costos</h4>
+        <p className="text-muted small">Se imprime lo guardado de esta variante. Los nombres se recuerdan para la próxima vez.</p>
+        <label className="form-label" htmlFor="hc-elaboro">Elaboró</label>
+        <input id="hc-elaboro" className="form-control mb-3" maxLength={60} value={firmas.elaboro} onChange={(e) => setFirmas({ ...firmas, elaboro: e.target.value })} />
+        <label className="form-label" htmlFor="hc-autorizo">Autorizó</label>
+        <input id="hc-autorizo" className="form-control" maxLength={60} value={firmas.autorizo} onChange={(e) => setFirmas({ ...firmas, autorizo: e.target.value })} />
+        {error && <div className="alert alert-danger mt-3 mb-0">{error}</div>}
+        <div className="d-flex justify-content-end gap-2 mt-4">
+          <button type="button" className="btn btn-outline-secondary" onClick={onClose}>Cancelar</button>
+          <button type="button" className="btn hc-btn-primario" disabled={generando} onClick={imprimir}>
+            <Printer size={16} /> {generando ? "Generando…" : "Abrir PDF"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function HojaCostosPage() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const puedeEditar = hasPermission(getUser(), "ACTION_PRODUCTS_BOM");
+
+  const [producto, setProducto] = useState(null);
+  const [variantes, setVariantes] = useState([]);
+  const [estructura, setEstructura] = useState(null);
+  const [original, setOriginal] = useState(VACIO);
+  const [filas, setFilas] = useState(VACIO);
+  const [config, setConfig] = useState(null);
+  const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState("");
+  const [guardando, setGuardando] = useState(false);
+  const [mensaje, setMensaje] = useState("");
+  const [errorAccion, setErrorAccion] = useState("");
+  const [modal, setModal] = useState(null);
+  const [catalogoInsumos, setCatalogoInsumos] = useState(null);
+  const [catalogoOperaciones, setCatalogoOperaciones] = useState(null);
+  const [nuevoInsumo, setNuevoInsumo] = useState({ insumoId: "", cantidad: "1" });
+  const [nuevaOperacion, setNuevaOperacion] = useState({ operacionId: "", cantidad: "1" });
+  const [agregando, setAgregando] = useState(null);
+
+  const cargarEstructura = useCallback(async () => {
+    const data = await obtenerEstructuraCostos(id);
+    const filasNuevas = filasDesdeEstructura(data);
+    setEstructura(data);
+    setOriginal(filasNuevas);
+    setFilas(filasNuevas);
+  }, [id]);
+
+  useEffect(() => {
+    let vigente = true;
+    setCargando(true);
+    setError("");
+    setMensaje("");
+    setErrorAccion("");
+    (async () => {
+      try {
+        const prod = await obtenerProductoPorId(id);
+        if (!vigente) return;
+        setProducto(prod);
+        const [lista] = await Promise.all([
+          prod?.modeloId ? obtenerProductosPorModelo(prod.modeloId).catch(() => [prod]) : Promise.resolve([prod]),
+          cargarEstructura(),
+        ]);
+        if (vigente) setVariantes(listaDe(lista).length ? listaDe(lista) : [prod]);
+      } catch (e) {
+        if (vigente) setError(e.message || "No fue posible cargar la hoja de costos.");
+      } finally {
+        if (vigente) setCargando(false);
+      }
+    })();
+    return () => { vigente = false; };
+  }, [id, cargarEstructura]);
+
+  useEffect(() => {
+    obtenerConfiguracionSistema().then(setConfig).catch(() => setConfig(null));
+  }, []);
+
+  const hoja = useMemo(() => calcularHoja(filas, estructura?.tasaCifMinuto), [filas, estructura?.tasaCifMinuto]);
+  const cambios = useMemo(() => cambiosPendientes(original, filas), [original, filas]);
+
+  useEffect(() => {
+    if (!cambios.hayCambios) return undefined;
+    const avisar = (e) => { e.preventDefault(); e.returnValue = ""; };
+    window.addEventListener("beforeunload", avisar);
+    return () => window.removeEventListener("beforeunload", avisar);
+  }, [cambios.hayCambios]);
+
+  const confirmarSalir = () => !cambios.hayCambios || window.confirm("Tienes cambios sin guardar en esta variante. ¿Quieres descartarlos?");
+  const cambiarVariante = (otroId) => { if (confirmarSalir()) navigate(`/productos/${otroId}/hoja-costos`); };
+
+  const editarInsumo = (insumoId, campo, valor) => setFilas((actual) => ({
+    ...actual,
+    insumos: actual.insumos.map((f) => (f.insumoId === insumoId ? { ...f, [campo]: valor } : f)),
+  }));
+  const editarOperacion = (operacionId, valor) => setFilas((actual) => ({
+    ...actual,
+    operaciones: actual.operaciones.map((f) => (f.operacionId === operacionId ? { ...f, cantidad: valor } : f)),
+  }));
+  const mover = (operacionId, direccion) => setFilas((actual) => ({
+    ...actual,
+    operaciones: moverOperacion(actual.operaciones, operacionId, direccion),
+  }));
+
+  const notificar = () => window.dispatchEvent(new CustomEvent("producto-costos-actualizados", { detail: { productoId: id } }));
+
+  const guardar = async () => {
+    const errorValidacion = validarFilas(filas);
+    if (errorValidacion) { setErrorAccion(errorValidacion); return; }
+    if (cambios.costos.length) {
+      const lista = cambios.costos.map((f) => `• ${f.nombre}: ${moneda(f.costoOriginal)} → ${moneda(f.costo)}`).join("\n");
+      if (!window.confirm(`Cambiará el costo de estos insumos en TODOS los productos que los usan:\n\n${lista}\n\n¿Continuar?`)) return;
+    }
+    try {
+      setGuardando(true);
+      setErrorAccion("");
+      setMensaje("");
+      await Promise.all([
+        ...cambios.insumos.map((f) => actualizarInsumoDeProducto(id, f.insumoId, {
+          insumoId: f.insumoId,
+          cantidad: Number(f.cantidad),
+          desperdicioPorcentaje: Number(f.desperdicio || 0),
+          observaciones: f.observaciones,
+        })),
+        ...cambios.costos.map((f) => actualizarCostoCotizacion(f.insumoId, Number(f.costo))),
+        ...cambios.operaciones.map((f) => actualizarOperacionDeProducto(id, f.operacionId, {
+          operacionId: f.operacionId,
+          cantidad: Number(f.cantidad),
+          orden: filas.operaciones.findIndex((op) => op.operacionId === f.operacionId) + 1,
+          observaciones: f.observaciones,
+        })),
+      ]);
+      if (cambios.orden) await reordenarOperaciones(id, filas.operaciones.map((f) => f.operacionId));
+      await cargarEstructura();
+      notificar();
+      setMensaje("Cambios guardados.");
+    } catch (e) {
+      setErrorAccion(e.message || "No fue posible guardar los cambios.");
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const conBloqueo = async (accion, exito) => {
+    if (cambios.hayCambios) { setErrorAccion("Guarda o descarta los cambios antes de agregar o quitar renglones."); return; }
+    try {
+      setGuardando(true);
+      setErrorAccion("");
+      setMensaje("");
+      await accion();
+      await cargarEstructura();
+      notificar();
+      setMensaje(exito);
+    } catch (e) {
+      setErrorAccion(e.message || "No fue posible completar la acción.");
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const quitarInsumo = (f) => {
+    if (!window.confirm(`¿Quitar ${f.nombre} de ${producto?.sku}?`)) return;
+    conBloqueo(() => eliminarInsumoDeProducto(id, f.insumoId), `${f.nombre} quitado.`);
+  };
+  const quitarOperacion = (f) => {
+    if (!window.confirm(`¿Quitar la operación ${f.nombre} de ${producto?.sku}?`)) return;
+    conBloqueo(() => eliminarOperacionDeProducto(id, f.operacionId), `${f.nombre} quitada.`);
+  };
+
+  const abrirAgregar = async (tipo) => {
+    setAgregando(tipo);
+    try {
+      if (tipo === "insumo" && !catalogoInsumos) setCatalogoInsumos(listaDe(await obtenerInsumosActivos()));
+      if (tipo === "operacion" && !catalogoOperaciones) setCatalogoOperaciones(listaDe(await obtenerOperacionesActivas()));
+    } catch (e) {
+      setErrorAccion(e.message || "No fue posible cargar el catálogo.");
+    }
+  };
+
+  const agregarInsumo = () => {
+    const cantidad = Number(nuevoInsumo.cantidad);
+    if (!nuevoInsumo.insumoId || !(cantidad > 0)) { setErrorAccion("Elige un insumo y una cantidad mayor a 0."); return; }
+    conBloqueo(async () => {
+      await agregarInsumoAProducto(id, { insumoId: Number(nuevoInsumo.insumoId), cantidad, desperdicioPorcentaje: 0 });
+      setNuevoInsumo({ insumoId: "", cantidad: "1" });
+      setAgregando(null);
+    }, "Insumo agregado.");
+  };
+  const agregarOperacion = () => {
+    const cantidad = Number(nuevaOperacion.cantidad);
+    if (!nuevaOperacion.operacionId || !Number.isInteger(cantidad) || cantidad < 1) {
+      setErrorAccion("Elige una operación y una cantidad entera mayor a 0.");
+      return;
+    }
+    conBloqueo(async () => {
+      await agregarOperacionesMasivo(id, [{ operacionId: Number(nuevaOperacion.operacionId), cantidad, orden: filas.operaciones.length + 1 }]);
+      setNuevaOperacion({ operacionId: "", cantidad: "1" });
+      setAgregando(null);
+    }, "Operación agregada.");
+  };
+
+  const insumosDisponibles = useMemo(() => {
+    const usados = new Set(filas.insumos.map((f) => String(f.insumoId)));
+    return (catalogoInsumos || []).filter((i) => !usados.has(String(i.id)));
+  }, [catalogoInsumos, filas.insumos]);
+  const operacionesDisponibles = useMemo(() => {
+    const usadas = new Set(filas.operaciones.map((f) => String(f.operacionId)));
+    return (catalogoOperaciones || []).filter((o) => !usadas.has(String(o.id)));
+  }, [catalogoOperaciones, filas.operaciones]);
+
+  const imprimir = (firmas) => imprimirPdfHojaCostos({
+    producto,
+    hoja: calcularHoja(original, estructura?.tasaCifMinuto),
+    config,
+    ...firmas,
+  });
+
+  if (cargando && !producto) {
+    return <div className="hc-page"><div className="hc-card text-muted">Cargando hoja de costos…</div></div>;
+  }
+  if (error) {
+    return (
+      <div className="hc-page">
+        <div className="alert alert-danger">{error}</div>
+        <button type="button" className="btn btn-outline-secondary" onClick={() => navigate(-1)}><ArrowLeft size={16} /> Volver</button>
+      </div>
+    );
+  }
+
+  const bloqueado = !puedeEditar || guardando;
+
+  return (
+    <div className="hc-page">
+      <header className="hc-encabezado">
+        <div>
+          <button type="button" className="btn btn-link hc-volver" onClick={() => confirmarSalir() && navigate(-1)}>
+            <ArrowLeft size={16} /> Volver
+          </button>
+          <div className="hc-eyebrow">Hoja de costos</div>
+          <h1 className="hc-titulo">{producto?.nombre}</h1>
+          <div className="hc-subtitulo">
+            <span className="hc-sku">{producto?.sku}</span>
+            {producto?.modeloNombre && <span>Modelo {producto.modeloNombre}</span>}
+            {producto?.activo === false && <span className="badge text-bg-secondary">Inactivo</span>}
+          </div>
+        </div>
+        <div className="hc-acciones">
+          <button type="button" className="btn btn-outline-secondary" onClick={() => navigate(`/productos/${id}`)}>Ficha del producto</button>
+          {puedeEditar && variantes.length > 1 && (
+            <button type="button" className="btn btn-outline-secondary" disabled={cambios.hayCambios || guardando}
+              title={cambios.hayCambios ? "Guarda los cambios antes de copiar" : ""} onClick={() => setModal("copiar")}>
+              <Copy size={16} /> Copiar a variantes
+            </button>
+          )}
+          <button type="button" className="btn hc-btn-primario" disabled={cambios.hayCambios}
+            title={cambios.hayCambios ? "Guarda los cambios antes de imprimir" : ""} onClick={() => setModal("imprimir")}>
+            <Printer size={16} /> Imprimir
+          </button>
+        </div>
+      </header>
+
+      <SelectorVariantes producto={producto} variantes={variantes} onCambiar={cambiarVariante} />
+
+      <section className="hc-card hc-cabecera">
+        <dl className="hc-datos">
+          <div><dt>Artículo</dt><dd>{[producto?.modeloNombre, producto?.nombre].filter(Boolean).join(" — ")}</dd></div>
+          <div><dt>Clave</dt><dd>{producto?.sku}</dd></div>
+          <div><dt>Material</dt><dd>{producto?.materialNombre || "—"}</dd></div>
+          <div><dt>Color</dt><dd>{producto?.colorNombre || "—"}</dd></div>
+          <div><dt>Nivel</dt><dd>{producto?.nivelNombre || "—"}</dd></div>
+          <div className="hc-datos-ancho"><dt>Descripción</dt><dd>{producto?.descripcion || producto?.descripcionCorta || "—"}</dd></div>
+        </dl>
+        <Resumen hoja={hoja} />
+      </section>
+
+      {mensaje && <div className="alert alert-success py-2" role="status">{mensaje}</div>}
+      {errorAccion && <div className="alert alert-danger py-2" role="alert">{errorAccion}</div>}
+      {!puedeEditar && <div className="alert alert-info py-2">Solo lectura: tu usuario no tiene permiso para editar la estructura de productos.</div>}
+
+      <section className="hc-card">
+        <div className="hc-seccion-encabezado">
+          <h2>Materiales directos</h2>
+          {puedeEditar && <button type="button" className="btn btn-sm btn-outline-secondary" disabled={guardando} onClick={() => abrirAgregar("insumo")}><Plus size={15} /> Agregar insumo</button>}
+        </div>
+        {agregando === "insumo" && (
+          <div className="hc-agregar">
+            <div className="hc-agregar-select">
+              <SearchableSelect
+                label="Insumo"
+                value={nuevoInsumo.insumoId}
+                options={insumosDisponibles}
+                loading={!catalogoInsumos}
+                onChange={(valor) => setNuevoInsumo({ ...nuevoInsumo, insumoId: valor })}
+                getOptionLabel={(i) => `${i.nombre}${i.unidadMedida?.simbolo ? ` (${i.unidadMedida.simbolo})` : ""}`}
+                placeholder="Buscar insumo…"
+              />
+            </div>
+            <label className="hc-agregar-cantidad">
+              <span className="form-label">Cantidad</span>
+              <CampoNumero value={nuevoInsumo.cantidad} onChange={(v) => setNuevoInsumo({ ...nuevoInsumo, cantidad: v })} ariaLabel="Cantidad del insumo nuevo" />
+            </label>
+            <button type="button" className="btn btn-sm hc-btn-primario" disabled={guardando} onClick={agregarInsumo}>Agregar</button>
+            <button type="button" className="btn btn-sm btn-link" onClick={() => setAgregando(null)}>Cancelar</button>
+          </div>
+        )}
+        <div className="table-responsive">
+          <table className="table hc-tabla">
+            <thead>
+              <tr>
+                <th>Descripción</th><th>Unidad</th><th className="text-end">Cantidad</th><th className="text-end">Desp. %</th>
+                <th className="text-end">Total</th><th className="text-end">Precio</th><th className="text-end">Importe</th>{puedeEditar && <th aria-label="Acciones" />}
+              </tr>
+            </thead>
+            {hoja.gruposInsumos.map((grupo) => (
+              <tbody key={grupo.nombre}>
+                <tr className="hc-grupo"><th colSpan={puedeEditar ? 8 : 7}>{grupo.nombre}</th></tr>
+                {grupo.filas.map((f) => (
+                  <tr key={f.insumoId}>
+                    <td>{f.nombre}{f.codigo && <div className="hc-codigo">{f.codigo}</div>}</td>
+                    <td>{f.unidad}</td>
+                    <td className="hc-num"><CampoNumero value={f.cantidad} disabled={bloqueado} ariaLabel={`Cantidad de ${f.nombre}`} onChange={(v) => editarInsumo(f.insumoId, "cantidad", v)} /></td>
+                    <td className="hc-num"><CampoNumero value={f.desperdicio} disabled={bloqueado} ariaLabel={`Desperdicio de ${f.nombre}`} onChange={(v) => editarInsumo(f.insumoId, "desperdicio", v)} /></td>
+                    <td className="text-end">{numero(f.cantidadTotal)}</td>
+                    <td className="hc-num"><CampoNumero value={f.costo} disabled={bloqueado} ariaLabel={`Precio de ${f.nombre}`} onChange={(v) => editarInsumo(f.insumoId, "costo", v)} /></td>
+                    <td className="text-end fw-semibold">{moneda(f.importe)}</td>
+                    {puedeEditar && (
+                      <td className="hc-fila-acciones">
+                        <button type="button" className="btn btn-sm btn-link text-danger" disabled={guardando} aria-label={`Quitar ${f.nombre}`} onClick={() => quitarInsumo(f)}><Trash2 size={15} /></button>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+                <tr className="hc-subtotal"><td colSpan={6}>Total {grupo.nombre}</td><td className="text-end">{moneda(grupo.subtotal)}</td>{puedeEditar && <td />}</tr>
+              </tbody>
+            ))}
+            <tfoot>
+              <tr className="hc-total"><td colSpan={6}>Total materiales</td><td className="text-end">{moneda(hoja.materiaPrima)}</td>{puedeEditar && <td />}</tr>
+            </tfoot>
+          </table>
+          {!filas.insumos.length && <div className="text-muted small px-2 pb-2">Esta variante no tiene insumos.</div>}
+        </div>
+      </section>
+
+      <section className="hc-card">
+        <div className="hc-seccion-encabezado">
+          <h2>Mano de obra</h2>
+          {puedeEditar && <button type="button" className="btn btn-sm btn-outline-secondary" disabled={guardando} onClick={() => abrirAgregar("operacion")}><Plus size={15} /> Agregar operación</button>}
+        </div>
+        {agregando === "operacion" && (
+          <div className="hc-agregar">
+            <div className="hc-agregar-select">
+              <SearchableSelect
+                label="Operación"
+                value={nuevaOperacion.operacionId}
+                options={operacionesDisponibles}
+                loading={!catalogoOperaciones}
+                onChange={(valor) => setNuevaOperacion({ ...nuevaOperacion, operacionId: valor })}
+                getOptionLabel={(o) => `${o.nombre}${o.tiempoOperacion ? ` · ${o.tiempoOperacion} min` : ""}`}
+                placeholder="Buscar operación…"
+              />
+            </div>
+            <label className="hc-agregar-cantidad">
+              <span className="form-label">Cantidad</span>
+              <CampoNumero entero min={1} value={nuevaOperacion.cantidad} onChange={(v) => setNuevaOperacion({ ...nuevaOperacion, cantidad: v })} ariaLabel="Cantidad de la operación nueva" />
+            </label>
+            <button type="button" className="btn btn-sm hc-btn-primario" disabled={guardando} onClick={agregarOperacion}>Agregar</button>
+            <button type="button" className="btn btn-sm btn-link" onClick={() => setAgregando(null)}>Cancelar</button>
+          </div>
+        )}
+        <div className="table-responsive">
+          <table className="table hc-tabla">
+            <thead>
+              <tr>
+                <th>Actividad</th><th className="text-end">Cantidad</th><th className="text-end">Tiempo (min)</th><th className="text-end">Costo / min</th>
+                <th className="text-end">Importe</th><th className="text-end">Tiempo total</th>{puedeEditar && <th aria-label="Acciones" />}
+              </tr>
+            </thead>
+            {hoja.gruposOperaciones.map((grupo) => (
+              <tbody key={grupo.nombre}>
+                <tr className="hc-grupo"><th colSpan={puedeEditar ? 7 : 6}>{grupo.nombre}</th></tr>
+                {grupo.filas.map((f, i) => (
+                  <tr key={f.operacionId}>
+                    <td>{f.nombre}{f.centro && <div className="hc-codigo">{f.centro}</div>}</td>
+                    <td className="hc-num"><CampoNumero entero min={1} value={f.cantidad} disabled={bloqueado} ariaLabel={`Cantidad de ${f.nombre}`} onChange={(v) => editarOperacion(f.operacionId, v)} /></td>
+                    <td className="text-end">{numero(f.tiempo)}</td>
+                    <td className="text-end">{moneda(f.costoMinuto)}</td>
+                    <td className="text-end fw-semibold">{moneda(f.importe)}</td>
+                    <td className="text-end">{numero(f.minutos, 2)}</td>
+                    {puedeEditar && (
+                      <td className="hc-fila-acciones">
+                        <button type="button" className="btn btn-sm btn-link" disabled={bloqueado || i === 0} aria-label={`Subir ${f.nombre}`} onClick={() => mover(f.operacionId, -1)}><ArrowUp size={15} /></button>
+                        <button type="button" className="btn btn-sm btn-link" disabled={bloqueado || i === grupo.filas.length - 1} aria-label={`Bajar ${f.nombre}`} onClick={() => mover(f.operacionId, 1)}><ArrowDown size={15} /></button>
+                        <button type="button" className="btn btn-sm btn-link text-danger" disabled={guardando} aria-label={`Quitar ${f.nombre}`} onClick={() => quitarOperacion(f)}><Trash2 size={15} /></button>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+                <tr className="hc-subtotal"><td colSpan={4}>Mano de obra directa · {grupo.nombre}</td><td className="text-end">{moneda(grupo.subtotal)}</td><td className="text-end">{numero(grupo.minutos, 2)}</td>{puedeEditar && <td />}</tr>
+              </tbody>
+            ))}
+            <tfoot>
+              <tr className="hc-total"><td colSpan={4}>Total mano de obra</td><td className="text-end">{moneda(hoja.manoObra)}</td><td className="text-end">{numero(hoja.minutos, 2)}</td>{puedeEditar && <td />}</tr>
+            </tfoot>
+          </table>
+          {!filas.operaciones.length && <div className="text-muted small px-2 pb-2">Esta variante no tiene operaciones.</div>}
+        </div>
+      </section>
+
+      {puedeEditar && cambios.hayCambios && (
+        <div className="hc-barra-guardar" role="region" aria-label="Cambios sin guardar">
+          <span>Cambios sin guardar · Costo de fabricación {moneda(hoja.costoFabricacion)}</span>
+          <div className="d-flex gap-2">
+            <button type="button" className="btn btn-outline-light" disabled={guardando} onClick={() => { setFilas(original); setErrorAccion(""); }}>
+              <RotateCcw size={16} /> Descartar
+            </button>
+            <button type="button" className="btn btn-light" disabled={guardando} onClick={guardar}>
+              <Save size={16} /> {guardando ? "Guardando…" : "Guardar cambios"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {modal === "copiar" && (
+        <CopiarVariantesModal
+          producto={producto}
+          variantes={variantes}
+          filas={original}
+          onClose={() => setModal(null)}
+          onCopiado={(texto) => { setModal(null); setMensaje(texto); }}
+        />
+      )}
+      {modal === "imprimir" && <ImprimirModal onClose={() => setModal(null)} onImprimir={imprimir} />}
+    </div>
+  );
+}

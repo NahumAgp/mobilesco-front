@@ -210,6 +210,22 @@ export function calcularCostoConDesperdicio(id) {
   return request(`${API_PATHS.PRODUCTOS}/${id}/costo-con-desperdicio`);
 }
 
+/** Copia cantidades de insumos a variantes elegidas del mismo modelo. */
+export function aplicarInsumosAVariantes(productoId, { productosDestinoIds, insumos, agregarFaltantes = false }) {
+  return request(`${API_PATHS.PRODUCTOS}/${productoId}/insumos/aplicar-variantes`, {
+    method: "PUT",
+    body: JSON.stringify({ productosDestinoIds, insumos, agregarFaltantes }),
+  });
+}
+
+/** Copia cantidades y orden de operaciones a variantes elegidas del mismo modelo. */
+export function aplicarOperacionesAVariantes(productoId, { productosDestinoIds, operaciones, agregarFaltantes = false }) {
+  return request(`${API_PATHS.PRODUCTOS}/${productoId}/operaciones/aplicar-variantes`, {
+    method: "PUT",
+    body: JSON.stringify({ productosDestinoIds, operaciones, agregarFaltantes }),
+  });
+}
+
 export function obtenerEstructuraCostos(productoId) {
   return request(`${API_PATHS.PRODUCTOS}/${productoId}/estructura-costos`);
 }

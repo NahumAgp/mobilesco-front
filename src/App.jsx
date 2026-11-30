@@ -80,6 +80,7 @@ const ProductosCalidadPage = lazy(() => import("./modules/productos/pages/Produc
 const ProductoFormPage = lazy(() => import("./modules/productos/pages/Productos/ProductoFormPage.jsx"));
 const ProductoInsumosBOMPage = lazy(() => import("./modules/productos/pages/Productos/ProductoInsumosBOMPage.jsx"));
 const ProductoOperacionesBOMPage = lazy(() => import("./modules/productos/pages/Productos/ProductoOperacionesBOMPage.jsx"));
+const HojaCostosPage = lazy(() => import("./modules/productos/pages/HojaCostos/HojaCostosPage.jsx"));
 
 function RouteFallback() {
   return (
@@ -288,6 +289,7 @@ export default function App() {
         <Route path="/productos/:id" element={withPermission(<ProductoFormPage />, ["VIEW_PRODUCTS", "ACTION_PRODUCTS_EDIT"])} />
         <Route path="/productos/:id/ver" element={withPermission(<ProductoDetalleRedirect />, "VIEW_PRODUCTS")} />
         <Route path="/productos/:id/bom/insumos" element={withPermission(<ProductoInsumosBOMPage />, ["VIEW_PRODUCTS", "ACTION_PRODUCTS_BOM"])} />
+        <Route path="/productos/:id/hoja-costos" element={withPermission(<HojaCostosPage />, "VIEW_PRODUCTS")} />
         <Route path="/productos/:id/bom/operaciones" element={withPermission(<ProductoOperacionesBOMPage />, ["VIEW_PRODUCTS", "ACTION_PRODUCTS_BOM"])} />
 
         <Route path="/productos-completos" element={<Navigate to="/productos" replace />} />

@@ -425,6 +425,19 @@ export default function ProductoCostosPanel({ productoId, embedded = false, summ
         <div className="col-12 col-md-6 col-xl-4">
           <CostCard title="Costo total" value={formatCurrency(estructura.costoTotal)} description="Costo final del producto" icon="bi-cash-coin" tone="info" />
         </div>
+        <div className="col-12 col-md-6 col-xl-4 d-flex">
+          <button
+            type="button"
+            className="producto-cost-card producto-cost-card-link border h-100 w-100 text-start"
+            onClick={() => navigate(`/productos/${productoId}/hoja-costos`)}
+          >
+            <div className="text-uppercase text-muted small fw-semibold">Hoja de costos</div>
+            <div className="fw-bold mt-1">Desglose, variantes e impresión</div>
+            <div className="text-muted small mt-1">
+              Abrir <i className="bi bi-arrow-right" />
+            </div>
+          </button>
+        </div>
       </div>
     </>
   );
