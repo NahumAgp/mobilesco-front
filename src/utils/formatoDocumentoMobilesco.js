@@ -1,6 +1,6 @@
 /*
- * Formato impreso de Mobilesco (pedido, cotización): encabezado con logo y folio, cajas de datos,
- * tabla de partidas, totales y firmas. Lo usan los PDF de pedido y de cotización.
+ * Formato impreso de Mobilesco (pedido, cotización, recibo de entrega): encabezado con logo y folio,
+ * cajas de datos, tabla de partidas, totales y firmas.
  */
 import { obtenerLogoDocumentoPng } from "./documentLogo.js";
 
@@ -73,6 +73,54 @@ export function datosEmpresa(config, partirDireccion = (t) => [t]) {
 /** Columnas de la tabla de partidas (mm). */
 export const COLUMNAS = { cantidad: [12, 34], descripcion: [34, 158], precio: [158, 181], importe: [181, 204] };
 
+/** Funciones de dibujo básicas sobre un jsPDF. */
+export function herramientasPdf(pdf) {
+  const texto = (t, x, y, o = {}) => pdf.text(Array.isArray(t) ? t : String(t ?? ""), x, y, o);
+  const fuente = (tam, estilo = "normal", color = GRIS) => { pdf.setFontSize(tam); pdf.setFont("helvetica", estilo); pdf.setTextColor(...color); };
+  const caja = (x, y, w, h, color = VERDE) => { pdf.setDrawColor(...color); pdf.setLineWidth(0.35); pdf.roundedRect(x, y, w, h, 1.5, 1.5, "S"); };
+  const recortar = (t, ancho) => pdf.splitTextToSize(String(t ?? ""), ancho)[0] || "";
+  return { texto, fuente, caja, recortar };
+}
+
+/**
+ * Encabezado con logo, datos de contacto, título y folio. Ocupa de y=8 a y=55 (+dy).
+ * dy desplaza todo hacia abajo (p. ej. para la copia en media hoja).
+ */
+export function dibujarEncabezado(pdf, { titulo, folio, empresa, logo, dy = 0 }) {
+  const { texto, fuente, caja } = herramientasPdf(pdf);
+  const folioTexto = String(folio ?? "");
+  pdf.setFillColor(...NARANJA);
+  pdf.rect(12, 18 + dy, 62, 2.2, "F");
+  pdf.rect(142, 18 + dy, 62, 2.2, "F");
+  if (logo) pdf.addImage(logo, "PNG", 78, 8 + dy, 60, 20);
+  else { fuente(20, "bold", VERDE); texto("Mobilesco", 108, 20 + dy, { align: "center" }); }
+
+  fuente(titulo.length > 14 ? 13 : titulo.length > 8 ? 14 : 16, "bold", VERDE);
+  texto(titulo, 182, 31 + dy, { align: "center" });
+  caja(156, 33 + dy, 48, 17);
+  fuente(10, "bold", VERDE);
+  texto("F O L I O", 180, 38 + dy, { align: "center" });
+  fuente(folioTexto.length > 8 ? 12 : 16, "bold", [200, 40, 40]);
+  texto("Nº", 159, 46.5 + dy);
+  texto(folioTexto, 201, 46.5 + dy, { align: "right" });
+  fuente(8, "normal", GRIS);
+  texto(`R.F.C. ${empresa.rfc}`, 180, 54 + dy, { align: "center" });
+
+  fuente(8.5, "normal", GRIS);
+  [...empresa.correos, ...empresa.redes].slice(0, 4).forEach((linea, i) => {
+    pdf.setFillColor(...NARANJA);
+    pdf.circle(14.5, 32.2 + i * 4.6 + dy, 1.1, "F");
+    texto(linea, 17.5, 33 + i * 4.6 + dy);
+  });
+  fuente(9, "bold", NARANJA);
+  texto("FÁBRICA", 100, 33 + dy, { align: "center" });
+  fuente(8.5, "normal", GRIS);
+  empresa.direccion.slice(0, 4).forEach((linea, i) => texto(linea, 100, 37.3 + i * 3.9 + dy, { align: "center" }));
+  fuente(8, "normal", GRIS);
+  empresa.telefonos.slice(0, 2).forEach((tel, i) => texto(`Tel. ${tel}`, 127, 33 + i * 4.2 + dy));
+  if (empresa.whatsapp) { texto("WhatsApp:", 127, 43.5 + dy); texto(empresa.whatsapp, 127, 47.5 + dy); }
+}
+
 /**
  * Crea el PDF carta con encabezado y devuelve utilidades de dibujo.
  * @param {{ titulo: string, folio: string, config?: object }} opciones
@@ -83,43 +131,9 @@ export async function crearDocumento({ titulo, folio, config }) {
   const logo = await obtenerLogoDocumentoPng();
   const empresa = datosEmpresa(config, (t) => pdf.splitTextToSize(t, 70));
 
-  const texto = (t, x, y, o = {}) => pdf.text(Array.isArray(t) ? t : String(t ?? ""), x, y, o);
-  const fuente = (tam, estilo = "normal", color = GRIS) => { pdf.setFontSize(tam); pdf.setFont("helvetica", estilo); pdf.setTextColor(...color); };
-  const caja = (x, y, w, h) => { pdf.setDrawColor(...VERDE); pdf.setLineWidth(0.35); pdf.roundedRect(x, y, w, h, 1.5, 1.5, "S"); };
-  const recortar = (t, ancho) => pdf.splitTextToSize(String(t ?? ""), ancho)[0] || "";
-
-  /* ---------- Encabezado ---------- */
-  pdf.setFillColor(...NARANJA);
-  pdf.rect(12, 18, 62, 2.2, "F");
-  pdf.rect(142, 18, 62, 2.2, "F");
-  if (logo) pdf.addImage(logo, "PNG", 78, 8, 60, 20);
-  else { fuente(20, "bold", VERDE); texto("Mobilesco", 108, 20, { align: "center" }); }
-
-  fuente(titulo.length > 8 ? 14 : 16, "bold", VERDE);
-  texto(titulo, 182, 31, { align: "center" });
-  caja(156, 33, 48, 17);
-  fuente(10, "bold", VERDE);
-  texto("F O L I O", 180, 38, { align: "center" });
+  const { texto, fuente, caja, recortar } = herramientasPdf(pdf);
   const folioTexto = String(folio ?? "");
-  fuente(folioTexto.length > 8 ? 12 : 16, "bold", [200, 40, 40]);
-  texto("Nº", 159, 46.5);
-  texto(folioTexto, 201, 46.5, { align: "right" });
-  fuente(8, "normal", GRIS);
-  texto(`R.F.C. ${empresa.rfc}`, 180, 54, { align: "center" });
-
-  fuente(8.5, "normal", GRIS);
-  [...empresa.correos, ...empresa.redes].slice(0, 4).forEach((linea, i) => {
-    pdf.setFillColor(...NARANJA);
-    pdf.circle(14.5, 32.2 + i * 4.6, 1.1, "F");
-    texto(linea, 17.5, 33 + i * 4.6);
-  });
-  fuente(9, "bold", NARANJA);
-  texto("FÁBRICA", 100, 33, { align: "center" });
-  fuente(8.5, "normal", GRIS);
-  empresa.direccion.slice(0, 4).forEach((linea, i) => texto(linea, 100, 37.3 + i * 3.9, { align: "center" }));
-  fuente(8, "normal", GRIS);
-  empresa.telefonos.slice(0, 2).forEach((tel, i) => texto(`Tel. ${tel}`, 127, 33 + i * 4.2));
-  if (empresa.whatsapp) { texto("WhatsApp:", 127, 43.5); texto(empresa.whatsapp, 127, 47.5); }
+  dibujarEncabezado(pdf, { titulo, folio: folioTexto, empresa, logo });
 
   /** Caja con renglones de etiqueta/valor. campos: [{ etiqueta, valor, x, xValor, fila, ancho }] */
   const cajaDatos = (y, alto, campos, divisiones = []) => {

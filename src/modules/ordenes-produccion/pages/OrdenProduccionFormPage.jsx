@@ -7,6 +7,9 @@ import { obtenerProductos } from "../../productos/services/productos";
 import { actualizarOrdenProduccion, crearOrdenProduccion, obtenerOrdenProduccion } from "../services/ordenesProduccion";
 import "./ordenesProduccion.css";
 
+const COLOR_ESTRUCTURA_DEFAULT = "NEGRO";
+const COLORES_ESTRUCTURA = ["NEGRO", "GRIS", "BLANCO", "CROMO", "ALUMINIO"];
+
 const getLista = (respuesta) => {
   if (Array.isArray(respuesta)) return respuesta;
   return respuesta?.content || respuesta?.data || respuesta?.items || [];
@@ -108,7 +111,7 @@ export default function OrdenProduccionFormPage() {
     obtenerClientesActivos().then(c=>setClientes(c.content||c||[])).catch(()=>setClientes([]));
   },[]);
   useEffect(()=>()=>window.clearTimeout(busquedaProductosTimerRef.current),[]);
-  useEffect(()=>{if(!id)return;obtenerOrdenProduccion(id).then(o=>{setForm({origen:o.origen,clienteId:o.clienteId||"",fechaInicioProgramada:o.fechaInicioProgramada||"",fechaCompromiso:o.fechaCompromiso||"",observaciones:o.observaciones||"",partidas:o.partidas.map(p=>({productoId:p.productoId,cantidad:p.cantidadPlaneada,sku:p.sku,nombre:p.nombre}))});setProductos(actuales=>combinarProductos(actuales,o.partidas.map(p=>({id:p.productoId,sku:p.sku,nombre:p.nombre}))));}).catch(e=>setError(e.message));},[id]);
+  useEffect(()=>{if(!id)return;obtenerOrdenProduccion(id).then(o=>{setForm({origen:o.origen,clienteId:o.clienteId||"",fechaInicioProgramada:o.fechaInicioProgramada||"",fechaCompromiso:o.fechaCompromiso||"",observaciones:o.observaciones||"",partidas:o.partidas.map(p=>({productoId:p.productoId,cantidad:p.cantidadPlaneada,colorEstructura:p.colorEstructura||"",sku:p.sku,nombre:p.nombre}))});setProductos(actuales=>combinarProductos(actuales,o.partidas.map(p=>({id:p.productoId,sku:p.sku,nombre:p.nombre}))));}).catch(e=>setError(e.message));},[id]);
   const update=(key,value)=>setForm(x=>({...x,[key]:value}));
   const updatePartida=(index,key,value)=>setForm(x=>({...x,partidas:x.partidas.map((p,i)=>i===index?{...p,[key]:value}:p)}));
   const getProductoPartida=(partida)=>productosPorId.get(String(partida.productoId))||partida;
@@ -120,10 +123,10 @@ export default function OrdenProduccionFormPage() {
       if(existente>=0){
         return {...actual,partidas:actual.partidas.map((partida,index)=>index===existente?{...partida,cantidad:Number(partida.cantidad||0)+1}:partida)};
       }
-      return {...actual,partidas:[...actual.partidas,{productoId:value,cantidad:1,sku:producto?.sku,nombre:producto?.nombre,codigo:getCodigoProducto(producto)}]};
+      return {...actual,partidas:[...actual.partidas,{productoId:value,cantidad:1,colorEstructura:COLOR_ESTRUCTURA_DEFAULT,sku:producto?.sku,nombre:producto?.nombre,codigo:getCodigoProducto(producto)}]};
     });
   };
-  const guardar=async(e)=>{e.preventDefault();try{setGuardando(true);setError("");if(form.partidas.length===0){setError("Agrega al menos un producto a la orden.");return;}if(form.partidas.some(p=>!p.productoId)){setError("Selecciona un producto en cada partida.");return;}if(form.partidas.some(p=>Number(p.cantidad)<1)){setError("La cantidad debe ser mayor o igual a 1 en cada producto.");return;}const payload={...form,clienteId:form.clienteId?Number(form.clienteId):null,partidas:form.partidas.map(p=>({productoId:Number(p.productoId),cantidad:Number(p.cantidad)}))};const result=editando?await actualizarOrdenProduccion(id,payload):await crearOrdenProduccion(payload);navigate(`/ordenes-produccion/${result.id}`);}catch(err){setError(err.message||"No fue posible guardar la orden");}finally{setGuardando(false);}};
+  const guardar=async(e)=>{e.preventDefault();try{setGuardando(true);setError("");if(form.partidas.length===0){setError("Agrega al menos un producto a la orden.");return;}if(form.partidas.some(p=>!p.productoId)){setError("Selecciona un producto en cada partida.");return;}if(form.partidas.some(p=>Number(p.cantidad)<1)){setError("La cantidad debe ser mayor o igual a 1 en cada producto.");return;}const payload={...form,clienteId:form.clienteId?Number(form.clienteId):null,partidas:form.partidas.map(p=>({productoId:Number(p.productoId),cantidad:Number(p.cantidad),colorEstructura:String(p.colorEstructura||"").trim()}))};const result=editando?await actualizarOrdenProduccion(id,payload):await crearOrdenProduccion(payload);navigate(`/ordenes-produccion/${result.id}`);}catch(err){setError(err.message||"No fue posible guardar la orden");}finally{setGuardando(false);}};
   return <div className="op-page"><button className="btn btn-link px-0" onClick={()=>navigate("/ordenes-produccion")}>← Volver</button><header className="op-header"><div><h1>{editando?"Editar orden":"Nueva orden de producción"}</h1><p>Captura productos y cantidades; la BOM se congelará al liberar.</p></div></header>
     {error&&<div className="alert alert-danger">{error}</div>}<form className="op-card p-4" onSubmit={guardar}>
       <div className="row g-3"><div className="col-md-6"><label className="form-label">Cliente (opcional)</label><select disabled={form.origen==='COTIZACION'} className="form-select" value={form.clienteId} onChange={e=>update("clienteId",e.target.value)}><option value="">Sin cliente</option>{clientes.map(c=><option key={c.id} value={c.id}>{c.nombreComercial||c.razonSocial||c.nombre}</option>)}</select></div>
@@ -154,6 +157,7 @@ export default function OrdenProduccionFormPage() {
           />
         </div>
       )}
+      <datalist id="op-colores-estructura">{COLORES_ESTRUCTURA.map(c=><option key={c} value={c}/>)}</datalist>
       <div className="op-products-list">
         {form.partidas.length===0?(
           <div className="op-empty py-4">Selecciona productos para agregarlos a la orden.</div>
@@ -164,6 +168,10 @@ export default function OrdenProduccionFormPage() {
               <div className="op-product-row-info">
                 <strong>{producto.sku || getCodigoProducto(producto) || "Sin código"}</strong>
                 <span>{producto.nombre || "Producto sin nombre"}</span>
+              </div>
+              <div className="op-product-row-estructura">
+                <label className="form-label">Estructura</label>
+                <input className="form-control" maxLength={60} list="op-colores-estructura" placeholder="NEGRO" value={p.colorEstructura||""} onChange={e=>updatePartida(index,"colorEstructura",e.target.value.toUpperCase())}/>
               </div>
               <div className="op-product-row-quantity">
                 <label className="form-label">Cantidad</label>

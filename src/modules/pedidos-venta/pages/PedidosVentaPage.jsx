@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CircleDot, ClipboardList, Eye, Factory, FileDown, Search, ShieldCheck, XCircle } from "lucide-react";
+import { CircleDot, ClipboardList, Eye, Factory, FileDown, Search, ShieldCheck, Truck, XCircle } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import useDebouncedValue from "../../../hooks/useDebouncedValue";
 import usePersistedState from "../../../hooks/usePersistedState";
@@ -7,6 +7,7 @@ import { getUser, hasPermission } from "../../auth/services/authService";
 import { crearOrdenDesdePedido } from "../../ordenes-produccion/services/ordenesProduccion";
 import { cancelarPedidoVenta, confirmarPedidoVenta, listarPedidosVenta, obtenerPedidoVenta } from "../services/pedidosVenta";
 import { descargarPdfPedido } from "../utils/pedidoPdf";
+import ReciboEntregaModal from "../components/ReciboEntregaModal.jsx";
 import "./pedidosVenta.css";
 import { FiltroBusqueda, FiltroOpciones, FiltrosBarra } from "../../../components/ui/FiltrosBarra.jsx";
 
@@ -35,6 +36,7 @@ export default function PedidosVentaPage() {
   const [error, setError] = useState("");
   const [formatoPdf, setFormatoPdf] = useState(FORMATO_PDF);
   const [generandoPdf, setGenerandoPdf] = useState(false);
+  const [reciboAbierto, setReciboAbierto] = useState(false);
   const campoPdf = (campo) => ({ value: formatoPdf[campo], onChange: (e) => setFormatoPdf((v) => ({ ...v, [campo]: e.target.value })) });
   const generarPdf = async () => {
     try { setGenerandoPdf(true); await descargarPdfPedido(detalle, { ...formatoPdf, anticipo: Number(formatoPdf.anticipo || 0) }); }
@@ -96,11 +98,13 @@ export default function PedidosVentaPage() {
       </div></details>
       <div className="pv-actions">
         <button disabled={generandoPdf} className="btn btn-outline-primary" onClick={generarPdf}><FileDown size={17} /> {generandoPdf ? "Generando…" : "Descargar PDF"}</button>
+        {!["BORRADOR", "CANCELADO"].includes(detalle.estado) && <button className="btn btn-outline-primary" onClick={() => setReciboAbierto(true)}><Truck size={17} /> Recibo de entrega</button>}
         {puedeEditar && detalle.estado === "BORRADOR" && <button disabled={procesando} className="btn btn-primary" onClick={() => ejecutar(() => confirmarPedidoVenta(detalle.id))}><ShieldCheck size={17} /> Confirmar pedido</button>}
         {puedeCrearOrden && detalle.ordenProduccionId && <button className="btn btn-primary" onClick={() => navigate(`/ordenes-produccion/${detalle.ordenProduccionId}`)}><Factory size={17} /> Ver orden de producción</button>}
         {puedeCrearOrden && !detalle.ordenProduccionId && ["CONFIRMADO", "EN_PRODUCCION"].includes(detalle.estado) && detalle.detalles.some((d) => Number(d.pendienteProduccion) > 0) && <button disabled={procesando} className="btn btn-primary" onClick={crearOrden}><Factory size={17} /> Crear orden de producción</button>}
         {puedeEditar && !["CANCELADO", "ENTREGADO"].includes(detalle.estado) && <button disabled={procesando} className="btn btn-outline-danger" onClick={() => window.confirm("¿Cancelar este pedido y liberar sus reservas?") && ejecutar(() => cancelarPedidoVenta(detalle.id))}><XCircle size={17} /> Cancelar</button>}
       </div>
     </article></div>}
+    {detalle && reciboAbierto && <ReciboEntregaModal pedido={detalle} factura={formatoPdf.factura} onClose={() => setReciboAbierto(false)} />}
   </div>;
 }
