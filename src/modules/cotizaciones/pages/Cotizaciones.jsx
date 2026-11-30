@@ -1,15 +1,22 @@
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, ClipboardList, Download, Eye, MessageCircle, Pencil, Plus, Search, Trash2, Truck } from "lucide-react";
+import { AlertTriangle, ChevronDown, CircleDot, ClipboardList, Clock, Download, Eye, FileSpreadsheet, FileText, MessageCircle, Pencil, Plus, Trash2, Truck, X } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import useDebouncedValue from "../../../hooks/useDebouncedValue.js";
 import usePersistedState from "../../../hooks/usePersistedState.js";
 import { asociarClienteParaPedido, cambiarEstadoCotizacion, eliminarCotizacion, exportarExcelCotizaciones, listarCotizaciones, obtenerCotizacion } from "../services/cotizaciones";
-import { descargarPdfCotizacion, enviarCotizacionWhatsApp } from "../utils/cotizacionPdf";
+import { descargarPdfCotizacion, enviarCotizacionWhatsApp, prepararVentanaWhatsApp, resultadoWhatsAppTexto } from "../utils/cotizacionPdf";
 import { descargarExcelCotizaciones, descargarReporteCotizaciones } from "../utils/reporteCotizaciones";
+import CotizacionHoja from "../components/CotizacionHoja.jsx";
+import TabuladorFleteModal from "../components/TabuladorFleteForm.jsx";
+import EstadoSelector from "../../../components/ui/EstadoSelector.jsx";
+import { FiltroBusqueda, FiltroFechas, FiltroOpciones, FiltrosBarra } from "../../../components/ui/FiltrosBarra.jsx";
+import { fechaCorta } from "../../../utils/formatoDocumentoMobilesco.js";
 import "./cotizaciones.css";
 import "./cotizaciones-status.css";
+import "./cotizaciones-lista.css";
 import { getUser, hasPermission } from "../../auth/services/authService";
 import { crearPedidoDesdeCotizacion } from "../../pedidos-venta/services/pedidosVenta";
+import useFilasPorPantalla, { paginaEquivalente } from "../../../hooks/useFilasPorPantalla.js";
 
 const estados = {
   BORRADOR: "Borrador", PENDIENTE: "Pendiente", ENVIADA: "Enviada", ACEPTADA: "Aceptada",
@@ -17,6 +24,10 @@ const estados = {
 };
 const moneda = (value) => new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" }).format(value || 0);
 const DIAS_ALERTA_VIGENCIA = 3;
+const COLOR_ESTADO = {
+  BORRADOR: "#9aa5a1", PENDIENTE: "#e0a800", ENVIADA: "#2f80c9", ACEPTADA: "#1f9d61",
+  RECHAZADA: "#d04545", VENCIDA: "#c0702a", COMPLETADA: "#147447", CANCELADA: "#7a7a7a",
+};
 const FILTROS_DEFAULT = {
   busqueda: "",
   estado: "",
@@ -28,6 +39,7 @@ const fechaLocal = (date = new Date()) => `${date.getFullYear()}-${String(date.g
 const sumarDias = (date, dias) => { const result = new Date(date); result.setDate(result.getDate() + dias); return fechaLocal(result); };
 const opcionesEstado = (actual) => Object.entries(estados).filter(([value]) =>
   value === actual || (value !== "COMPLETADA" && (value !== "BORRADOR" || actual === "BORRADOR")));
+const opcionesSelector = (actual) => opcionesEstado(actual).map(([value, label]) => ({ value, label, color: COLOR_ESTADO[value] }));
 const avisoVigencia = (item) => {
   if (["COMPLETADA", "CANCELADA", "RECHAZADA"].includes(item.estado)) return null;
   if (item.estado === "VENCIDA") return "Vencida";
@@ -46,7 +58,11 @@ export default function Cotizaciones() {
   const [searchParams] = useSearchParams();
   const [items, setItems] = useState([]);
   const [pagina, setPagina] = useState(0);
+  const tamanoPagina = useFilasPorPantalla({ reservado: 380, altoFila: 66, onCambio: (nuevo, anterior) => setPagina((actual) => paginaEquivalente(actual, anterior, nuevo)) });
   const [totalPaginas, setTotalPaginas] = useState(1);
+  const [totalResultados, setTotalResultados] = useState(null);
+  const [menuExportar, setMenuExportar] = useState(false);
+  const [mostrarTabulador, setMostrarTabulador] = useState(false);
   const [versionListado, setVersionListado] = useState(0);
   const [filtros, setFiltros] = usePersistedState("cotizaciones:filtros", FILTROS_DEFAULT);
   const actualizarFiltro = (campo, valor) => { setPagina(0); setFiltros((actual) => ({ ...actual, [campo]: valor })); };
@@ -54,10 +70,10 @@ export default function Cotizaciones() {
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
   const [detalle, setDetalle] = useState(null);
-  const [estadoEditando, setEstadoEditando] = useState("");
   const [guardandoEstado, setGuardandoEstado] = useState(false);
   const [exportando, setExportando] = useState(false);
   const [enviandoWhatsApp, setEnviandoWhatsApp] = useState(false);
+  const [enlaceWhatsApp, setEnlaceWhatsApp] = useState("");
   const [mensaje, setMensaje] = useState("");
   const [creandoPedido, setCreandoPedido] = useState(false);
   const creandoPedidoRef = useRef(false);
@@ -74,9 +90,10 @@ export default function Cotizaciones() {
           desde: filtros.desde, hasta: filtros.hasta,
           venceDesde: vigencia === "proxima" ? hoy : undefined,
           venceHasta: vigencia === "proxima" ? sumarDias(new Date(), DIAS_ALERTA_VIGENCIA) : vigencia === "vencida" ? sumarDias(new Date(), -1) : undefined,
-          page: pagina, size: 100 });
+          page: pagina, size: tamanoPagina });
         setItems(data.content || []);
         setTotalPaginas(data.totalPages || 1);
+        setTotalResultados(data.totalElements ?? (data.content || []).length);
         setError("");
       } catch (e) {
         setError(e.message);
@@ -85,12 +102,12 @@ export default function Cotizaciones() {
       }
     }, 300);
     return () => clearTimeout(timer);
-  }, [busquedaDebounced, filtros.estado, filtros.vigencia, filtros.desde, filtros.hasta, pagina, versionListado]);
+  }, [busquedaDebounced, filtros.estado, filtros.vigencia, filtros.desde, filtros.hasta, pagina, versionListado, tamanoPagina]);
 
   useEffect(() => {
     if (!cotizacionInicial || clienteCreado) return;
     obtenerCotizacion(cotizacionInicial)
-      .then((data) => { setDetalle(data); setEstadoEditando(data.estado); })
+      .then((data) => { setDetalle(data); })
       .catch((e) => setError(e.message));
   }, [cotizacionInicial, clienteCreado]);
 
@@ -105,17 +122,26 @@ export default function Cotizaciones() {
       .finally(() => { creandoPedidoRef.current = false; setCreandoPedido(false); });
   }, [cotizacionInicial, clienteCreado, navigate]);
 
+  useEffect(() => {
+    if (!detalle) return undefined;
+    const cerrar = (e) => { if (e.key === "Escape") setDetalle(null); };
+    window.addEventListener("keydown", cerrar);
+    return () => window.removeEventListener("keydown", cerrar);
+  }, [detalle]);
+
   const cargarDetalle = async (id) => {
     const data = await obtenerCotizacion(id);
     setDetalle(data);
-    setEstadoEditando(data.estado);
+   
   };
+  const abrirHoja = (id) => cargarDetalle(id).catch((e) => setError(e.message || "No fue posible abrir la cotización"));
   const conCotizacion = async (id, accion) => accion(await obtenerCotizacion(id));
-  const enviarWhatsApp = async (cotizacion) => {
+  const enviarWhatsApp = async (cotizacion, ventana) => {
     try {
-      setEnviandoWhatsApp(true); setError(""); setMensaje("");
-      await enviarCotizacionWhatsApp(cotizacion);
-      setMensaje(`Cotización ${cotizacion.folio} enviada a ${cotizacion.clienteWhatsapp}.`);
+      setEnviandoWhatsApp(true); setError(""); setMensaje(""); setEnlaceWhatsApp("");
+      const resultado = await enviarCotizacionWhatsApp(cotizacion, ventana);
+      setMensaje(resultadoWhatsAppTexto(resultado, cotizacion.folio));
+      if (resultado?.modo === "chat" && !resultado.abierto) setEnlaceWhatsApp(resultado.url);
     } catch (e) { setError(e.message || "No fue posible enviar la cotización por WhatsApp."); }
     finally { setEnviandoWhatsApp(false); }
   };
@@ -141,7 +167,7 @@ export default function Cotizaciones() {
       const actualizada = await cambiarEstadoCotizacion(item.id, estado);
       setItems((actual) => actual.map((row) => row.id === item.id ? { ...row, ...actualizada } : row));
       setVersionListado((actual) => actual + 1);
-      if (detalle?.id === item.id) { setDetalle(actualizada); setEstadoEditando(actualizada.estado); }
+      if (detalle?.id === item.id) setDetalle(actualizada);
     } catch (e) { setError(e.message || "No fue posible cambiar el estado"); }
     finally { setGuardandoEstado(false); }
   };
@@ -188,62 +214,59 @@ export default function Cotizaciones() {
     } catch (e) { setError(e.message || "No fue posible crear el pedido de venta"); }
     finally { creandoPedidoRef.current = false; setCreandoPedido(false); }
   };
-  const guardarEstado = async () => {
-    if (!detalle || !estadoEditando || estadoEditando === detalle.estado) return;
-    if (estadoEditando === "CANCELADA" && !window.confirm("La cotización quedará cancelada y conservará su historial. ¿Continuar?")) return;
-    if (estadoEditando === "ACEPTADA" && !window.confirm("La cotización se marcará como aceptada. Después podrás convertirla en pedido de venta. ¿Continuar?")) return;
-    try {
-      setGuardandoEstado(true); setError("");
-      const actualizada = await cambiarEstadoCotizacion(detalle.id, estadoEditando);
-      setDetalle(actualizada);
-      setItems((actual) => actual.map((item) => item.id === actualizada.id ? { ...item, estado: actualizada.estado, total: actualizada.total } : item));
-      setVersionListado((actual) => actual + 1);
-    } catch (e) { setError(e.message || "No fue posible cambiar el estatus"); }
-    finally { setGuardandoEstado(false); }
-  };
 
   return (
     <div className="cot-page">
       <header className="cot-header">
         <div><h1>Cotizaciones</h1><p>Consulta, da seguimiento y comparte propuestas comerciales.</p></div>
         <div className="cot-header-actions">
-          <button disabled={exportando} onClick={() => exportar("pdf")}><Download size={18} /> Reporte PDF</button>
-          <button disabled={exportando} onClick={() => exportar("excel")}><Download size={18} /> Reporte Excel</button>
-          {puedeEditar && <button onClick={() => navigate("/cotizaciones/fletes")}><Truck size={18} /> Tabulador de flete</button>}
+          <div className="cot-exportar" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setMenuExportar(false); }}>
+            <button disabled={exportando} aria-haspopup="true" aria-expanded={menuExportar} onClick={() => setMenuExportar((v) => !v)}><Download size={18} /> {exportando ? "Exportando..." : "Exportar"} <ChevronDown size={15} /></button>
+            {menuExportar && <div className="cot-exportar-menu" role="menu">
+              <button role="menuitem" onClick={() => { setMenuExportar(false); exportar("pdf"); }}><FileText size={16} /> Reporte PDF</button>
+              <button role="menuitem" onClick={() => { setMenuExportar(false); exportar("excel"); }}><FileSpreadsheet size={16} /> Reporte Excel</button>
+            </div>}
+          </div>
+          {puedeEditar && <button onClick={() => setMostrarTabulador(true)}><Truck size={18} /> Tabulador de flete</button>}
           {puedeCrear && <button className="cot-primary cot-new-button" onClick={() => navigate("/productos/catalogo")}><span className="cot-new-button-icon"><Plus size={20} /></span><span>Nueva cotización</span></button>}
         </div>
       </header>
-      <section className="cot-card cot-filters">
-        <label className="cot-search"><Search size={18} /><input value={filtros.busqueda} onChange={(e) => actualizarFiltro("busqueda", e.target.value)} placeholder="Buscar por folio o cliente..." /></label>
-        <select value={filtros.estado} onChange={(e) => actualizarFiltro("estado", e.target.value)}>
-          <option value="">Todos los estados</option>
-          {Object.entries(estados).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select>
-        <select aria-label="Vigencia" value={filtros.vigencia || ""} onChange={(e) => actualizarFiltro("vigencia", e.target.value)}>
-          <option value="">Toda vigencia</option><option value="proxima">Por vencer ({DIAS_ALERTA_VIGENCIA} días)</option><option value="vencida">Vencidas</option>
-        </select>
-        <label className="cot-date-filter">Emisión desde<input type="date" value={filtros.desde || ""} onChange={(e) => actualizarFiltro("desde", e.target.value)} /></label>
-        <label className="cot-date-filter">Hasta<input type="date" value={filtros.hasta || ""} onChange={(e) => actualizarFiltro("hasta", e.target.value)} /></label>
-        <button type="button" onClick={() => { setPagina(0); setFiltros(FILTROS_DEFAULT); }}>Limpiar</button>
-      </section>
+      <FiltrosBarra
+        hayFiltros={Boolean(filtros.busqueda || filtros.estado || filtros.vigencia || filtros.desde || filtros.hasta)}
+        onLimpiar={() => { setPagina(0); setFiltros(FILTROS_DEFAULT); }}
+        resultados={totalResultados == null ? null : `${totalResultados} ${totalResultados === 1 ? "cotización" : "cotizaciones"}`}>
+        <FiltroBusqueda etiqueta="Buscar cotización" placeholder="Buscar folio o cliente" value={filtros.busqueda} onChange={(v) => actualizarFiltro("busqueda", v)} />
+        <FiltroOpciones etiqueta="Estado" icono={CircleDot} value={filtros.estado}
+          opciones={Object.entries(estados).map(([value, label]) => ({ value, label, color: COLOR_ESTADO[value] }))}
+          onChange={(v) => actualizarFiltro("estado", v)} />
+        <FiltroOpciones etiqueta="Vigencia" icono={Clock} value={filtros.vigencia || ""}
+          opciones={[{ value: "proxima", label: `Por vencer (${DIAS_ALERTA_VIGENCIA} días)`, color: "#e0a800" }, { value: "vencida", label: "Vencidas", color: "#d04545" }]}
+          onChange={(v) => actualizarFiltro("vigencia", v)} />
+        <FiltroFechas etiqueta="Emisión" desde={filtros.desde} hasta={filtros.hasta}
+          onChange={({ desde, hasta }) => { setPagina(0); setFiltros((actual) => ({ ...actual, desde, hasta })); }} />
+      </FiltrosBarra>
       {error && <div className="cot-alert cot-alert-error">{error}</div>}
-      {mensaje && <div className="cot-alert cot-alert-success" role="status">{mensaje}</div>}
+      {mensaje && <div className="cot-alert cot-alert-success" role="status">{mensaje}{enlaceWhatsApp && <> <a href={enlaceWhatsApp} target="_blank" rel="noreferrer">Abrir chat de WhatsApp</a></>}</div>}
       <section className="cot-card cot-table-wrap">
         <table className="cot-table">
-          <thead><tr><th>Folio</th><th>Cliente</th><th>Emisión</th><th>Vigencia</th><th>Total</th><th>Estado</th><th>Acciones</th></tr></thead>
+          <thead><tr><th>Folio</th><th>Cliente</th><th>Emisión</th><th>Vigencia</th><th className="cot-col-total">Total</th><th>Estado</th><th className="cot-col-acciones">Acciones</th></tr></thead>
           <tbody>
             {!cargando && items.map((item) => (
-              <tr key={item.id}>
-                <td><strong>{item.folio}</strong></td><td>{item.clienteNombre}</td><td>{item.fechaEmision}</td>
-                <td>{item.fechaVencimiento}{avisoVigencia(item) && <span className={`cot-vigencia-alert ${avisoVigencia(item) === "Vencida" ? "is-expired" : ""}`}><AlertTriangle size={14} /> {avisoVigencia(item)}</span>}</td><td><strong>{moneda(item.total)}</strong></td>
-                <td>{puedeEditar && !["COMPLETADA", "CANCELADA"].includes(item.estado)
-                  ? <select aria-label={`Estado de ${item.folio}`} className={`cot-status-select cot-status-${item.estado.toLowerCase()}`} value={item.estado} disabled={guardandoEstado} onChange={(e) => cambiarEstadoFila(item, e.target.value)}>{opcionesEstado(item.estado).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
-                  : <span className={`cot-status cot-status-${item.estado.toLowerCase()}`}>{estados[item.estado]}</span>}</td>
-                <td><div className="cot-actions">
-                  <button title="Ver detalle" onClick={() => cargarDetalle(item.id)}><Eye size={17} /></button>
+              <tr key={item.id} className="cot-row-link" tabIndex={0} aria-label={`Abrir ${item.folio}`}
+                onClick={() => abrirHoja(item.id)}
+                onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); abrirHoja(item.id); } }}>
+                <td className="cot-col-folio" data-label="Folio"><strong>{item.folio}</strong></td>
+                <td className="cot-col-cliente" data-label="Cliente"><span title={item.clienteNombre}>{item.clienteNombre || "Público general"}</span></td>
+                <td className="cot-col-fecha" data-label="Emisión">{fechaCorta(item.fechaEmision)}</td>
+                <td className="cot-col-fecha" data-label="Vigencia">{fechaCorta(item.fechaVencimiento)}{avisoVigencia(item) && <span className={`cot-vigencia-alert ${avisoVigencia(item) === "Vencida" ? "is-expired" : ""}`}><AlertTriangle size={13} /> {avisoVigencia(item)}</span>}</td>
+                <td className="cot-col-total" data-label="Total"><strong>{moneda(item.total)}</strong></td>
+                <td className="cot-col-estado" data-label="Estado" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}><EstadoSelector etiqueta={`Estado de ${item.folio}`} value={item.estado} opciones={opcionesSelector(item.estado)}
+                  disabled={!puedeEditar || guardandoEstado || ["COMPLETADA", "CANCELADA"].includes(item.estado)} onChange={(v) => cambiarEstadoFila(item, v)} /></td>
+                <td className="cot-col-acciones" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}><div className="cot-actions">
+                  <button title="Ver cotización" aria-label={`Ver ${item.folio}`} onClick={() => abrirHoja(item.id)}><Eye size={17} /></button>
                   {puedeEditar && !["ACEPTADA", "COMPLETADA", "CANCELADA"].includes(item.estado) && <button title="Editar cotización" onClick={() => navigate(`/cotizaciones/${item.id}/editar`)}><Pencil size={17} /></button>}
                   <button title="Descargar PDF" onClick={() => conCotizacion(item.id, descargarPdfCotizacion)}><Download size={17} /></button>
-                  <button title="Enviar por WhatsApp" disabled={enviandoWhatsApp} onClick={() => conCotizacion(item.id, enviarWhatsApp).catch((e) => setError(e.message))}><MessageCircle size={17} /></button>
+                  <button title="Enviar por WhatsApp" disabled={enviandoWhatsApp} onClick={() => { const ventana = prepararVentanaWhatsApp(); conCotizacion(item.id, (c) => enviarWhatsApp(c, ventana)).catch((e) => { ventana?.close(); setError(e.message); }); }}><MessageCircle size={17} /></button>
                   {puedeCrearPedido && item.estado === "ACEPTADA" && <button title="Crear pedido de venta" disabled={creandoPedido} onClick={() => crearPedido(item.id)}><ClipboardList size={17} /></button>}
                   {puedeEditar && item.estado === "BORRADOR" && <button title="Eliminar borrador" aria-label={`Eliminar ${item.folio}`} onClick={() => eliminar(item)}><Trash2 size={17} /></button>}
                 </div></td>
@@ -254,31 +277,43 @@ export default function Cotizaciones() {
         {!cargando && !items.length && <div className="cot-empty">No hay cotizaciones con estos filtros.</div>}
         {totalPaginas > 1 && <nav className="cot-pagination" aria-label="Páginas de cotizaciones"><button disabled={pagina === 0 || cargando} onClick={() => setPagina((actual) => actual - 1)}>Anterior</button><span>Página {pagina + 1} de {totalPaginas}</span><button disabled={pagina + 1 >= totalPaginas || cargando} onClick={() => setPagina((actual) => actual + 1)}>Siguiente</button></nav>}
       </section>
-      {detalle && <div className="cot-modal-backdrop" onClick={() => setDetalle(null)}>
-        <article className="cot-modal" onClick={(e) => e.stopPropagation()}>
-          <button className="cot-modal-close" onClick={() => setDetalle(null)}>×</button>
-          <span className={`cot-status cot-status-${detalle.estado.toLowerCase()}`}>{estados[detalle.estado]}</span>
-          <h2>{detalle.folio}</h2><p>{detalle.clienteNombre}</p>
-          <div className="cot-status-editor"><label>Estatus<select value={estadoEditando} disabled={!puedeEditar || ["COMPLETADA", "CANCELADA"].includes(detalle.estado)} onChange={(e) => setEstadoEditando(e.target.value)}>{opcionesEstado(detalle.estado).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label><button disabled={!puedeEditar || guardandoEstado || estadoEditando === detalle.estado || ["COMPLETADA", "CANCELADA"].includes(detalle.estado)} onClick={guardarEstado}>Guardar estatus</button></div>
-          <div className="cot-detail-list">{detalle.detalles.map((d) => <div key={d.id}>
-            <span>{d.cantidad} × {d.sku} · {d.nombre}
-              {d.cifTarifaVersionId && <small className="d-block text-muted">
-                Costo unitario: insumos {moneda(d.costoInsumos)}, operaciones {moneda(d.costoOperaciones)},
-                CIF {moneda(d.costoCif)} · tasa CIF {d.tasaCifMinuto}/min · {d.mesCif}/{d.anioCif}
-              </small>}
-            </span><strong>{moneda(d.importe)}</strong>
-          </div>)}</div>
-          <p className="cot-cost-note">Flete: {detalle.unidadesFlete || 1} × {moneda(Number(detalle.flete || 0) / (detalle.unidadesFlete || 1))} = {moneda(detalle.flete)}</p>
-          <p className="cot-cost-note">Margen real después del descuento: {Number(detalle.margenRealPorcentaje || 0).toFixed(2)}%</p>
-          <div className="cot-modal-total"><span>Total</span><strong>{moneda(detalle.total)}</strong></div>
-          <div className="cot-modal-buttons">
-            <button onClick={() => descargarPdfCotizacion(detalle)}><Download size={17} /> PDF</button>
-            <button className="cot-primary" disabled={enviandoWhatsApp} onClick={() => enviarWhatsApp(detalle)}><MessageCircle size={17} /> {enviandoWhatsApp ? "Enviando..." : "Enviar WhatsApp"}</button>
-            {puedeEditar && !["ACEPTADA", "COMPLETADA", "CANCELADA"].includes(detalle.estado) && <button onClick={() => navigate(`/cotizaciones/${detalle.id}/editar`)}><Pencil size={17} /> Editar</button>}
-            {puedeCrearPedido && detalle.estado === "ACEPTADA" && <button className="cot-primary" disabled={creandoPedido} onClick={() => crearPedido(detalle.id)}><ClipboardList size={17} /> Crear pedido</button>}
-            {puedeEditar && detalle.estado === "BORRADOR" && <button onClick={() => eliminar(detalle)}><Trash2 size={17} /> Eliminar borrador</button>}
+      {mostrarTabulador && <TabuladorFleteModal onClose={() => setMostrarTabulador(false)} />}
+      {detalle && <div className="cot-visor-backdrop" onClick={() => setDetalle(null)}>
+        <div className="cot-visor" role="dialog" aria-modal="true" aria-label={`Cotización ${detalle.folio}`} onClick={(e) => e.stopPropagation()}>
+          <div className="cot-visor-bar">
+            <div className="cot-visor-title">
+              <strong>{detalle.folio}</strong>
+              <EstadoSelector etiqueta="Estado de la cotización" value={detalle.estado} opciones={opcionesSelector(detalle.estado)}
+                disabled={!puedeEditar || guardandoEstado || ["COMPLETADA", "CANCELADA"].includes(detalle.estado)} onChange={(v) => cambiarEstadoFila(detalle, v)} />
+            </div>
+            <div className="cot-visor-actions">
+              <button onClick={() => descargarPdfCotizacion(detalle)}><Download size={17} /> PDF</button>
+              <button className="cot-primary" disabled={enviandoWhatsApp} onClick={() => enviarWhatsApp(detalle, prepararVentanaWhatsApp())}><MessageCircle size={17} /> {enviandoWhatsApp ? "Preparando..." : "WhatsApp"}</button>
+              {puedeEditar && !["ACEPTADA", "COMPLETADA", "CANCELADA"].includes(detalle.estado) && <button onClick={() => navigate(`/cotizaciones/${detalle.id}/editar`)}><Pencil size={17} /> Editar</button>}
+              {puedeCrearPedido && detalle.estado === "ACEPTADA" && <button className="cot-primary" disabled={creandoPedido} onClick={() => crearPedido(detalle.id)}><ClipboardList size={17} /> Crear pedido</button>}
+              {puedeEditar && detalle.estado === "BORRADOR" && <button className="cot-danger" onClick={() => eliminar(detalle)}><Trash2 size={17} /> Eliminar</button>}
+              <button className="cot-visor-close" aria-label="Cerrar" onClick={() => setDetalle(null)}><X size={20} /></button>
+            </div>
           </div>
-        </article>
+          {mensaje && <div className="cot-alert cot-alert-success cot-visor-msg" role="status">{mensaje}{enlaceWhatsApp && <> <a href={enlaceWhatsApp} target="_blank" rel="noreferrer">Abrir chat de WhatsApp</a></>}</div>}
+          {error && <div className="cot-alert cot-alert-error cot-visor-msg">{error}</div>}
+          <div className="cot-visor-body">
+            <CotizacionHoja cotizacion={detalle} />
+            <details className="cot-interno">
+              <summary>Solo uso interno: costos y margen</summary>
+              <div className="cot-detail-list">{detalle.detalles.map((d) => <div key={d.id}>
+                <span>{d.cantidad} × {d.sku} · {d.nombre}
+                  {d.cifTarifaVersionId && <small className="d-block text-muted">
+                    Costo unitario: insumos {moneda(d.costoInsumos)}, operaciones {moneda(d.costoOperaciones)},
+                    CIF {moneda(d.costoCif)} · tasa CIF {d.tasaCifMinuto}/min · {d.mesCif}/{d.anioCif}
+                  </small>}
+                </span><strong>{moneda(d.importe)}</strong>
+              </div>)}</div>
+              <p className="cot-cost-note">Flete: {detalle.unidadesFlete || 1} × {moneda(Number(detalle.flete || 0) / (detalle.unidadesFlete || 1))} = {moneda(detalle.flete)}</p>
+              <p className="cot-cost-note">Margen real después del descuento: {Number(detalle.margenRealPorcentaje || 0).toFixed(2)}%</p>
+            </details>
+          </div>
+        </div>
       </div>}
     </div>
   );

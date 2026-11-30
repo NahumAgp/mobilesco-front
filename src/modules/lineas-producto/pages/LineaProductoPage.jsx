@@ -13,14 +13,17 @@ import CatalogPagination from "../../../components/ui/CatalogPagination.jsx";
 import Toast from "../../../components/ui/Toast.jsx";
 import { getUser, hasPermission } from "../../auth/services/authService";
 import "./LineaProductoPage.css";
+import { FiltroBusqueda, FiltroInterruptor, FiltrosBarra } from "../../../components/ui/FiltrosBarra.jsx";
+import { ToggleRight } from "lucide-react";
+import useFilasPorPantalla, { paginaEquivalente } from "../../../hooks/useFilasPorPantalla.js";
 
-const PAGE_SIZE = 10;
 const FILTROS_DEFAULT = {
   busqueda: "",
   soloActivos: false
 };
 
 export default function LineaProductoPage() {
+  const tamanoPagina = useFilasPorPantalla({ onCambio: (nuevo, anterior) => setPage((actual) => paginaEquivalente(actual, anterior, nuevo)) });
   const navigate = useNavigate();
   const canCreate = hasPermission(getUser(), "ACTION_PRODUCT_LINES_CREATE");
   const canExport = hasPermission(getUser(), "ACTION_PRODUCT_LINES_EXPORT");
@@ -175,35 +178,11 @@ export default function LineaProductoPage() {
         </div>
       )}
 
-      <div className="card mb-3 lineas-filters-card">
-        <div className="card-body">
-          <div className="row g-2 align-items-center">
-            <div className="col-md-8">
-              <input
-                type="text"
-                className="form-control"
-                placeholder="Buscar por codigo o nombre..."
-                value={busquedaInput}
-                onChange={cambiarBusqueda}
-              />
-            </div>
-
-            <div className="col-md-4 d-flex align-items-center justify-content-end lineas-filters-switch-col">
-              <div className="form-check form-switch lineas-filters-switch">
-                <input
-                  className="form-check-input"
-                  type="checkbox"
-                  id="soloActivasLineasSwitch"
-                  checked={soloActivos}
-                  onChange={cambiarSoloActivos}
-                />
-                <label className="form-check-label" htmlFor="soloActivasLineasSwitch">
-                  Activo
-                </label>
-              </div>
-            </div>
-          </div>
-        </div>
+      <div className="mb-3">
+      <FiltrosBarra>
+        <FiltroBusqueda etiqueta="Buscar" placeholder="Buscar código o nombre" value={busquedaInput} onChange={(v) => cambiarBusqueda({ target: { value: v } })} />
+        <FiltroInterruptor etiqueta="Solo activas" icono={ToggleRight} activo={soloActivos} onChange={(v) => cambiarSoloActivos({ target: { checked: v } })} />
+      </FiltrosBarra>
       </div>
 
       {mostrarVacio ? (
@@ -244,7 +223,7 @@ export default function LineaProductoPage() {
               currentPage={page}
               totalPages={totalPages}
               totalElements={totalElements}
-              pageSize={PAGE_SIZE}
+              pageSize={tamanoPagina}
               currentCount={lineasProducto.length}
               itemLabel="lineas"
               summary={

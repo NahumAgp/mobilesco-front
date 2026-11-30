@@ -10,9 +10,11 @@ import { categoriaGateway } from "../services/categoriaGateway.js";
 import CategoriaTable from "./CategoriaTable.jsx";
 import PageHeader from "../../../components/Sistema/PageHeader.jsx";
 import CatalogPagination from "../../../components/ui/CatalogPagination.jsx";
-import CatalogFilters from "../../../components/ui/CatalogFilters.jsx";
 import Toast from "../../../components/ui/Toast.jsx";
 import "./CategoriaPage.css";
+import { FiltroBusqueda, FiltroInterruptor, FiltroOpciones, FiltrosBarra } from "../../../components/ui/FiltrosBarra.jsx";
+import { CircleDot, ToggleRight } from "lucide-react";
+import useFilasPorPantalla, { paginaEquivalente } from "../../../hooks/useFilasPorPantalla.js";
 
 const FILTROS_DEFAULT = {
   busqueda: "",
@@ -21,13 +23,13 @@ const FILTROS_DEFAULT = {
 };
 
 export default function CategoriaPage() {
+  const tamanoPagina = useFilasPorPantalla({ onCambio: (nuevo, anterior) => setPage((actual) => paginaEquivalente(actual, anterior, nuevo)) });
   const navigate = useNavigate();
 
   const [toastMessage, setToastMessage] = useState("");
   const [toastType, setToastType] = useState("success");
   const [page, setPage] = useState(() => getInitialPaginationPage("categorias"));
   usePersistedPagination("categorias", page);
-  const PAGE_SIZE = 10;
   const [exportandoExcel, setExportandoExcel] = useState(false);
 
   const [filtros, setFiltros] = usePersistedState("categorias:filtros", FILTROS_DEFAULT);
@@ -41,7 +43,7 @@ export default function CategoriaPage() {
 
   const { categorias, pageInfo, error, recargar } = useCategorias({
     page,
-    size: PAGE_SIZE,
+    size: tamanoPagina,
     busqueda,
     activo
   });
@@ -105,7 +107,7 @@ export default function CategoriaPage() {
     if (page >= totalPages && totalPages > 0) {
       setPage(totalPages - 1);
     }
-  }, [page, totalPages]);
+  }, [page, totalPages, tamanoPagina]);
 
   useEffect(() => {
     setPage(0);
@@ -138,61 +140,13 @@ export default function CategoriaPage() {
 
       {error && <div className="alert alert-danger">{error}</div>}
 
-      <CatalogFilters
-        className="categorias-filters-card"
-        onClear={() => {
-          setFiltros(FILTROS_DEFAULT);
-          setPage(0);
-        }}
-        clearDisabled={!busquedaInput && filtroEstatus === "TODOS" && !soloActivos}
-      >
-            <div className="col-md-6">
-              <label className="form-label" htmlFor="categorias-busqueda">Búsqueda</label>
-              <input
-                id="categorias-busqueda"
-                type="text"
-                className="form-control"
-                placeholder="Código, nombre o descripción"
-                value={busquedaInput}
-                onChange={(e) => {
-                  setFiltros((actuales) => ({ ...actuales, busqueda: e.target.value }));
-                  setPage(0);
-                }}
-              />
-            </div>
-
-            <div className="col-md-3">
-              <label className="form-label" htmlFor="categorias-estado">Estado</label>
-              <select
-                id="categorias-estado"
-                className="form-select"
-                value={filtroEstatus}
-                onChange={(e) => {
-                  setFiltros((actuales) => ({ ...actuales, filtroEstatus: e.target.value }));
-                  setPage(0);
-                }}
-              >
-                <option value="TODOS">Todos</option>
-                <option value="ACTIVO">Activos</option>
-                <option value="INACTIVO">Inactivos</option>
-              </select>
-            </div>
-
-            <div className="col-md-3 d-flex align-items-center pb-2">
-              <div className="form-check form-switch">
-                <input
-                  className="form-check-input"
-                  type="checkbox"
-                  checked={soloActivos}
-                  onChange={() => {
-                    setFiltros((actuales) => ({ ...actuales, soloActivos: !soloActivos }));
-                    setPage(0);
-                  }}
-                />
-                <label className="form-check-label">Solo activos</label>
-              </div>
-            </div>
-      </CatalogFilters>
+      <div className="mb-3">
+      <FiltrosBarra hayFiltros={Boolean(busquedaInput || filtroEstatus !== "TODOS" || soloActivos)} onLimpiar={() => { setFiltros(FILTROS_DEFAULT); setPage(0); }}>
+        <FiltroBusqueda etiqueta="Buscar categoría" placeholder="Código, nombre o descripción" value={busquedaInput} onChange={(v) => { setFiltros((a) => ({ ...a, busqueda: v })); setPage(0); }} />
+        <FiltroOpciones etiqueta="Estado" icono={CircleDot} value={filtroEstatus} vacio="TODOS" opciones={[{ value: "ACTIVO", label: "Activos" }, { value: "INACTIVO", label: "Inactivos" }]} onChange={(v) => { setFiltros((a) => ({ ...a, filtroEstatus: v })); setPage(0); }} />
+        <FiltroInterruptor etiqueta="Solo activos" icono={ToggleRight} activo={soloActivos} onChange={(v) => { setFiltros((a) => ({ ...a, soloActivos: v })); setPage(0); }} />
+      </FiltrosBarra>
+      </div>
 
       <CategoriaTable
         data={categorias}
@@ -205,7 +159,7 @@ export default function CategoriaPage() {
           currentPage={paginaActual}
           totalPages={totalPages}
           totalElements={totalElements}
-          pageSize={PAGE_SIZE}
+          pageSize={tamanoPagina}
           currentCount={categorias.length}
           itemLabel="categorías"
           ariaLabel="Paginación de categorías"

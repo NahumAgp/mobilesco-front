@@ -15,8 +15,10 @@ import Toast from "../../../components/ui/Toast";
 import { uniqueOptionsByLabel } from "../../../utils/uniqueOptions.js";
 import { getUser, hasPermission } from "../../auth/services/authService";
 import "./FamiliasPage.css";
+import { FiltroBusqueda, FiltroInterruptor, FiltroOpciones, FiltrosBarra } from "../../../components/ui/FiltrosBarra.jsx";
+import { Layers, ToggleRight } from "lucide-react";
+import useFilasPorPantalla, { paginaEquivalente } from "../../../hooks/useFilasPorPantalla.js";
 
-const PAGE_SIZE = 10;
 const FILTROS_DEFAULT = {
   busqueda: "",
   lineaFiltroId: "",
@@ -24,6 +26,7 @@ const FILTROS_DEFAULT = {
 };
 
 export default function FamiliasPage() {
+  const tamanoPagina = useFilasPorPantalla({ onCambio: (nuevo, anterior) => setPage((actual) => paginaEquivalente(actual, anterior, nuevo)) });
   const navigate = useNavigate();
   const canCreate = hasPermission(getUser(), "ACTION_FAMILIES_CREATE");
   const canExport = hasPermission(getUser(), "ACTION_FAMILIES_EXPORT");
@@ -50,7 +53,7 @@ export default function FamiliasPage() {
     cambiarEstadoFamilia
   } = useFamilias({
     page,
-    size: PAGE_SIZE,
+    size: tamanoPagina,
     sortBy: sortField,
     direction: sortDirection,
     busqueda: terminoBusqueda,
@@ -88,7 +91,7 @@ export default function FamiliasPage() {
     return () => {
       activo = false;
     };
-  }, []);
+  }, [tamanoPagina]);
 
   const hayFiltrosActivos = Boolean(busquedaInput.trim()) || Boolean(lineaFiltroNormalizado) || soloActivos;
   const mostrarVacio = !loadingLista && !error && !hayFiltrosActivos && totalElements === 0;
@@ -217,50 +220,12 @@ export default function FamiliasPage() {
         </div>
       )}
 
-      <div className="card mb-3 familias-filters-card">
-        <div className="card-body">
-          <div className="row g-2 align-items-center">
-            <div className="col-md-6">
-              <input
-                type="text"
-                className="form-control"
-                placeholder="Buscar por codigo, nombre, descripcion o linea..."
-                value={busquedaInput}
-                onChange={cambiarBusqueda}
-              />
-            </div>
-
-            <div className="col-md-3">
-              <select
-                className="form-select"
-                value={lineaFiltroId}
-                onChange={cambiarLineaFiltro}
-              >
-                <option value="">Todas las lineas</option>
-                {lineasDisponibles.map((linea) => (
-                  <option key={linea.id ?? linea.lineaId} value={linea.id ?? linea.lineaId}>
-                    {linea.nombre || linea.codigo || `Linea ${linea.id ?? linea.lineaId}`}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="col-md-3 d-flex align-items-center justify-content-end familias-filters-switch-col">
-              <div className="form-check form-switch">
-                <input
-                  className="form-check-input"
-                  type="checkbox"
-                  id="soloActivasFamiliasSwitch"
-                  checked={soloActivos}
-                  onChange={cambiarSoloActivos}
-                />
-                <label className="form-check-label" htmlFor="soloActivasFamiliasSwitch">
-                  Solo activas
-                </label>
-              </div>
-            </div>
-          </div>
-        </div>
+      <div className="mb-3">
+      <FiltrosBarra hayFiltros={Boolean(busquedaInput || lineaFiltroId)} onLimpiar={() => { cambiarBusqueda({ target: { value: "" } }); cambiarLineaFiltro({ target: { value: "" } }); }}>
+        <FiltroBusqueda etiqueta="Buscar" placeholder="Buscar código, nombre o línea" value={busquedaInput} onChange={(v) => cambiarBusqueda({ target: { value: v } })} />
+        <FiltroOpciones etiqueta="Línea" icono={Layers} value={lineaFiltroId} opciones={lineasDisponibles.map((linea) => ({ value: String(linea.id ?? linea.lineaId), label: linea.nombre || linea.codigo || `Linea ${linea.id ?? linea.lineaId}` }))} onChange={(v) => cambiarLineaFiltro({ target: { value: v } })} />
+        <FiltroInterruptor etiqueta="Solo activas" icono={ToggleRight} activo={soloActivos} onChange={(v) => cambiarSoloActivos({ target: { checked: v } })} />
+      </FiltrosBarra>
       </div>
 
       {mostrarVacio ? (
@@ -301,7 +266,7 @@ export default function FamiliasPage() {
               currentPage={page}
               totalPages={totalPages}
               totalElements={totalElements}
-              pageSize={PAGE_SIZE}
+              pageSize={tamanoPagina}
               currentCount={familias.length}
               itemLabel="familias"
               summary={

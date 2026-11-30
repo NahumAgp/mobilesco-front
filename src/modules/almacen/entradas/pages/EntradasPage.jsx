@@ -10,6 +10,9 @@ import Toast from "../../../../components/ui/Toast.jsx";
 import { obtenerMovimientosPorCompra } from "../../../kardex/services/kardex.js";
 import { obtenerEntradas } from "../services/entradas.js";
 import { agruparMovimientosPorVisita } from "../utils/historialRecepciones.js";
+import { FiltroBusqueda, FiltroOpciones, FiltrosBarra } from "../../../../components/ui/FiltrosBarra.jsx";
+import { CircleDot } from "lucide-react";
+import useFilasPorPantalla, { paginaEquivalente } from "../../../../hooks/useFilasPorPantalla.js";
 
 function formatoFecha(valor) {
   if (!valor) return "--";
@@ -115,6 +118,7 @@ function etiquetaEstado(estado) {
 }
 
 export default function EntradasPage() {
+  const tamanoPagina = useFilasPorPantalla({ onCambio: (nuevo, anterior) => setPage((actual) => paginaEquivalente(actual, anterior, nuevo)) });
   const navigate = useNavigate();
   const [entradas, setEntradas] = useState([]);
   const [pageInfo, setPageInfo] = useState(PAGE_INFO_DEFAULT);
@@ -136,14 +140,14 @@ export default function EntradasPage() {
         setLoading(true);
         const data = await obtenerEntradas({
           page,
-          size: PAGE_SIZE,
+          size: tamanoPagina,
           busqueda,
           estado: filtroEstado
         });
         setEntradas(Array.isArray(data?.content) ? data.content : Array.isArray(data) ? data : []);
         setPageInfo(data?.content ? {
           page: data.page ?? page,
-          size: data.size ?? PAGE_SIZE,
+          size: data.size ?? tamanoPagina,
           totalElements: data.totalElements ?? 0,
           totalPages: data.totalPages ?? 0
         } : PAGE_INFO_DEFAULT);
@@ -158,7 +162,7 @@ export default function EntradasPage() {
     };
 
     cargar();
-  }, [page, busqueda, filtroEstado]);
+  }, [page, busqueda, filtroEstado, tamanoPagina]);
 
   const totalElements = pageInfo.totalElements || 0;
   const totalPages = pageInfo.totalPages || 0;
@@ -250,52 +254,13 @@ export default function EntradasPage() {
         }
       />
 
-      <div className="card mb-3">
-        <div className="card-body">
-          <div className="row g-2">
-            <div className="col-md-7">
-              <input
-                type="text"
-                className="form-control"
-                placeholder="Buscar por folio, proveedor, RFC, documento o entregante..."
-                value={busquedaInput}
-                onChange={(e) => {
-                  setFiltros((actuales) => ({ ...actuales, busqueda: e.target.value }));
-                  setPage(0);
-                }}
-              />
-            </div>
-            <div className="col-md-3">
-              <select
-                className="form-select"
-                value={filtroEstado}
-                onChange={(e) => {
-                  setFiltros((actuales) => ({ ...actuales, filtroEstado: e.target.value }));
-                  setPage(0);
-                }}
-              >
-                <option value="TODOS">Todos los estados</option>
-                <option value="PENDIENTE">Pendientes</option>
-                <option value="RECIBIDA_PARCIAL">Parciales</option>
-                <option value="POR_CERRAR">Por cerrar</option>
-                <option value="RECIBIDA">Recibidas</option>
-                <option value="CANCELADA">Canceladas</option>
-              </select>
-            </div>
-            <div className="col-md-2">
-              <button
-                type="button"
-                className="btn btn-outline-secondary w-100"
-                onClick={() => {
-                  setFiltros(FILTROS_DEFAULT);
-                  setPage(0);
-                }}
-              >
-                Limpiar
-              </button>
-            </div>
-          </div>
-        </div>
+      <div className="mb-3">
+      <FiltrosBarra hayFiltros={Boolean(busquedaInput || filtroEstado !== "TODOS")} onLimpiar={() => { setFiltros(FILTROS_DEFAULT); setPage(0); }}>
+        <FiltroBusqueda etiqueta="Buscar entrada" placeholder="Folio, proveedor, RFC o documento" value={busquedaInput} onChange={(v) => { setFiltros((a) => ({ ...a, busqueda: v })); setPage(0); }} />
+        <FiltroOpciones etiqueta="Estado" icono={CircleDot} value={filtroEstado} vacio="TODOS"
+          opciones={[{ value: "PENDIENTE", label: "Pendientes" }, { value: "RECIBIDA_PARCIAL", label: "Parciales" }, { value: "POR_CERRAR", label: "Por cerrar" }, { value: "RECIBIDA", label: "Recibidas" }, { value: "CANCELADA", label: "Canceladas" }]}
+          onChange={(v) => { setFiltros((a) => ({ ...a, filtroEstado: v })); setPage(0); }} />
+      </FiltrosBarra>
       </div>
 
       {!loading ? (
@@ -450,7 +415,7 @@ export default function EntradasPage() {
               currentPage={paginaActual}
               totalPages={totalPages}
               totalElements={totalElements}
-              pageSize={PAGE_SIZE}
+              pageSize={tamanoPagina}
               currentCount={entradas.length}
               itemLabel="entradas"
               ariaLabel="Paginacion de entradas"

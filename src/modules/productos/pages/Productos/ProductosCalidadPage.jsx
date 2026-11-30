@@ -6,6 +6,8 @@ import useDebouncedValue from "../../../../hooks/useDebouncedValue.js";
 import usePersistedState from "../../../../hooks/usePersistedState.js";
 import { obtenerProductos } from "../../services/productos";
 import "./ProductosCalidadPage.css";
+import { FiltroBusqueda, FiltroOpciones, FiltrosBarra } from "../../../../components/ui/FiltrosBarra.jsx";
+import { ShieldCheck } from "lucide-react";
 
 const FETCH_PAGE_SIZE = 200;
 const FILTROS_DEFAULT = {
@@ -263,25 +265,14 @@ export default function ProductosCalidadPage() {
         ))}
       </div>
 
-      <div className="productos-calidad-toolbar">
-        <div className="productos-calidad-search">
-          <i className="bi bi-search"></i>
-          <input
-            type="search"
-            value={filtros.busqueda}
-            placeholder="Buscar por SKU, nombre, ruta, material o color"
-            onChange={(event) => setFiltros((current) => ({ ...current, busqueda: event.target.value }))}
-          />
-        </div>
-        <select className="form-select" value={problemaActivo} onChange={(event) => setFiltros((current) => ({ ...current, problema: event.target.value }))}>
-          <option value="todos">Todos los productos</option>
-          <option value="completos">Solo completos</option>
-          {PROBLEMAS.map((problema) => (
-            <option key={problema.key} value={problema.key}>{problema.label}</option>
-          ))}
-        </select>
-        <span>{productosFiltrados.length} resultados</span>
-      </div>
+      <FiltrosBarra hayFiltros={Boolean(filtros.busqueda || problemaActivo !== "todos")}
+        onLimpiar={() => setFiltros((current) => ({ ...current, busqueda: "", problema: "todos" }))}
+        resultados={`${productosFiltrados.length} resultados`}>
+        <FiltroBusqueda etiqueta="Buscar producto" placeholder="SKU, nombre, ruta, material o color" value={filtros.busqueda} onChange={(v) => setFiltros((current) => ({ ...current, busqueda: v }))} />
+        <FiltroOpciones etiqueta="Revisión" icono={ShieldCheck} value={problemaActivo} vacio="todos"
+          opciones={[{ value: "completos", label: "Solo completos" }, ...PROBLEMAS.map((p) => ({ value: p.key, label: p.label }))]}
+          onChange={(v) => setFiltros((current) => ({ ...current, problema: v }))} />
+      </FiltrosBarra>
 
       <div className="productos-calidad-table">
         {!loading && productosFiltrados.length === 0 ? (

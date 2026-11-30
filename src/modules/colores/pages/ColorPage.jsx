@@ -12,13 +12,15 @@ import CatalogPagination from "../../../components/ui/CatalogPagination.jsx";
 import Toast from "../../../components/ui/Toast.jsx";
 import { getUser, hasPermission } from "../../auth/services/authService";
 import "./ColorPage.css";
+import { FiltroBusqueda, FiltrosBarra } from "../../../components/ui/FiltrosBarra.jsx";
+import useFilasPorPantalla, { paginaEquivalente } from "../../../hooks/useFilasPorPantalla.js";
 
-const PAGE_SIZE = 10;
 const FILTROS_DEFAULT = {
   busqueda: ""
 };
 
 export default function ColorPage() {
+  const tamanoPagina = useFilasPorPantalla({ onCambio: (nuevo, anterior) => setPage((actual) => paginaEquivalente(actual, anterior, nuevo)) });
   const navigate = useNavigate();
   const canCreate = hasPermission(getUser(), "ACTION_COLORS_CREATE");
 
@@ -32,7 +34,7 @@ export default function ColorPage() {
   const busqueda = useDebouncedValue(busquedaInput, 350);
   const { colores, pageInfo, error, recargar } = useColor({
     page,
-    size: PAGE_SIZE,
+    size: tamanoPagina,
     busqueda
   });
 
@@ -68,7 +70,7 @@ export default function ColorPage() {
       const timer = window.setTimeout(() => setPage(totalPages - 1), 0);
       return () => window.clearTimeout(timer);
     }
-  }, [page, totalPages]);
+  }, [page, totalPages, tamanoPagina]);
 
   const handleBusquedaChange = (e) => {
     setFiltros({ busqueda: e.target.value });
@@ -91,20 +93,10 @@ export default function ColorPage() {
 
       {error && <div className="alert alert-danger">{error}</div>}
 
-      <div className="card mb-3 colores-filters-card">
-        <div className="card-body">
-          <div className="row g-2 align-items-center">
-            <div className="col-md-6">
-              <input
-                type="text"
-                className="form-control"
-                placeholder="Buscar por codigo, nombre o hex..."
-                value={busquedaInput}
-                onChange={handleBusquedaChange}
-              />
-            </div>
-          </div>
-        </div>
+      <div className="mb-3">
+      <FiltrosBarra>
+        <FiltroBusqueda etiqueta="Buscar color" placeholder="Código, nombre o hex" value={busquedaInput} onChange={(v) => handleBusquedaChange({ target: { value: v } })} />
+      </FiltrosBarra>
       </div>
 
       <ColorTable
@@ -118,7 +110,7 @@ export default function ColorPage() {
           currentPage={paginaActual}
           totalPages={totalPages}
           totalElements={totalElements}
-          pageSize={PAGE_SIZE}
+          pageSize={tamanoPagina}
           currentCount={colores.length}
           itemLabel="colores"
           ariaLabel="Paginacion de colores"

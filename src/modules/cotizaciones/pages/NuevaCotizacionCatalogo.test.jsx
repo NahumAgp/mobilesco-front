@@ -3,10 +3,10 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { obtenerClientesActivos, crearCotizacion, crearPedidoDesdeCatalogo } = vi.hoisted(() => ({
-  obtenerClientesActivos: vi.fn(), crearCotizacion: vi.fn(), crearPedidoDesdeCatalogo: vi.fn(),
+const { obtenerClientesActivos, crearCotizacion, crearPedidoDesdeCatalogo, crearCliente } = vi.hoisted(() => ({
+  obtenerClientesActivos: vi.fn(), crearCotizacion: vi.fn(), crearPedidoDesdeCatalogo: vi.fn(), crearCliente: vi.fn(),
 }));
-vi.mock("../../clientes/services/clientes", () => ({ obtenerClientesActivos, crearCliente: vi.fn() }));
+vi.mock("../../clientes/services/clientes", () => ({ obtenerClientesActivos, crearCliente }));
 vi.mock("../services/cotizaciones", () => ({ crearCotizacion, obtenerCotizacion: vi.fn(), buscarProductosCotizables: vi.fn(), cotizarFlete: vi.fn() }));
 vi.mock("../../pedidos-venta/services/pedidosVenta", () => ({ crearPedidoDesdeCatalogo }));
 vi.mock("../components/FleteMapa", () => ({ default: () => <div>Mapa</div> }));
@@ -60,6 +60,28 @@ describe("formulario del catálogo", () => {
     expect(localStorage.getItem("catalogo:carrito-cotizacion")).toBeNull();
   });
 
+  it("pide RFC y dirección al registrar un cliente nuevo", async () => {
+    crearCliente.mockReset().mockResolvedValue({ id: 30, codigo: "C-30", nombreVisual: "Escuela Sur" });
+    const user = userEvent.setup();
+    renderFormulario("cotizacion");
+
+    await user.click(await screen.findByRole("button", { name: /Nuevo cliente/ }));
+    await user.type(screen.getByLabelText("Razón social *"), "Escuela Sur");
+    await user.type(screen.getByLabelText("R.F.C."), "esu800101ab1");
+    await user.type(screen.getByLabelText("Calle"), "Av. Juárez");
+    await user.type(screen.getByLabelText("Número exterior"), "45");
+    await user.type(screen.getByLabelText("Colonia"), "Centro");
+    await user.type(screen.getByLabelText("Código postal"), "42000");
+    await user.type(screen.getByLabelText("Ciudad"), "Pachuca");
+    await user.type(screen.getByLabelText("Estado"), "Hidalgo");
+    await user.click(screen.getByRole("button", { name: "Crear y seleccionar" }));
+
+    expect(crearCliente).toHaveBeenCalledWith(expect.objectContaining({
+      razonSocial: "Escuela Sur", rfc: "ESU800101AB1", calle: "Av. Juárez", numeroExterior: "45", numeroInterior: null,
+      colonia: "Centro", codigoPostal: "42000", ciudad: "Pachuca", estado: "Hidalgo",
+    }));
+  }, 20000);
+
   it("impide generar pedido sin cliente", async () => {
     const user = userEvent.setup();
     renderFormulario("pedido");
@@ -94,14 +116,15 @@ describe("formulario del catálogo", () => {
     );
   });
 
-  it("muestra la utilidad heredada como lectura y la habilita al pulsar Modificar utilidad", async () => {
+  it("muestra la utilidad heredada como lectura y la habilita al pulsar Editar", async () => {
     crearCotizacion.mockResolvedValue({ id: 8, folio: "COT-2026-00008" });
     const user = userEvent.setup();
     renderFormulario("cotizacion", [{ ...carritoInicial[0], utilidad: null }]);
 
     expect(screen.getByText("53.85%")).toBeInTheDocument();
     expect(screen.queryByRole("spinbutton", { name: "Utilidad de Silla escolar" })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Modificar utilidad" }));
+    await user.click(screen.getByRole("button", { name: "Editar Silla escolar" }));
+    expect(screen.getByRole("spinbutton", { name: "Cantidad de Silla escolar" })).toBeInTheDocument();
     expect(screen.getByRole("spinbutton", { name: "Utilidad de Silla escolar" })).toHaveValue(53.85);
     await user.click(screen.getAllByRole("button", { name: "Finalizar cotización" })[0]);
 

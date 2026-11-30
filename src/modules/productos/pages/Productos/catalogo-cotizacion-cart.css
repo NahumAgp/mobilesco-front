@@ -95,7 +95,7 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
-  margin: 0 0 14px;
+  margin: 16px 0 14px;
 }
 
 .catalogo-cart-summary > div {
@@ -221,25 +221,6 @@
   border-color: #24463f;
   background: #24463f;
   color: #fff;
-}
-
-.catalogo-cart-validation-note {
-  display: flex;
-  align-items: flex-start;
-  gap: 9px;
-  margin: 16px 0 12px;
-  padding: 12px 14px;
-  border: 1px solid #dce9e2;
-  border-radius: 12px;
-  background: #eef6f1;
-  color: #31594d;
-  font-size: .84rem;
-  font-weight: 650;
-}
-
-.catalogo-cart-validation-note i {
-  color: #297663;
-  font-size: 1rem;
 }
 
 .catalogo-cart-message {

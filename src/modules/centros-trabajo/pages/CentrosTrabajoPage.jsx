@@ -11,8 +11,10 @@ import PageHeader from "../../../components/Sistema/PageHeader.jsx";
 import CatalogPagination from "../../../components/ui/CatalogPagination.jsx";
 import Toast from "../../../components/ui/Toast.jsx";
 import { getUser, hasPermission } from "../../auth/services/authService";
+import { FiltroBusqueda, FiltroInterruptor, FiltroOpciones, FiltrosBarra } from "../../../components/ui/FiltrosBarra.jsx";
+import { CircleDot, ToggleRight } from "lucide-react";
+import useFilasPorPantalla, { paginaEquivalente } from "../../../hooks/useFilasPorPantalla.js";
 
-const PAGE_SIZE = 12;
 const FILTROS_DEFAULT = {
   busqueda: "",
   filtroEstatus: "TODOS",
@@ -20,6 +22,7 @@ const FILTROS_DEFAULT = {
 };
 
 export default function CentrosTrabajoPage() {
+  const tamanoPagina = useFilasPorPantalla({ onCambio: (nuevo, anterior) => setPage((actual) => paginaEquivalente(actual, anterior, nuevo)) });
 
   const navigate = useNavigate();
   const canCreate = hasPermission(getUser(), "ACTION_WORK_CENTERS_CREATE");
@@ -42,7 +45,7 @@ export default function CentrosTrabajoPage() {
     eliminarCentroTrabajo
   } = useCentrosTrabajo({
     page,
-    size: PAGE_SIZE,
+    size: tamanoPagina,
     busqueda,
     estatus: filtroEstatus,
     soloActivos
@@ -101,72 +104,12 @@ export default function CentrosTrabajoPage() {
         </div>
       )}
 
-      <div className="card border-0 shadow-sm mb-3">
-        <div className="card-body">
-          <div className="row g-2 align-items-center">
-
-            <div className="col-md-5">
-              <input
-                type="text"
-                className="form-control"
-                placeholder="Buscar por código, nombre o descripción..."
-                value={busquedaInput}
-                onChange={(e) => {
-                  setFiltros((actuales) => ({ ...actuales, busqueda: e.target.value }));
-                  setPage(0);
-                }}
-              />
-            </div>
-
-            <div className="col-md-2">
-              <select
-                className="form-select"
-                value={filtroEstatus}
-                onChange={(e) => {
-                  setFiltros((actuales) => ({ ...actuales, filtroEstatus: e.target.value }));
-                  setPage(0);
-                }}
-              >
-                <option value="TODOS">Todos</option>
-                <option value="ACTIVO">Activos</option>
-                <option value="INACTIVO">Inactivos</option>
-              </select>
-            </div>
-
-            <div className="col-md-3 d-flex align-items-center">
-              <div className="form-check form-switch">
-                <input
-                  className="form-check-input"
-                  type="checkbox"
-                  checked={soloActivos}
-                  onChange={() => {
-                    setFiltros((actuales) => ({ ...actuales, soloActivos: !soloActivos }));
-                    setPage(0);
-                  }}
-                />
-                <label className="form-check-label">
-                  Solo activos
-                </label>
-              </div>
-            </div>
-
-            <div className="col-md-2">
-              <button
-                type="button"
-                className="btn btn-outline-secondary w-100"
-                onClick={() => {
-                  setFiltros(FILTROS_DEFAULT);
-                  setPage(0);
-                }}
-                title="Limpiar filtros"
-              >
-                <i className="bi bi-eraser me-2"></i>
-                Limpiar
-              </button>
-            </div>
-
-          </div>
-        </div>
+      <div className="mb-3">
+      <FiltrosBarra hayFiltros={Boolean(busquedaInput || filtroEstatus !== "TODOS" || soloActivos)} onLimpiar={() => { setFiltros(FILTROS_DEFAULT); setPage(0); }}>
+        <FiltroBusqueda etiqueta="Buscar centro" placeholder="Código, nombre o descripción" value={busquedaInput} onChange={(v) => { setFiltros((a) => ({ ...a, busqueda: v })); setPage(0); }} />
+        <FiltroOpciones etiqueta="Estado" icono={CircleDot} value={filtroEstatus} vacio="TODOS" opciones={[{ value: "ACTIVO", label: "Activos" }, { value: "INACTIVO", label: "Inactivos" }]} onChange={(v) => { setFiltros((a) => ({ ...a, filtroEstatus: v })); setPage(0); }} />
+        <FiltroInterruptor etiqueta="Solo activos" icono={ToggleRight} activo={soloActivos} onChange={(v) => { setFiltros((a) => ({ ...a, soloActivos: v })); setPage(0); }} />
+      </FiltrosBarra>
       </div>
 
       <CentrosTrabajoTable
@@ -181,7 +124,7 @@ export default function CentrosTrabajoPage() {
         currentPage={safePage}
         totalPages={totalPages}
         totalElements={pageInfo.totalElements || 0}
-        pageSize={PAGE_SIZE}
+        pageSize={tamanoPagina}
         currentCount={centrosTrabajo.length}
         itemLabel="centros"
         ariaLabel="Paginacion de centros de trabajo"

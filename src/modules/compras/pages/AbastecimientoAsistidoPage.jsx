@@ -10,6 +10,8 @@ import {
   obtenerSugerenciasAbastecimiento,
 } from "../services/abastecimiento.js";
 import "./AbastecimientoAsistidoPage.css";
+import { FiltroBusqueda, FiltroOpciones, FiltrosBarra } from "../../../components/ui/FiltrosBarra.jsx";
+import { ChartColumn, Flag } from "lucide-react";
 
 const numberFormatter = new Intl.NumberFormat("es-MX", {
   minimumFractionDigits: 0,
@@ -412,42 +414,14 @@ export default function AbastecimientoAsistidoPage() {
         </div>
       )}
 
-      <section className="assisted-supply-filters card" aria-label="Filtros de sugerencias">
-        <div className="row g-3 align-items-end">
-          <div className="col-lg-6">
-            <label className="form-label" htmlFor="supply-search">Buscar insumo</label>
-            <div className="input-group">
-              <span className="input-group-text"><i className="bi bi-search" aria-hidden="true"></i></span>
-              <input
-                id="supply-search"
-                type="search"
-                className="form-control"
-                placeholder="Código, nombre o motivo de compra"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-              />
-            </div>
-          </div>
-          <div className="col-sm-6 col-lg-3">
-            <label className="form-label" htmlFor="supply-abc">Clasificación ABC</label>
-            <select id="supply-abc" className="form-select" value={abcFilter} onChange={(event) => setAbcFilter(event.target.value)}>
-              <option value="TODAS">Todas</option>
-              <option value="A">Clase A</option>
-              <option value="B">Clase B</option>
-              <option value="C">Clase C</option>
-            </select>
-          </div>
-          <div className="col-sm-6 col-lg-3">
-            <label className="form-label" htmlFor="supply-priority">Prioridad</label>
-            <select id="supply-priority" className="form-select" value={priorityFilter} onChange={(event) => setPriorityFilter(event.target.value)}>
-              <option value="TODAS">Todas</option>
-              <option value="ALTA">Alta</option>
-              <option value="MEDIA">Media</option>
-              <option value="BAJA">Baja</option>
-            </select>
-          </div>
-        </div>
-      </section>
+      <FiltrosBarra hayFiltros={Boolean(search || abcFilter !== "TODAS" || priorityFilter !== "TODAS")}
+        onLimpiar={() => { setSearch(""); setAbcFilter("TODAS"); setPriorityFilter("TODAS"); }}>
+        <FiltroBusqueda etiqueta="Buscar insumo" placeholder="Código, nombre o motivo de compra" value={search} onChange={setSearch} />
+        <FiltroOpciones etiqueta="Clasificación ABC" icono={ChartColumn} value={abcFilter} vacio="TODAS"
+          opciones={[{ value: "A", label: "Clase A" }, { value: "B", label: "Clase B" }, { value: "C", label: "Clase C" }]} onChange={setAbcFilter} />
+        <FiltroOpciones etiqueta="Prioridad" icono={Flag} value={priorityFilter} vacio="TODAS"
+          opciones={[{ value: "ALTA", label: "Alta", color: "#d04545" }, { value: "MEDIA", label: "Media", color: "#e0a800" }, { value: "BAJA", label: "Baja", color: "#1f9d61" }]} onChange={setPriorityFilter} />
+      </FiltrosBarra>
 
       {loading && (
         <div className="assisted-supply-state card" role="status" aria-live="polite">

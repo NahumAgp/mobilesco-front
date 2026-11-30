@@ -13,6 +13,9 @@ import {
   obtenerClasificacionesCliente,
   obtenerClientes,
 } from "../services/clientes";
+import { FiltroBusqueda, FiltroOpciones, FiltrosBarra } from "../../../components/ui/FiltrosBarra.jsx";
+import { CircleDot, Tags } from "lucide-react";
+import useFilasPorPantalla, { paginaEquivalente } from "../../../hooks/useFilasPorPantalla.js";
 
 const estadoInicial = {
   busqueda: "",
@@ -26,6 +29,7 @@ export default function ClientesPage() {
   const [filtros, setFiltros] = usePersistedState("clientes:filtros", estadoInicial);
   const busqueda = useDebouncedValue(filtros.busqueda, 350);
   const [page, setPage] = useState(() => getInitialPaginationPage("clientes"));
+  const tamanoPagina = useFilasPorPantalla({ altoFila: 60, onCambio: (nuevo, anterior) => setPage((actual) => paginaEquivalente(actual, anterior, nuevo)) });
   usePersistedPagination("clientes", page);
   const [resultado, setResultado] = useState({ content: [], totalPages: 0, totalElements: 0 });
   const [clasificaciones, setClasificaciones] = useState([]);
@@ -38,7 +42,7 @@ export default function ClientesPage() {
       setError("");
       const data = await obtenerClientes({
         page,
-        size: 10,
+        size: tamanoPagina,
         busqueda: busqueda.trim(),
         clasificacion: filtros.clasificacion,
         activo: filtros.activo,
@@ -51,7 +55,7 @@ export default function ClientesPage() {
     } finally {
       setCargando(false);
     }
-  }, [busqueda, filtros.activo, filtros.clasificacion, page]);
+  }, [busqueda, filtros.activo, filtros.clasificacion, page, tamanoPagina]);
 
   useEffect(() => {
     obtenerClasificacionesCliente()
@@ -95,41 +99,12 @@ export default function ClientesPage() {
         </button>}
       </div>
 
-      <div className="card border-0 shadow-sm mb-4">
-        <div className="card-body">
-          <div className="row g-3">
-            <div className="col-lg-6">
-              <label className="form-label fw-semibold">Buscar</label>
-              <div className="input-group">
-                <span className="input-group-text bg-white"><i className="bi bi-search"></i></span>
-                <input
-                  className="form-control"
-                  name="busqueda"
-                  value={filtros.busqueda}
-                  onChange={actualizarFiltro}
-                  placeholder="Código, nombre, razón social, RFC, correo o teléfono"
-                />
-              </div>
-            </div>
-            <div className="col-md-6 col-lg-3">
-              <label className="form-label fw-semibold">Clasificación comercial</label>
-              <select className="form-select" name="clasificacion" value={filtros.clasificacion} onChange={actualizarFiltro}>
-                <option value="">Todas</option>
-                {clasificaciones.map((item) => (
-                  <option key={item.codigo} value={item.codigo}>{item.etiqueta}</option>
-                ))}
-              </select>
-            </div>
-            <div className="col-md-6 col-lg-3">
-              <label className="form-label fw-semibold">Estatus</label>
-              <select className="form-select" name="activo" value={filtros.activo} onChange={actualizarFiltro}>
-                <option value="">Todos</option>
-                <option value="true">Activos</option>
-                <option value="false">Inactivos</option>
-              </select>
-            </div>
-          </div>
-        </div>
+      <div className="mb-4">
+      <FiltrosBarra hayFiltros={Boolean(filtros.busqueda || filtros.clasificacion || filtros.activo)} onLimpiar={() => { setFiltros((a) => ({ ...a, busqueda: "", clasificacion: "", activo: "" })); setPage(0); }}>
+        <FiltroBusqueda etiqueta="Buscar cliente" placeholder="Código, nombre, RFC, correo o teléfono" value={filtros.busqueda} onChange={(v) => actualizarFiltro({ target: { name: "busqueda", value: v } })} />
+        <FiltroOpciones etiqueta="Clasificación" icono={Tags} value={filtros.clasificacion} opciones={clasificaciones.map((item) => ({ value: item.codigo, label: item.etiqueta }))} onChange={(v) => actualizarFiltro({ target: { name: "clasificacion", value: v } })} />
+        <FiltroOpciones etiqueta="Estatus" icono={CircleDot} value={filtros.activo} opciones={[{ value: "true", label: "Activos" }, { value: "false", label: "Inactivos" }]} onChange={(v) => actualizarFiltro({ target: { name: "activo", value: v } })} />
+      </FiltrosBarra>
       </div>
 
       {error ? <div className="alert alert-danger">{error}</div> : null}

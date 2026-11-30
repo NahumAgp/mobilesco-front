@@ -16,6 +16,9 @@ import {
   obtenerResumenCif,
 } from "../services/cif";
 import "../../productos/pages/Productos/ProductoForm.css";
+import { FiltroBusqueda, FiltroOpciones, FiltrosBarra } from "../../../components/ui/FiltrosBarra.jsx";
+import { CircleDot } from "lucide-react";
+import useFilasPorPantalla, { paginaEquivalente } from "../../../hooks/useFilasPorPantalla.js";
 
 const PAGE_SIZE = 10;
 const PAGE_INFO_DEFAULT = {
@@ -56,6 +59,7 @@ function formatNumber(value, digits = 2) {
 }
 
 export default function CifPage() {
+  const tamanoPagina = useFilasPorPantalla({ reservado: 440, onCambio: (nuevo, anterior) => setPage((actual) => paginaEquivalente(actual, anterior, nuevo)) });
   const navigate = useNavigate();
   const location = useLocation();
   const user = getUser();
@@ -100,7 +104,7 @@ export default function CifPage() {
       const [conceptosResp, configResp, resumenResp] = await Promise.all([
         obtenerConceptosCif({
           page: pagina,
-          size: PAGE_SIZE,
+          size: tamanoPagina,
           busqueda: busquedaDebounced,
           activo
         }),
@@ -110,7 +114,7 @@ export default function CifPage() {
       setConceptos(Array.isArray(conceptosResp?.content) ? conceptosResp.content : Array.isArray(conceptosResp) ? conceptosResp : []);
       setPageInfo(conceptosResp?.content ? {
         page: conceptosResp.page ?? pagina,
-        size: conceptosResp.size ?? PAGE_SIZE,
+        size: conceptosResp.size ?? tamanoPagina,
         totalElements: conceptosResp.totalElements ?? 0,
         totalPages: conceptosResp.totalPages ?? 0
       } : PAGE_INFO_DEFAULT);
@@ -128,7 +132,7 @@ export default function CifPage() {
     } finally {
       setLoading(false);
     }
-  }, [busquedaDebounced, filtros.estado, page]);
+  }, [busquedaDebounced, filtros.estado, page, tamanoPagina]);
 
   useEffect(() => {
     cargarDatos(page);
@@ -319,32 +323,11 @@ export default function CifPage() {
 
       <div className="card">
         <div className="card-body">
-          <div className="row g-2 align-items-center mb-3">
-            <div className="col-12 col-md-6">
-              <input
-                className="form-control"
-                placeholder="Buscar por nombre o descripcion..."
-                value={filtros.busqueda}
-                onChange={(e) => {
-                  setFiltros((current) => ({ ...current, busqueda: e.target.value }));
-                  setPage(0);
-                }}
-              />
-            </div>
-            <div className="col-12 col-md-3">
-              <select
-                className="form-select"
-                value={filtros.estado}
-                onChange={(e) => {
-                  setFiltros((current) => ({ ...current, estado: e.target.value }));
-                  setPage(0);
-                }}
-              >
-                <option value="TODOS">Todos</option>
-                <option value="ACTIVO">Activos</option>
-                <option value="INACTIVO">Inactivos</option>
-              </select>
-            </div>
+          <div className="mb-3">
+          <FiltrosBarra hayFiltros={Boolean(filtros.busqueda || filtros.estado !== "TODOS")} onLimpiar={() => { setFiltros((a) => ({ ...a, busqueda: "", estado: "TODOS" })); setPage(0); }}>
+            <FiltroBusqueda etiqueta="Buscar costo indirecto" placeholder="Nombre o descripción" value={filtros.busqueda} onChange={(v) => { setFiltros((a) => ({ ...a, busqueda: v })); setPage(0); }} />
+            <FiltroOpciones etiqueta="Estado" icono={CircleDot} value={filtros.estado} vacio="TODOS" opciones={[{ value: "ACTIVO", label: "Activos" }, { value: "INACTIVO", label: "Inactivos" }]} onChange={(v) => { setFiltros((a) => ({ ...a, estado: v })); setPage(0); }} />
+          </FiltrosBarra>
           </div>
 
           <div className="table-responsive">
@@ -405,7 +388,7 @@ export default function CifPage() {
               currentPage={paginaActual}
               totalPages={totalPages}
               totalElements={totalElements}
-              pageSize={PAGE_SIZE}
+              pageSize={tamanoPagina}
               currentCount={conceptos.length}
               itemLabel="conceptos CIF"
               ariaLabel="Paginacion de conceptos CIF"

@@ -16,6 +16,9 @@ import {
   obtenerAreasTrabajo
 } from "../services/areasTrabajo.js";
 import "./AreasTrabajoPage.css";
+import { FiltroBusqueda, FiltroInterruptor, FiltrosBarra } from "../../../components/ui/FiltrosBarra.jsx";
+import { ToggleRight } from "lucide-react";
+import useFilasPorPantalla, { paginaEquivalente } from "../../../hooks/useFilasPorPantalla.js";
 
 const PAGE_SIZE = 10;
 const PAGE_INFO_DEFAULT = {
@@ -36,6 +39,7 @@ const FILTROS_DEFAULT = {
 };
 
 export default function AreasTrabajoPage() {
+  const tamanoPagina = useFilasPorPantalla({ onCambio: (nuevo, anterior) => setPage((actual) => paginaEquivalente(actual, anterior, nuevo)) });
   const [areas, setAreas] = useState([]);
   const [pageInfo, setPageInfo] = useState(PAGE_INFO_DEFAULT);
   const [form, setForm] = useState(initialForm);
@@ -59,14 +63,14 @@ export default function AreasTrabajoPage() {
       setLoading(true);
       const data = await obtenerAreasTrabajo({
         page: pagina,
-        size: PAGE_SIZE,
+        size: tamanoPagina,
         busqueda,
         activo: soloActivas ? true : undefined
       });
       setAreas(Array.isArray(data?.content) ? data.content : Array.isArray(data) ? data : []);
       setPageInfo(data?.content ? {
         page: data.page ?? pagina,
-        size: data.size ?? PAGE_SIZE,
+        size: data.size ?? tamanoPagina,
         totalElements: data.totalElements ?? 0,
         totalPages: data.totalPages ?? 0
       } : PAGE_INFO_DEFAULT);
@@ -76,7 +80,7 @@ export default function AreasTrabajoPage() {
     } finally {
       setLoading(false);
     }
-  }, [busqueda, page, soloActivas]);
+  }, [busqueda, page, soloActivas, tamanoPagina]);
 
   useEffect(() => {
     cargarAreas(page);
@@ -169,37 +173,11 @@ export default function AreasTrabajoPage() {
 
       <div className="areas-layout">
         <section className="areas-list-panel">
-          <div className="card areas-filters-card mb-3">
-            <div className="card-body">
-              <div className="row g-2 align-items-center">
-                <div className="col-md-8">
-                  <input
-                    className="form-control"
-                    value={busquedaInput}
-                    onChange={(event) => {
-                      setFiltros((actuales) => ({ ...actuales, busqueda: event.target.value }));
-                      setPage(0);
-                    }}
-                    placeholder="Buscar por codigo, nombre o descripcion..."
-                  />
-                </div>
-                <div className="col-md-4 d-flex justify-content-md-end">
-                  <div className="form-check form-switch">
-                    <input
-                      id="soloAreasActivas"
-                      className="form-check-input"
-                      type="checkbox"
-                      checked={soloActivas}
-                      onChange={(event) => {
-                        setFiltros((actuales) => ({ ...actuales, soloActivas: event.target.checked }));
-                        setPage(0);
-                      }}
-                    />
-                    <label className="form-check-label" htmlFor="soloAreasActivas">Solo activas</label>
-                  </div>
-                </div>
-              </div>
-            </div>
+          <div className="mb-3">
+          <FiltrosBarra>
+            <FiltroBusqueda etiqueta="Buscar área" placeholder="Código, nombre o descripción" value={busquedaInput} onChange={(v) => { setFiltros((a) => ({ ...a, busqueda: v })); setPage(0); }} />
+            <FiltroInterruptor etiqueta="Solo activas" icono={ToggleRight} activo={soloActivas} onChange={(v) => { setFiltros((a) => ({ ...a, soloActivas: v })); setPage(0); }} />
+          </FiltrosBarra>
           </div>
 
           <div className="card areas-table-card">
@@ -264,7 +242,7 @@ export default function AreasTrabajoPage() {
            currentPage={page}
             totalPages={totalPages}
             totalElements={pageInfo.totalElements || 0}
-            pageSize={PAGE_SIZE}
+            pageSize={tamanoPagina}
             currentCount={areas.length}
             itemLabel="areas"
             ariaLabel="Paginacion de areas de trabajo"

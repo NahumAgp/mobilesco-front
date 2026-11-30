@@ -7,6 +7,7 @@ import RoleRoute from "./components/auth/RoleRoute";
 
 const Login = lazy(() => import("./modules/auth/pages/Login.jsx"));
 const Register = lazy(() => import("./modules/auth/pages/Register.jsx"));
+const PasswordRecovery = lazy(() => import("./modules/auth/pages/PasswordRecovery.jsx"));
 const Tablero = lazy(() => import("./modules/tablero/pages/Tablero"));
 const NotificacionesPage = lazy(() => import("./modules/notificaciones/pages/NotificacionesPage.jsx"));
 const UnidadMedida = lazy(() => import("./modules/unidades-medida/legacy/UnidadMedida.jsx"));
@@ -106,6 +107,7 @@ export default function App() {
       {/* LOGIN */}
       <Route path="/login" element={<Login />} />
       <Route path="/registro" element={<Register />} />
+      <Route path="/recuperar-contrasena" element={<PasswordRecovery />} />
 
       {/* REDIRECCIÓN INICIAL */}
       <Route path="/" element={<Navigate to="/login" replace />} />

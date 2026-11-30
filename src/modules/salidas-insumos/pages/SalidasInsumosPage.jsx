@@ -8,6 +8,9 @@ import usePersistedState from "../../../hooks/usePersistedState.js";
 import { uniqueOptionsByValue } from "../../../utils/uniqueOptions.js";
 import { getUser, hasPermission } from "../../auth/services/authService.js";
 import { eliminarSalidaInsumo, obtenerSalidasInsumos } from "../services/salidasInsumos.js";
+import { FiltroBusqueda, FiltroFechas, FiltroOpciones, FiltrosBarra } from "../../../components/ui/FiltrosBarra.jsx";
+import { MapPin, User } from "lucide-react";
+import useFilasPorPantalla, { paginaEquivalente } from "../../../hooks/useFilasPorPantalla.js";
 
 const PAGE_SIZE = 10;
 const PAGE_INFO_DEFAULT = {
@@ -46,6 +49,7 @@ function etiquetaOrdenSalida(salida) {
 }
 
 export default function SalidasInsumosPage() {
+  const tamanoPagina = useFilasPorPantalla({ reservado: 460, onCambio: (nuevo, anterior) => setPaginaActual((actual) => paginaEquivalente(actual, anterior, nuevo)) });
   const navigate = useNavigate();
   const user = getUser();
   const puedeRegistrarSalida = hasPermission(user, "ACTION_INVENTORY_OUTPUTS_CREATE");
@@ -67,7 +71,7 @@ export default function SalidasInsumosPage() {
     try {
       const salidasResp = await obtenerSalidasInsumos({
         page: paginaActual,
-        size: PAGE_SIZE,
+        size: tamanoPagina,
         busqueda,
         area: filtroArea,
         responsable: filtroResponsable,
@@ -77,7 +81,7 @@ export default function SalidasInsumosPage() {
       setSalidas(Array.isArray(salidasResp?.content) ? salidasResp.content : Array.isArray(salidasResp) ? salidasResp : []);
       setPageInfo(salidasResp?.content ? {
         page: salidasResp.page ?? paginaActual,
-        size: salidasResp.size ?? PAGE_SIZE,
+        size: salidasResp.size ?? tamanoPagina,
         totalElements: salidasResp.totalElements ?? 0,
         totalPages: salidasResp.totalPages ?? 0
       } : PAGE_INFO_DEFAULT);
@@ -87,7 +91,7 @@ export default function SalidasInsumosPage() {
       setToastMessage("No se pudieron cargar las salidas");
       setPageInfo(PAGE_INFO_DEFAULT);
     }
-  }, [paginaActual, busqueda, filtroArea, filtroResponsable, fechaInicio, fechaFin]);
+  }, [paginaActual, busqueda, filtroArea, filtroResponsable, fechaInicio, fechaFin, tamanoPagina]);
 
   useEffect(() => {
     cargarSalidas();
@@ -188,42 +192,13 @@ export default function SalidasInsumosPage() {
           )}
         </div>
         <div className="card-body">
-          <div className="row g-2 mb-3">
-            <div className="col-md-4">
-              <input
-                className="form-control"
-                value={busquedaInput}
-                onChange={(event) => setFiltros((actuales) => ({ ...actuales, busqueda: event.target.value }))}
-                placeholder="Buscar salidas..."
-              />
-            </div>
-            <div className="col-md-2">
-              <select className="form-select" value={filtroArea} onChange={(event) => setFiltros((actuales) => ({ ...actuales, filtroArea: event.target.value }))}>
-                <option value="">Todas las areas</option>
-                {areas.map((area) => (
-                  <option key={area} value={area}>{area}</option>
-                ))}
-              </select>
-            </div>
-            <div className="col-md-2">
-              <select className="form-select" value={filtroResponsable} onChange={(event) => setFiltros((actuales) => ({ ...actuales, filtroResponsable: event.target.value }))}>
-                <option value="">Todos los responsables</option>
-                {responsables.map((responsable) => (
-                  <option key={responsable} value={responsable}>{responsable}</option>
-                ))}
-              </select>
-            </div>
-            <div className="col-md-2">
-              <input type="date" className="form-control" value={fechaInicio} onChange={(event) => setFiltros((actuales) => ({ ...actuales, fechaInicio: event.target.value }))} />
-            </div>
-            <div className="col-md-2">
-              <div className="input-group">
-                <input type="date" className="form-control" value={fechaFin} onChange={(event) => setFiltros((actuales) => ({ ...actuales, fechaFin: event.target.value }))} />
-                <button className="btn btn-outline-secondary" type="button" onClick={limpiarFiltros} title="Limpiar filtros">
-                  <i className="bi bi-eraser"></i>
-                </button>
-              </div>
-            </div>
+          <div className="mb-3">
+          <FiltrosBarra hayFiltros={Boolean(busquedaInput || filtroArea || filtroResponsable || fechaInicio || fechaFin)} onLimpiar={limpiarFiltros}>
+            <FiltroBusqueda etiqueta="Buscar salida" placeholder="Buscar salidas" value={busquedaInput} onChange={(v) => setFiltros((a) => ({ ...a, busqueda: v }))} />
+            <FiltroOpciones etiqueta="Área" icono={MapPin} value={filtroArea} opciones={areas.map((area) => ({ value: area, label: area }))} onChange={(v) => setFiltros((a) => ({ ...a, filtroArea: v }))} />
+            <FiltroOpciones etiqueta="Responsable" icono={User} value={filtroResponsable} opciones={responsables.map((r) => ({ value: r, label: r }))} onChange={(v) => setFiltros((a) => ({ ...a, filtroResponsable: v }))} />
+            <FiltroFechas etiqueta="Fecha" desde={fechaInicio} hasta={fechaFin} onChange={({ desde, hasta }) => setFiltros((a) => ({ ...a, fechaInicio: desde, fechaFin: hasta }))} />
+          </FiltrosBarra>
           </div>
 
           <div className="d-flex justify-content-between align-items-center mb-2">
@@ -309,7 +284,7 @@ export default function SalidasInsumosPage() {
             </table>
           </div>
 
-          {pageInfo.totalElements > PAGE_SIZE && (
+          {pageInfo.totalElements > tamanoPagina && (
             <div className="d-flex justify-content-end gap-2 mt-3">
               <button
                 className="btn btn-outline-secondary btn-sm"

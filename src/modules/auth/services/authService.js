@@ -22,7 +22,12 @@ export async function login(credentials) {
     body: JSON.stringify(credentials)
   });
 
-  // 🔥 GUARDAR TOKENS AQUÍ (IMPORTANTE)
+  saveSessionTokens(data);
+
+  return data;
+}
+
+function saveSessionTokens(data) {
   localStorage.setItem("token", data.accessToken);
   if (data.refreshToken) {
     localStorage.setItem("refreshToken", data.refreshToken);
@@ -30,7 +35,22 @@ export async function login(credentials) {
     localStorage.removeItem("refreshToken");
   }
 
+}
+
+export async function loginWithGoogle(idToken) {
+  const data = await request(API_PATHS.AUTH_GOOGLE, {
+    method: "POST", body: JSON.stringify({ idToken })
+  });
+  saveSessionTokens(data);
   return data;
+}
+
+export function requestPasswordRecovery(email) {
+  return request(API_PATHS.AUTH_PASSWORD_RECOVERY, { method: "POST", body: JSON.stringify({ email }) });
+}
+
+export function resetPassword(token, password) {
+  return request(API_PATHS.AUTH_PASSWORD_RESET, { method: "POST", body: JSON.stringify({ token, password }) });
 }
 
 // ============================

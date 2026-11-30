@@ -1,0 +1,19 @@
+/* Etiqueta de estado estilo ClickUp */
+.estado-tag{--estado-color:#9aa5a1;display:inline-flex;align-items:center;gap:7px;max-width:100%;border:1px solid color-mix(in srgb,var(--estado-color) 30%,transparent);border-radius:999px;background:color-mix(in srgb,var(--estado-color) 13%,#fff);color:color-mix(in srgb,var(--estado-color) 75%,#111);font-weight:700;white-space:nowrap;line-height:1}
+.estado-tag-md{height:30px;padding:0 12px 0 10px;font-size:13px}
+.estado-tag-sm{height:24px;padding:0 9px 0 8px;font-size:12px}
+.estado-tag svg{opacity:.65;margin-left:-2px}
+.estado-punto{width:8px;height:8px;border-radius:50%;flex:none;background:var(--estado-color)}
+.estado-tag.is-editable{cursor:pointer;transition:box-shadow .15s,background .15s}
+.estado-tag.is-editable:hover{background:color-mix(in srgb,var(--estado-color) 20%,#fff)}
+.estado-tag.is-editable:hover svg,.estado-tag.is-abierto svg{opacity:1}
+.estado-tag.is-abierto{box-shadow:0 0 0 3px color-mix(in srgb,var(--estado-color) 22%,transparent)}
+.estado-tag:focus-visible{outline:2px solid var(--estado-color);outline-offset:2px}
+
+.estado-menu{position:fixed;z-index:2000;min-width:200px;padding:6px;background:#fff;border:1px solid #e1e7e4;border-radius:12px;box-shadow:0 14px 34px rgba(16,35,31,.18);animation:estado-aparecer .12s ease-out}
+@keyframes estado-aparecer{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.estado-opcion{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;border:0;border-radius:8px;background:transparent;color:#17211f;font-size:14px;text-align:left;cursor:pointer}
+.estado-opcion:hover{background:#f1f5f3}
+.estado-opcion span:nth-child(2){flex:1}
+.estado-opcion.is-elegida{font-weight:700}
+.estado-opcion svg{color:#17604f}

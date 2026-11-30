@@ -13,8 +13,10 @@ import { useSubfamilias } from "../hooks/useSubfamilias.js";
 import SubfamiliasTable from "./SubfamiliasTable.jsx";
 import "../../familias/pages/FamiliasPage.css";
 import { getUser, hasPermission } from "../../auth/services/authService";
+import { FiltroBusqueda, FiltroInterruptor, FiltroOpciones, FiltrosBarra } from "../../../components/ui/FiltrosBarra.jsx";
+import { Layers, ToggleRight } from "lucide-react";
+import useFilasPorPantalla, { paginaEquivalente } from "../../../hooks/useFilasPorPantalla.js";
 
-const PAGE_SIZE = 10;
 const FILTROS_DEFAULT = {
   busqueda: "",
   familiaFiltroId: "",
@@ -33,6 +35,7 @@ const getFamiliaLabel = (familia = {}) =>
   || `Familia ${familia.id ?? familia.familiaId}`;
 
 export default function SubfamiliasPage() {
+  const tamanoPagina = useFilasPorPantalla({ onCambio: (nuevo, anterior) => setPage((actual) => paginaEquivalente(actual, anterior, nuevo)) });
   const navigate = useNavigate();
   const canCreate = hasPermission(getUser(), "ACTION_SUBFAMILIES_CREATE");
   const [toastMessage, setToastMessage] = useState("");
@@ -117,59 +120,12 @@ export default function SubfamiliasPage() {
 
       {error && <div className="alert alert-danger">{error}</div>}
 
-      <div className="card mb-3 familias-filters-card">
-        <div className="card-body">
-          <div className="row g-2 align-items-center">
-            <div className="col-md-6">
-              <input
-                type="text"
-                className="form-control"
-                placeholder="Buscar por codigo, nombre, descripcion, familia o linea..."
-                value={busquedaInput}
-                onChange={(event) => {
-                  setFiltros((actuales) => ({ ...actuales, busqueda: event.target.value }));
-                  setPage(0);
-                }}
-              />
-            </div>
-
-            <div className="col-md-3">
-              <select
-                className="form-select"
-                value={familiaFiltroId}
-                onChange={(event) => {
-                  setFiltros((actuales) => ({ ...actuales, familiaFiltroId: event.target.value }));
-                  setPage(0);
-                }}
-              >
-                <option value="">Todas las familias</option>
-                {familiasDisponibles.map((familia) => (
-                  <option key={familia.id ?? familia.familiaId} value={familia.id ?? familia.familiaId}>
-                    {getFamiliaLabel(familia)}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="col-md-3 d-flex align-items-center justify-content-end familias-filters-switch-col">
-              <div className="form-check form-switch">
-                <input
-                  className="form-check-input"
-                  type="checkbox"
-                  id="soloActivasSubfamiliasSwitch"
-                  checked={soloActivos}
-                  onChange={(event) => {
-                    setFiltros((actuales) => ({ ...actuales, soloActivos: event.target.checked }));
-                    setPage(0);
-                  }}
-                />
-                <label className="form-check-label" htmlFor="soloActivasSubfamiliasSwitch">
-                  Solo activas
-                </label>
-              </div>
-            </div>
-          </div>
-        </div>
+      <div className="mb-3">
+      <FiltrosBarra hayFiltros={Boolean(busquedaInput || familiaFiltroId)} onLimpiar={() => { setFiltros((a) => ({ ...a, busqueda: "", familiaFiltroId: "" })); setPage(0); }}>
+        <FiltroBusqueda etiqueta="Buscar" placeholder="Buscar código, nombre, familia o línea" value={busquedaInput} onChange={(v) => { setFiltros((a) => ({ ...a, busqueda: v })); setPage(0); }} />
+        <FiltroOpciones etiqueta="Familia" icono={Layers} value={familiaFiltroId} opciones={familiasDisponibles.map((familia) => ({ value: String(familia.id ?? familia.familiaId), label: getFamiliaLabel(familia) }))} onChange={(v) => { setFiltros((a) => ({ ...a, familiaFiltroId: v })); setPage(0); }} />
+        <FiltroInterruptor etiqueta="Solo activas" icono={ToggleRight} activo={soloActivos} onChange={(v) => { setFiltros((a) => ({ ...a, soloActivos: v })); setPage(0); }} />
+      </FiltrosBarra>
       </div>
 
       <div className="familias-page-shell">
@@ -187,7 +143,7 @@ export default function SubfamiliasPage() {
             currentPage={page}
             totalPages={totalPages}
             totalElements={totalElements}
-            pageSize={PAGE_SIZE}
+            pageSize={tamanoPagina}
             currentCount={subfamilias.length}
             itemLabel="subfamilias"
             summary={hayFiltrosActivos ? `Mostrando ${subfamilias.length} de ${totalElements} coincidencias` : undefined}

@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, CalendarDays, Download, FileText, MessageCircle, Percent, Plus, StickyNote, Trash2, Truck, UserPlus, X } from "lucide-react";
+import { ArrowLeft, CalendarDays, Check, Download, FileText, MessageCircle, Pencil, Plus, StickyNote, Trash2, Truck, UserPlus, X } from "lucide-react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { crearCliente, obtenerClientesActivos } from "../../clientes/services/clientes";
 import { actualizarCotizacion, cotizarFlete, crearCotizacion, obtenerCotizacion } from "../services/cotizaciones";
-import { descargarPdfCotizacion, enviarCotizacionWhatsApp } from "../utils/cotizacionPdf";
+import { descargarPdfCotizacion, enviarCotizacionWhatsApp, resultadoWhatsAppTexto } from "../utils/cotizacionPdf";
 import { getUser, hasPermission } from "../../auth/services/authService";
 import { crearPedidoDesdeCatalogo } from "../../pedidos-venta/services/pedidosVenta";
 import FleteMapa from "../components/FleteMapa";
+import TabuladorFleteModal from "../components/TabuladorFleteForm.jsx";
 import "./cotizaciones.css";
 import "./cotizacion-detalle.css";
 
@@ -22,9 +23,11 @@ const precioUnitario = (item, margen) => item.utilidad !== undefined && item.uti
 const utilidadProducto = (item, margen) => item.utilidad ?? Number((Number(margen) / (1 - Number(margen) / 100)).toFixed(2));
 const clienteInicial = {
   clasificacion: "PROSPECTO", tipoPersona: "MORAL", nombre: "", razonSocial: "",
-  nombreComercial: "", correo: "", telefono: "", whatsapp: "",
+  nombreComercial: "", correo: "", telefono: "", whatsapp: "", rfc: "",
+  calle: "", numeroExterior: "", numeroInterior: "", colonia: "", ciudad: "", estado: "", codigoPostal: "",
   diasCredito: 0, limiteCredito: 0, activo: true,
 };
+const CAMPOS_DIRECCION = ["calle", "numeroExterior", "numeroInterior", "colonia", "ciudad", "estado", "codigoPostal"];
 const direccionCliente = (cliente) => [cliente.calle, cliente.numeroExterior, cliente.colonia,
   cliente.ciudad, cliente.estado, cliente.codigoPostal, "México"].filter(Boolean).join(", ");
 
@@ -39,7 +42,8 @@ export default function NuevaCotizacion() {
   const [clientes, setClientes] = useState([]);
   const [clienteId, setClienteId] = useState(borradorFormulario.clienteId || "");
   const [carrito, setCarrito] = useState(() => location.state?.carritoInicial || []);
-  const [utilidadEditandoId, setUtilidadEditandoId] = useState(null);
+  const [lineaEditandoId, setLineaEditandoId] = useState(null);
+  const [mostrarTabulador, setMostrarTabulador] = useState(false);
   const [margen, setMargen] = useState(borradorFormulario.margen ?? 35);
   const [descuento, setDescuento] = useState(borradorFormulario.descuento ?? 0);
   const [flete, setFlete] = useState(borradorFormulario.flete ?? 0);
@@ -61,6 +65,7 @@ export default function NuevaCotizacion() {
   const [guardada, setGuardada] = useState(null);
   const [enviandoWhatsApp, setEnviandoWhatsApp] = useState(false);
   const [mensajeWhatsApp, setMensajeWhatsApp] = useState("");
+  const [enlaceWhatsApp, setEnlaceWhatsApp] = useState("");
   const [estadoOriginal, setEstadoOriginal] = useState(null);
   const [mostrarCliente, setMostrarCliente] = useState(false);
   const [nuevoCliente, setNuevoCliente] = useState(clienteInicial);
@@ -123,7 +128,7 @@ export default function NuevaCotizacion() {
   const utilidad = (id, valor) => setCarrito((items) => items.map((i) => i.id === id
     ? { ...i, utilidad: Math.min(95, Math.max(0.01, Number(valor) || 0.01)) }
     : i));
-  const habilitarUtilidad = (id) => {
+  const habilitarEdicion = (id) => {
     if (carrito.some((item) => item.utilidad == null)) {
       const equivalente = utilidadProducto({}, margen);
       if (equivalente <= 0 || equivalente > 95) {
@@ -132,7 +137,7 @@ export default function NuevaCotizacion() {
       }
       setCarrito((items) => items.map((item) => ({ ...item, utilidad: item.utilidad ?? equivalente })));
     }
-    setUtilidadEditandoId(id);
+    setLineaEditandoId(id);
   };
 
   const cambiarCliente = (event) => {
@@ -199,6 +204,8 @@ export default function NuevaCotizacion() {
         correo: nuevoCliente.correo.trim() || null,
         telefono: nuevoCliente.telefono.trim() || null,
         whatsapp: nuevoCliente.whatsapp.trim() || null,
+        rfc: nuevoCliente.rfc.trim().toUpperCase() || null,
+        ...Object.fromEntries(CAMPOS_DIRECCION.map((campo) => [campo, nuevoCliente[campo].trim() || null])),
       });
       setClientes((actual) => [...actual, creado].sort((a, b) => a.nombreVisual.localeCompare(b.nombreVisual)));
       seleccionarCliente(String(creado.id));
@@ -251,13 +258,18 @@ export default function NuevaCotizacion() {
     <section className="cot-success cot-card">
       <div className="cot-success-icon">✓</div><h1>Cotización creada</h1>
       <p>{guardada.folio} · {guardada.clienteNombre}</p><strong>{moneda(guardada.total)}</strong>
-      {mensajeWhatsApp && <p role="status">{mensajeWhatsApp}</p>}
+      {mensajeWhatsApp && <p role="status">{mensajeWhatsApp}{enlaceWhatsApp && <> <a href={enlaceWhatsApp} target="_blank" rel="noreferrer">Abrir chat de WhatsApp</a></>}</p>}
       <div><button onClick={() => descargarPdfCotizacion(guardada)}><Download size={18} /> Descargar PDF</button>
       <button className="cot-primary" disabled={enviandoWhatsApp} onClick={async () => {
-        try { setEnviandoWhatsApp(true); setMensajeWhatsApp(""); await enviarCotizacionWhatsApp(guardada); setMensajeWhatsApp("Cotización enviada por WhatsApp."); }
+        try {
+          setEnviandoWhatsApp(true); setMensajeWhatsApp(""); setEnlaceWhatsApp("");
+          const resultado = await enviarCotizacionWhatsApp(guardada);
+          setMensajeWhatsApp(resultadoWhatsAppTexto(resultado, guardada.folio));
+          if (resultado?.modo === "chat" && !resultado.abierto) setEnlaceWhatsApp(resultado.url);
+        }
         catch (e) { setMensajeWhatsApp(e.message || "No fue posible enviar por WhatsApp."); }
         finally { setEnviandoWhatsApp(false); }
-      }}><MessageCircle size={18} /> {enviandoWhatsApp ? "Enviando..." : "Enviar por WhatsApp"}</button></div>
+      }}><MessageCircle size={18} /> {enviandoWhatsApp ? "Preparando..." : "Enviar por WhatsApp"}</button></div>
       <button className="cot-link" onClick={() => navigate("/cotizaciones")}>Volver a cotizaciones</button>
     </section>
   </div>;
@@ -283,9 +295,26 @@ export default function NuevaCotizacion() {
           <button type="button" className="cot-add-client" title="Crear cliente" onClick={() => setMostrarCliente(true)}><Plus size={22} /><span>Nuevo cliente</span></button>
         </div>
       </section>
-      <section className="cot-card cot-section"><h2>2. Productos</h2>
-        <button type="button" className="cot-add-client" onClick={agregarMasProductos}><Plus size={18} /> Agregar más productos</button>
-        <div className="cot-lines">{carrito.map((p) => <div key={p.id} className="cot-line cot-line-with-utility"><div><strong>{p.sku}</strong><span>{p.nombre}</span></div><div className="cot-utility-control">{utilidadEditandoId === p.id ? <input autoFocus aria-label={`Utilidad de ${p.nombre}`} type="number" min="0.01" max="95" step="0.01" value={p.utilidad} onChange={(e) => utilidad(p.id, e.target.value)} onBlur={() => setUtilidadEditandoId(null)} /> : <><span>{utilidadProducto(p, margen)}%</span><button type="button" className="cot-edit-utility" onClick={() => habilitarUtilidad(p.id)}><Percent size={16} /> Modificar utilidad</button></>}</div><input aria-label="Cantidad" type="number" min="1" value={p.cantidad} onChange={(e) => cantidad(p.id, e.target.value)} /><span>{moneda(precioUnitario(p, margen) * p.cantidad)}</span><button onClick={() => setCarrito((items) => items.filter((i) => i.id !== p.id))}><Trash2 size={18} /></button></div>)}</div>
+      <section className="cot-card cot-section"><div className="cot-section-head"><h2>2. Productos</h2>
+        <button type="button" className="cot-add-client" onClick={agregarMasProductos}><Plus size={18} /> Agregar más productos</button></div>
+        {carrito.length > 0 && <div className="cot-lines-table" role="table" aria-label="Productos de la cotización">
+          <div className="cot-row cot-row-head" role="row"><span role="columnheader">Producto</span><span role="columnheader">Cantidad</span><span role="columnheader">Utilidad</span><span role="columnheader">Total</span><span role="columnheader">Opciones</span></div>
+          {carrito.map((p) => {
+            const editando = lineaEditandoId === p.id;
+            return <div key={p.id} className={`cot-row${editando ? " cot-row-editing" : ""}`} role="row">
+              <div className="cot-row-product" role="cell"><strong>{p.sku}</strong><span>{p.nombre}</span></div>
+              <div role="cell">{editando ? <input aria-label={`Cantidad de ${p.nombre}`} type="number" min="1" value={p.cantidad} onChange={(e) => cantidad(p.id, e.target.value)} /> : <span>{p.cantidad}</span>}</div>
+              <div role="cell">{editando ? <span className="cot-input-suffix"><input aria-label={`Utilidad de ${p.nombre}`} type="number" min="0.01" max="95" step="0.01" value={p.utilidad ?? ""} onChange={(e) => utilidad(p.id, e.target.value)} />%</span> : <span>{utilidadProducto(p, margen)}%</span>}</div>
+              <div role="cell"><strong>{moneda(precioUnitario(p, margen) * p.cantidad)}</strong></div>
+              <div className="cot-row-options" role="cell">
+                {editando
+                  ? <button type="button" className="cot-row-btn cot-row-btn-ok" aria-label="Terminar edición" onClick={() => setLineaEditandoId(null)} title="Terminar edición"><Check size={16} /></button>
+                  : <button type="button" className="cot-row-btn" aria-label={`Editar ${p.nombre}`} onClick={() => habilitarEdicion(p.id)} title="Editar cantidad y utilidad"><Pencil size={16} /></button>}
+                <button type="button" className="cot-row-btn cot-row-btn-danger" aria-label={`Eliminar ${p.nombre}`} title="Eliminar" onClick={() => { if (editando) setLineaEditandoId(null); setCarrito((items) => items.filter((i) => i.id !== p.id)); }}><Trash2 size={16} /></button>
+              </div>
+            </div>;
+          })}
+        </div>}
         {!carrito.length && <div className="cot-empty">Agrega productos desde el catálogo visual.</div>}
       </section>
       <section className="cot-card cot-section cot-conditions">
@@ -313,7 +342,7 @@ export default function NuevaCotizacion() {
         </div>}
         {errorFlete && <p className="cot-flete-error" role="alert">{errorFlete}</p>}
         {puedeConfigurarFlete
-          ? <a className="cot-flete-tabulador" href="/cotizaciones/fletes" target="_blank" rel="noopener noreferrer">Configurar tabulador de flete ↗</a>
+          ? <button type="button" className="cot-flete-tabulador" onClick={() => setMostrarTabulador(true)}>Configurar tabulador de flete</button>
           : <p>El tabulador lo configura un usuario con permiso para editar cotizaciones.</p>}
       </div>
       <div className="cot-fields compact"><label>Descuento (%)<input type="number" min="0" max="100" value={descuento} onChange={(e) => setDescuento(e.target.value)} /></label><label>Flete por unidad (MXN)<input type="number" min="0" step="0.01" value={flete} onChange={(e) => { solicitudFlete.current += 1; setCalculandoFlete(false); setFlete(e.target.value); }} /></label><label>Unidades para el flete<input type="number" min="1" step="1" value={unidadesFlete} onChange={(e) => setUnidadesFlete(e.target.value)} /></label><label>IVA (%)<input type="number" min="0" value={iva} onChange={(e) => setIva(e.target.value)} /></label></div>
@@ -325,6 +354,7 @@ export default function NuevaCotizacion() {
       <p className="cot-cost-note">El servidor volverá a validar los costos y precios antes de guardar.</p>
       <button className="cot-primary cot-full" disabled={guardando || resumen.margenReal <= 0} onClick={() => guardar(editando && estadoOriginal !== "BORRADOR" ? estadoOriginal : "PENDIENTE")}>{guardando ? "Guardando..." : editando && estadoOriginal !== "BORRADOR" ? "Guardar cambios" : flujoPedido ? "Generar pedido" : "Finalizar cotización"}</button>
     </aside></div>
+    {mostrarTabulador && <TabuladorFleteModal onClose={() => setMostrarTabulador(false)} />}
     {mostrarCliente && <div className="cot-modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && setMostrarCliente(false)}>
       <form className="cot-modal cot-client-modal" onSubmit={guardarClienteRapido}>
         <button type="button" className="cot-modal-close" aria-label="Cerrar" onClick={() => setMostrarCliente(false)}><X size={22} /></button>
@@ -338,6 +368,15 @@ export default function NuevaCotizacion() {
           <label>Teléfono<input name="telefono" value={nuevoCliente.telefono} onChange={cambiarCliente} placeholder="Ej. 4491234567" /></label>
           <label>WhatsApp<input name="whatsapp" value={nuevoCliente.whatsapp} onChange={cambiarCliente} placeholder="Ej. 524491234567" /></label>
           <label>Correo<input type="email" name="correo" value={nuevoCliente.correo} onChange={cambiarCliente} placeholder="cliente@correo.com" /></label>
+          <label>R.F.C.<input name="rfc" value={nuevoCliente.rfc} onChange={cambiarCliente} minLength="12" maxLength="13" placeholder="12 o 13 caracteres" style={{ textTransform: "uppercase" }} /></label>
+          <p className="cot-client-form-title wide">Dirección del cliente (no es la de entrega)</p>
+          <label className="wide">Calle<input name="calle" value={nuevoCliente.calle} onChange={cambiarCliente} maxLength="180" /></label>
+          <label>Número exterior<input name="numeroExterior" value={nuevoCliente.numeroExterior} onChange={cambiarCliente} maxLength="20" /></label>
+          <label>Número interior<input name="numeroInterior" value={nuevoCliente.numeroInterior} onChange={cambiarCliente} maxLength="20" /></label>
+          <label>Colonia<input name="colonia" value={nuevoCliente.colonia} onChange={cambiarCliente} maxLength="120" /></label>
+          <label>Código postal<input name="codigoPostal" value={nuevoCliente.codigoPostal} onChange={cambiarCliente} inputMode="numeric" maxLength="10" /></label>
+          <label>Ciudad<input name="ciudad" value={nuevoCliente.ciudad} onChange={cambiarCliente} maxLength="120" /></label>
+          <label>Estado<input name="estado" value={nuevoCliente.estado} onChange={cambiarCliente} maxLength="120" /></label>
         </div>
         <div className="cot-client-modal-actions"><button type="button" onClick={() => setMostrarCliente(false)}>Cancelar</button><button className="cot-primary" disabled={guardandoCliente}>{guardandoCliente ? "Guardando..." : "Crear y seleccionar"}</button></div>
       </form>

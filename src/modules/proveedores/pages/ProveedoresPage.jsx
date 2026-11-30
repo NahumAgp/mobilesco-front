@@ -10,7 +10,6 @@ import ProveedoresTable from "../components/ProveedoresTable.jsx";
 import CargaMasivaProveedoresDialog from "../components/CargaMasivaProveedoresDialog.jsx";
 import PageHeader from "../../../components/Sistema/PageHeader.jsx";
 import CatalogPagination from "../../../components/ui/CatalogPagination.jsx";
-import CatalogFilters from "../../../components/ui/CatalogFilters.jsx";
 import ConfirmationDialog from "../../../components/ui/ConfirmationDialog.jsx";
 import Toast from "../../../components/ui/Toast.jsx";
 import { uniqueOptionsByLabel } from "../../../utils/uniqueOptions.js";
@@ -19,6 +18,9 @@ import {
 } from "../services/proveedores.js";
 import { obtenerTiposInsumo } from "../../insumos/services/tiposInsumo.js";
 import { getUser, hasPermission } from "../../auth/services/authService.js";
+import { FiltroBusqueda, FiltroInterruptor, FiltroOpciones, FiltrosBarra } from "../../../components/ui/FiltrosBarra.jsx";
+import { Tags, ToggleRight } from "lucide-react";
+import useFilasPorPantalla, { paginaEquivalente } from "../../../hooks/useFilasPorPantalla.js";
 
 const FILTROS_DEFAULT = {
   busqueda: "",
@@ -27,11 +29,11 @@ const FILTROS_DEFAULT = {
 };
 
 export default function ProveedoresPage() {
+  const tamanoPagina = useFilasPorPantalla({ onCambio: (nuevo, anterior) => setPage((actual) => paginaEquivalente(actual, anterior, nuevo)) });
   const navigate = useNavigate();
   const user = getUser();
   const puedeCrear = hasPermission(user, "ACTION_SUPPLIERS_CREATE");
   const puedeExportar = hasPermission(user, "ACTION_SUPPLIERS_EXPORT");
-  const PAGE_SIZE = 10;
 
   const [toastMessage, setToastMessage] = useState("");
   const [toastType, setToastType] = useState("success");
@@ -60,7 +62,7 @@ export default function ProveedoresPage() {
     busqueda: busquedaGeneral,
     tipoInsumo: tipoInsumoFiltro,
     page,
-    size: PAGE_SIZE
+    size: tamanoPagina
   });
 
   useEffect(() => {
@@ -74,7 +76,7 @@ export default function ProveedoresPage() {
     };
 
     cargarTipos();
-  }, []);
+  }, [tamanoPagina]);
 
   const abrirEditar = (proveedor) => {
     navigate(`/proveedores/${proveedor.id}`);
@@ -190,57 +192,15 @@ export default function ProveedoresPage() {
         </div>
       )}
 
-      <CatalogFilters
-        onClear={() => {
-          setFiltros(FILTROS_DEFAULT);
-          setPage(0);
-        }}
-        clearDisabled={!busquedaInput && !tipoInsumo && !soloActivos}
-      >
-            <div className="col-md-4">
-              <label className="form-label" htmlFor="proveedores-busqueda">Búsqueda</label>
-              <input
-                id="proveedores-busqueda"
-                type="text"
-                className="form-control"
-                placeholder="Razón social, contacto, RFC, correo o teléfono"
-                value={busquedaInput}
-                onChange={cambiarBusqueda}
-              />
-            </div>
-
-            <div className="col-md-3">
-              <label className="form-label" htmlFor="proveedores-tipo">Tipo de insumo</label>
-              <select
-                id="proveedores-tipo"
-                className="form-select"
-                value={tipoInsumo}
-                onChange={cambiarTipoInsumo}
-              >
-                <option value="">Todos los tipos</option>
-                {uniqueOptionsByLabel(tiposInsumo, (tipo) => tipo?.nombre || tipo?.codigo).map((tipo) => (
-                  <option key={tipo.id || tipo.codigo} value={tipo.codigo}>
-                    {tipo.nombre}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="col-md-3 pb-2">
-              <div className="form-check form-switch d-flex align-items-center gap-2">
-                <input
-                  className="form-check-input"
-                  type="checkbox"
-                  id="soloActivosSwitch"
-                  checked={soloActivos}
-                  onChange={cambiarSoloActivos}
-                />
-                <label className="form-check-label" htmlFor="soloActivosSwitch">
-                  Solo activos
-                </label>
-              </div>
-            </div>
-      </CatalogFilters>
+      <div className="mb-3">
+      <FiltrosBarra hayFiltros={Boolean(busquedaInput || tipoInsumo || soloActivos)} onLimpiar={() => { setFiltros(FILTROS_DEFAULT); setPage(0); }}>
+        <FiltroBusqueda etiqueta="Buscar proveedor" placeholder="Razón social, contacto, RFC o teléfono" value={busquedaInput} onChange={(v) => cambiarBusqueda({ target: { value: v } })} />
+        <FiltroOpciones etiqueta="Tipo de insumo" icono={Tags} value={tipoInsumo}
+          opciones={uniqueOptionsByLabel(tiposInsumo, (tipo) => tipo?.nombre || tipo?.codigo).map((tipo) => ({ value: tipo.codigo, label: tipo.nombre }))}
+          onChange={(v) => cambiarTipoInsumo({ target: { value: v } })} />
+        <FiltroInterruptor etiqueta="Solo activos" icono={ToggleRight} activo={soloActivos} onChange={(v) => cambiarSoloActivos({ target: { checked: v } })} />
+      </FiltrosBarra>
+      </div>
 
       <ProveedoresTable
         data={proveedores}
@@ -252,7 +212,7 @@ export default function ProveedoresPage() {
         currentPage={page}
         totalPages={pageInfo.totalPages || 0}
         totalElements={pageInfo.totalElements || 0}
-        pageSize={PAGE_SIZE}
+        pageSize={tamanoPagina}
         currentCount={proveedores.length}
         itemLabel="proveedores"
         ariaLabel="Paginación de proveedores"

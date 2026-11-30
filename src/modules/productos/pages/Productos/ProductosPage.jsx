@@ -5,15 +5,16 @@ import usePersistedState from "../../../../hooks/usePersistedState.js";
 import { useNavigate } from "react-router-dom";
 
 import PageHeader from "../../../../components/Sistema/PageHeader.jsx";
-import CatalogFilters from "../../../../components/ui/CatalogFilters.jsx";
 import CatalogPagination from "../../../../components/ui/CatalogPagination.jsx";
 import ConfirmationDialog from "../../../../components/ui/ConfirmationDialog.jsx";
 import Toast from "../../../../components/ui/Toast.jsx";
 import { getUser, hasPermission } from "../../../auth/services/authService.js";
 import ProductosTable from "./ProductosTable.jsx";
 import { useProductos } from "./useProductos";
+import { FiltroBusqueda, FiltroInterruptor, FiltroOpciones, FiltrosBarra } from "../../../../components/ui/FiltrosBarra.jsx";
+import { CircleDot, ToggleRight } from "lucide-react";
+import useFilasPorPantalla, { paginaEquivalente } from "../../../../hooks/useFilasPorPantalla.js";
 
-const PAGE_SIZE = 10;
 const FILTROS_DEFAULT = {
   busqueda: "",
   filtroEstatus: "TODOS",
@@ -21,6 +22,7 @@ const FILTROS_DEFAULT = {
 };
 
 export default function ProductosPage() {
+  const tamanoPagina = useFilasPorPantalla({ altoFila: 70, onCambio: (nuevo, anterior) => setPage((actual) => paginaEquivalente(actual, anterior, nuevo)) });
   const navigate = useNavigate();
   const [toastMessage, setToastMessage] = useState("");
   const [toastType, setToastType] = useState("success");
@@ -34,7 +36,7 @@ export default function ProductosPage() {
 
   const { productos, pageInfo, error, desactivarProducto } = useProductos({
     page,
-    size: PAGE_SIZE,
+    size: tamanoPagina,
     busqueda,
     activo: filtroEstatus === "TODOS"
       ? (soloActivos ? true : undefined)
@@ -98,51 +100,13 @@ export default function ProductosPage() {
 
       {error && <div className="alert alert-danger">{error}</div>}
 
-      <CatalogFilters
-        onClear={() => {
-          actualizarFiltros(FILTROS_DEFAULT);
-        }}
-        clearDisabled={!busquedaInput && filtroEstatus === "TODOS" && !soloActivos}
-      >
-        <div className="col-md-5">
-          <label className="form-label" htmlFor="productos-busqueda">Búsqueda</label>
-          <input
-            id="productos-busqueda"
-            type="text"
-            className="form-control"
-            placeholder="SKU, nombre o descripción"
-            value={busquedaInput}
-            onChange={(event) => actualizarFiltros({ busqueda: event.target.value })}
-          />
-        </div>
-        <div className="col-md-3">
-          <label className="form-label" htmlFor="productos-estado">Estado</label>
-          <select
-            id="productos-estado"
-            className="form-select"
-            value={filtroEstatus}
-            onChange={(event) => actualizarFiltros({ filtroEstatus: event.target.value })}
-          >
-            <option value="TODOS">Todos</option>
-            <option value="ACTIVO">Activos</option>
-            <option value="INACTIVO">Inactivos</option>
-          </select>
-        </div>
-        <div className="col-md-3 d-flex align-items-center pb-2">
-          <div className="form-check form-switch">
-            <input
-              id="productos-solo-activos"
-              className="form-check-input"
-              type="checkbox"
-              checked={soloActivos}
-              onChange={() => actualizarFiltros({ soloActivos: !soloActivos })}
-            />
-            <label className="form-check-label" htmlFor="productos-solo-activos">
-              Solo activos
-            </label>
-          </div>
-        </div>
-      </CatalogFilters>
+      <div className="mb-3">
+      <FiltrosBarra hayFiltros={Boolean(busquedaInput || filtroEstatus !== "TODOS" || soloActivos)} onLimpiar={() => actualizarFiltros(FILTROS_DEFAULT)}>
+        <FiltroBusqueda etiqueta="Buscar producto" placeholder="SKU, nombre o descripción" value={busquedaInput} onChange={(v) => actualizarFiltros({ busqueda: v })} />
+        <FiltroOpciones etiqueta="Estado" icono={CircleDot} value={filtroEstatus} vacio="TODOS" opciones={[{ value: "ACTIVO", label: "Activos" }, { value: "INACTIVO", label: "Inactivos" }]} onChange={(v) => actualizarFiltros({ filtroEstatus: v })} />
+        <FiltroInterruptor etiqueta="Solo activos" icono={ToggleRight} activo={soloActivos} onChange={(v) => actualizarFiltros({ soloActivos: v })} />
+      </FiltrosBarra>
+      </div>
 
       <ProductosTable
         data={productos}
@@ -156,7 +120,7 @@ export default function ProductosPage() {
         currentPage={paginaActual}
         totalPages={totalPages}
         totalElements={totalElements}
-        pageSize={PAGE_SIZE}
+        pageSize={tamanoPagina}
         currentCount={productos.length}
         itemLabel="productos"
         ariaLabel="Paginación de productos"

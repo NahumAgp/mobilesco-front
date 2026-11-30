@@ -10,6 +10,7 @@ import PriceHistoryChart from "./PriceHistoryChart.jsx";
 import PageHeader from "../../../components/Sistema/PageHeader.jsx";
 import Toast from "../../../components/ui/Toast.jsx";
 import Card from "../../../components/ui/Card.jsx";
+import useFilasPorPantalla, { paginaEquivalente } from "../../../hooks/useFilasPorPantalla.js";
 
 const PAGE_SIZE = 10;
 const PAGE_INFO_DEFAULT = {
@@ -43,6 +44,7 @@ function obtenerCantidadEsperadaCompra(compra, insumoId) {
 }
 
 export default function KardexPage() {
+  const tamanoPagina = useFilasPorPantalla({ reservado: 520, onCambio: (nuevo, anterior) => setPage((actual) => paginaEquivalente(actual, anterior, nuevo)) });
   const location = useLocation();
   const navigate = useNavigate();
   const insumoIdParam = new URLSearchParams(location.search).get("insumoId");
@@ -157,7 +159,7 @@ export default function KardexPage() {
       const pageToLoad = Math.max(Number(pageOverride) || 0, 0);
       const paramsConsulta = {
         page: pageToLoad,
-        size: PAGE_SIZE
+        size: tamanoPagina
       };
       if (usarFiltroFechas && fechaInicio && fechaFin) {
         // Convertir fechas a LocalDateTime (inicio y fin del día)
@@ -180,7 +182,7 @@ export default function KardexPage() {
       setMovimientos(await completarDatosCompras(movimientosBase));
       setPageInfo(data?.content ? {
         page: data.page ?? pageToLoad,
-        size: data.size ?? PAGE_SIZE,
+        size: data.size ?? tamanoPagina,
         totalElements: data.totalElements ?? 0,
         totalPages: data.totalPages ?? 0
       } : PAGE_INFO_DEFAULT);
@@ -196,7 +198,7 @@ export default function KardexPage() {
     } finally {
       setLoading(false);
     }
-  }, [completarDatosCompras, consultarPrecios, fechaFin, fechaInicio, insumoSeleccionado, usarFiltroFechas]);
+  }, [completarDatosCompras, consultarPrecios, fechaFin, fechaInicio, insumoSeleccionado, usarFiltroFechas, tamanoPagina]);
 
   useEffect(() => {
     setPage(0);
@@ -482,7 +484,7 @@ export default function KardexPage() {
           currentPage: paginaActual,
           totalPages,
           totalElements: totalMovimientos,
-          pageSize: PAGE_SIZE,
+          pageSize: tamanoPagina,
           currentCount: movimientos.length,
           onPageChange: handlePageChange
         }}

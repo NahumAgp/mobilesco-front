@@ -8,14 +8,15 @@ import { useOperaciones } from "../hooks/useOperaciones";
 import OperacionesTable from "./OperacionesTable.jsx";
 
 import CatalogPagination from "../../../components/ui/CatalogPagination.jsx";
-import CatalogFilters from "../../../components/ui/CatalogFilters.jsx";
 import ConfirmationDialog from "../../../components/ui/ConfirmationDialog.jsx";
 import PageHeader from "../../../components/Sistema/PageHeader.jsx";
 import Toast from "../../../components/ui/Toast.jsx";
 import { uniqueOptionsByValue } from "../../../utils/uniqueOptions.js";
 import { getUser, hasPermission } from "../../auth/services/authService";
+import { FiltroBusqueda, FiltroInterruptor, FiltroOpciones, FiltrosBarra } from "../../../components/ui/FiltrosBarra.jsx";
+import { CircleDot, Factory, ToggleRight } from "lucide-react";
+import useFilasPorPantalla, { paginaEquivalente } from "../../../hooks/useFilasPorPantalla.js";
 
-const PAGE_SIZE = 10;
 const FILTROS_DEFAULT = {
   busqueda: "",
   filtroEstatus: "TODOS",
@@ -24,6 +25,7 @@ const FILTROS_DEFAULT = {
 };
 
 export default function OperacionesPage() {
+  const tamanoPagina = useFilasPorPantalla({ onCambio: (nuevo, anterior) => setPage((actual) => paginaEquivalente(actual, anterior, nuevo)) });
   const navigate = useNavigate();
   const canCreate = hasPermission(getUser(), "ACTION_OPERATIONS_CREATE");
 
@@ -49,7 +51,7 @@ export default function OperacionesPage() {
     eliminarOperacion
   } = useOperaciones({
     page,
-    size: PAGE_SIZE,
+    size: tamanoPagina,
     busqueda,
     activo,
     centroTrabajo: filtroCentroTrabajo
@@ -64,7 +66,7 @@ export default function OperacionesPage() {
       const timer = window.setTimeout(() => setPage(totalPages - 1), 0);
       return () => window.clearTimeout(timer);
     }
-  }, [page, totalPages]);
+  }, [page, totalPages, tamanoPagina]);
 
   const centrosUnicos = useMemo(
     () => uniqueOptionsByValue(
@@ -136,67 +138,14 @@ export default function OperacionesPage() {
         </div>
       )}
 
-      <CatalogFilters
-        onClear={() => {
-          resetPage(() => setFiltros(FILTROS_DEFAULT));
-        }}
-        clearDisabled={!busquedaInput && filtroEstatus === "TODOS" && !filtroCentroTrabajo && !soloActivos}
-      >
-            <div className="col-md-3">
-              <label className="form-label" htmlFor="operaciones-busqueda">Búsqueda</label>
-              <input
-                id="operaciones-busqueda"
-                type="text"
-                className="form-control"
-                placeholder="Código, nombre o descripción"
-                value={busquedaInput}
-                onChange={(event) => resetPage(() => setFiltros((actuales) => ({ ...actuales, busqueda: event.target.value })))}
-              />
-            </div>
-
-            <div className="col-md-2">
-              <label className="form-label" htmlFor="operaciones-estado">Estado</label>
-              <select
-                id="operaciones-estado"
-                className="form-select"
-                value={filtroEstatus}
-                onChange={(event) => resetPage(() => setFiltros((actuales) => ({ ...actuales, filtroEstatus: event.target.value })))}
-              >
-                <option value="TODOS">Todos</option>
-                <option value="ACTIVO">Activos</option>
-                <option value="INACTIVO">Inactivos</option>
-              </select>
-            </div>
-
-            <div className="col-md-2">
-              <label className="form-label" htmlFor="operaciones-centro">Centro de trabajo</label>
-              <select
-                id="operaciones-centro"
-                className="form-select"
-                value={filtroCentroTrabajo}
-                onChange={(event) => resetPage(() => setFiltros((actuales) => ({ ...actuales, filtroCentroTrabajo: event.target.value })))}
-              >
-                <option value="">Todos los centros</option>
-                {centrosUnicos.map((centro) => (
-                  <option key={centro} value={centro}>{centro}</option>
-                ))}
-              </select>
-            </div>
-
-            <div className="col-md-2 d-flex align-items-center pb-2">
-              <div className="form-check form-switch">
-                <input
-                  className="form-check-input"
-                  type="checkbox"
-                  checked={soloActivos}
-                  onChange={() => resetPage(() => setFiltros((actuales) => ({ ...actuales, soloActivos: !soloActivos })))}
-                />
-                <label className="form-check-label">
-                  Solo activos
-                </label>
-              </div>
-            </div>
-      </CatalogFilters>
+      <div className="mb-3">
+      <FiltrosBarra hayFiltros={Boolean(busquedaInput || filtroEstatus !== "TODOS" || filtroCentroTrabajo || soloActivos)} onLimpiar={() => resetPage(() => setFiltros(FILTROS_DEFAULT))}>
+        <FiltroBusqueda etiqueta="Buscar operación" placeholder="Código, nombre o descripción" value={busquedaInput} onChange={(v) => resetPage(() => setFiltros((a) => ({ ...a, busqueda: v })))} />
+        <FiltroOpciones etiqueta="Estado" icono={CircleDot} value={filtroEstatus} vacio="TODOS" opciones={[{ value: "ACTIVO", label: "Activos" }, { value: "INACTIVO", label: "Inactivos" }]} onChange={(v) => resetPage(() => setFiltros((a) => ({ ...a, filtroEstatus: v })))} />
+        <FiltroOpciones etiqueta="Centro de trabajo" icono={Factory} value={filtroCentroTrabajo} opciones={centrosUnicos.map((centro) => ({ value: centro, label: centro }))} onChange={(v) => resetPage(() => setFiltros((a) => ({ ...a, filtroCentroTrabajo: v })))} />
+        <FiltroInterruptor etiqueta="Solo activos" icono={ToggleRight} activo={soloActivos} onChange={(v) => resetPage(() => setFiltros((a) => ({ ...a, soloActivos: v })))} />
+      </FiltrosBarra>
+      </div>
 
       <OperacionesTable
         data={operaciones}
@@ -209,7 +158,7 @@ export default function OperacionesPage() {
           currentPage={paginaActual}
           totalPages={totalPages}
           totalElements={totalElements}
-          pageSize={PAGE_SIZE}
+          pageSize={tamanoPagina}
           currentCount={operaciones.length}
           itemLabel="operaciones"
           ariaLabel="Paginación de operaciones"

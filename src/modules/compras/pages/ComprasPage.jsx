@@ -9,13 +9,14 @@ import { exportarComprasExcel, obtenerDatosReporteCompras } from "../services/co
 import { crearPdfReporteCompras } from "../utils/reporteComprasPdf.js";
 import ComprasTable from "./ComprasTable.jsx";
 import PageHeader from "../../../components/Sistema/PageHeader.jsx";
-import CatalogFilters from "../../../components/ui/CatalogFilters.jsx";
 import CatalogPagination from "../../../components/ui/CatalogPagination.jsx";
 import ConfirmationDialog from "../../../components/ui/ConfirmationDialog.jsx";
 import Toast from "../../../components/ui/Toast.jsx";
 import { uniqueOptionsByValue } from "../../../utils/uniqueOptions.js";
 import { getUser, hasPermission } from "../../auth/services/authService.js";
-const PAGE_SIZE = 10;
+import { FiltroBusqueda, FiltroFechas, FiltroOpciones, FiltrosBarra } from "../../../components/ui/FiltrosBarra.jsx";
+import { Building2, CircleDot } from "lucide-react";
+import useFilasPorPantalla, { paginaEquivalente } from "../../../hooks/useFilasPorPantalla.js";
 const FILTROS_DEFAULT = {
   busqueda: "",
   filtroEstado: "TODOS",
@@ -25,6 +26,7 @@ const FILTROS_DEFAULT = {
 };
 
 export default function ComprasPage() {
+  const tamanoPagina = useFilasPorPantalla({ onCambio: (nuevo, anterior) => setPage((actual) => paginaEquivalente(actual, anterior, nuevo)) });
   const navigate = useNavigate();
   const user = getUser();
   const puedeGestionarCompra = hasPermission(user, "ACTION_PURCHASES_CREATE");
@@ -46,7 +48,7 @@ export default function ComprasPage() {
 
   const { compras, pageInfo, error, eliminarCompra, confirmarBorrador } = useCompras({
     page,
-    size: PAGE_SIZE,
+    size: tamanoPagina,
     busqueda,
     estado: filtroEstado,
     proveedor: filtroProveedor,
@@ -142,7 +144,7 @@ export default function ComprasPage() {
 
   useEffect(() => {
     setPage(0);
-  }, [busqueda, filtroEstado, filtroProveedor, fechaInicio, fechaFin]);
+  }, [busqueda, filtroEstado, filtroProveedor, fechaInicio, fechaFin, tamanoPagina]);
 
   const totalPages = Math.max(pageInfo.totalPages || 0, 1);
   const safePage = Math.min(page, totalPages - 1);
@@ -222,69 +224,16 @@ export default function ComprasPage() {
 
       {error && <div className="alert alert-danger">{error}</div>}
 
-      <CatalogFilters onClear={limpiarFiltros} clearDisabled={filtrosVacios}>
-        <div className="col-md-3">
-          <label className="form-label" htmlFor="compras-busqueda">Búsqueda</label>
-          <input
-            id="compras-busqueda"
-            type="text"
-            className="form-control"
-            placeholder="Folio, método de pago o proveedor"
-            value={busquedaInput}
-            onChange={(event) => setFiltros((actuales) => ({ ...actuales, busqueda: event.target.value }))}
-          />
-        </div>
-        <div className="col-md-2">
-          <label className="form-label" htmlFor="compras-estado">Estado</label>
-          <select
-            id="compras-estado"
-            className="form-select"
-            value={filtroEstado}
-            onChange={(event) => setFiltros((actuales) => ({ ...actuales, filtroEstado: event.target.value }))}
-          >
-            <option value="TODOS">Todos los estados</option>
-            <option value="BORRADOR">Borradores</option>
-            <option value="PENDIENTE">Pendientes</option>
-            <option value="RECIBIDA_PARCIAL">Parciales</option>
-            <option value="RECIBIDA">Recibidas</option>
-            <option value="CANCELADA">Canceladas</option>
-          </select>
-        </div>
-        <div className="col-md-2">
-          <label className="form-label" htmlFor="compras-proveedor">Proveedor</label>
-          <select
-            id="compras-proveedor"
-            className="form-select"
-            value={filtroProveedor}
-            onChange={(event) => setFiltros((actuales) => ({ ...actuales, filtroProveedor: event.target.value }))}
-          >
-            <option value="">Todos los proveedores</option>
-            {proveedoresUnicos.map((proveedor) => (
-              <option key={proveedor} value={proveedor}>{proveedor}</option>
-            ))}
-          </select>
-        </div>
-        <div className="col-md-2">
-          <label className="form-label" htmlFor="compras-desde">Desde</label>
-          <input
-            id="compras-desde"
-            type="date"
-            className="form-control"
-            value={fechaInicio}
-            onChange={(event) => setFiltros((actuales) => ({ ...actuales, fechaInicio: event.target.value }))}
-          />
-        </div>
-        <div className="col-md-2">
-          <label className="form-label" htmlFor="compras-hasta">Hasta</label>
-          <input
-            id="compras-hasta"
-            type="date"
-            className="form-control"
-            value={fechaFin}
-            onChange={(event) => setFiltros((actuales) => ({ ...actuales, fechaFin: event.target.value }))}
-          />
-        </div>
-      </CatalogFilters>
+      <div className="mb-3">
+      <FiltrosBarra hayFiltros={!filtrosVacios} onLimpiar={limpiarFiltros}>
+        <FiltroBusqueda etiqueta="Buscar compra" placeholder="Folio, método de pago o proveedor" value={busquedaInput} onChange={(v) => setFiltros((a) => ({ ...a, busqueda: v }))} />
+        <FiltroOpciones etiqueta="Estado" icono={CircleDot} value={filtroEstado} vacio="TODOS"
+          opciones={[{ value: "BORRADOR", label: "Borradores" }, { value: "PENDIENTE", label: "Pendientes" }, { value: "RECIBIDA_PARCIAL", label: "Parciales" }, { value: "RECIBIDA", label: "Recibidas" }, { value: "CANCELADA", label: "Canceladas" }]}
+          onChange={(v) => setFiltros((a) => ({ ...a, filtroEstado: v }))} />
+        <FiltroOpciones etiqueta="Proveedor" icono={Building2} value={filtroProveedor} opciones={proveedoresUnicos.map((p) => ({ value: p, label: p }))} onChange={(v) => setFiltros((a) => ({ ...a, filtroProveedor: v }))} />
+        <FiltroFechas etiqueta="Fecha" desde={fechaInicio} hasta={fechaFin} onChange={({ desde, hasta }) => setFiltros((a) => ({ ...a, fechaInicio: desde, fechaFin: hasta }))} />
+      </FiltrosBarra>
+      </div>
 
       <ComprasTable
         data={compras}
@@ -299,7 +248,7 @@ export default function ComprasPage() {
         currentPage={safePage}
         totalPages={totalPages}
         totalElements={pageInfo.totalElements || 0}
-        pageSize={PAGE_SIZE}
+        pageSize={tamanoPagina}
         currentCount={compras.length}
         itemLabel="compras"
         ariaLabel="Paginación de compras"

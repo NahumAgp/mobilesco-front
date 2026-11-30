@@ -26,6 +26,8 @@ import {
 } from "../utils/accessPermissions";
 
 import "./UsuariosAccesoPage.css";
+import { FiltroBusqueda } from "../../../components/ui/FiltrosBarra.jsx";
+import useFilasPorPantalla, { paginaEquivalente } from "../../../hooks/useFilasPorPantalla.js";
 
 const PAGE_SIZE_ROLES = 6;
 const PAGE_SIZE_USERS = 10;
@@ -91,6 +93,7 @@ function groupPermissionsByModule(permisos = []) {
 }
 
 export default function UsuariosAccesoPage() {
+  const tamanoPagina = useFilasPorPantalla({ reservado: 420, onCambio: (nuevo, anterior) => setPageUsuarios((actual) => paginaEquivalente(actual, anterior, nuevo)) });
   const [activeTab, setActiveTab] = usePersistedState("usuarios-acceso:tab", "usuarios");
   const [roles, setRoles] = useState([]);
   const [rolesConfig, setRolesConfig] = useState([]);
@@ -209,7 +212,7 @@ export default function UsuariosAccesoPage() {
         getPermissions(),
         getAccessUsers({
           page: pageUsuarios,
-          size: PAGE_SIZE_USERS,
+          size: tamanoPagina,
           sortBy: "correo",
           direction: "asc"
         })
@@ -228,7 +231,7 @@ export default function UsuariosAccesoPage() {
       setUsuarios(Array.isArray(usuariosResponse?.content) ? usuariosResponse.content : Array.isArray(usuariosResponse) ? usuariosResponse : []);
       setPageInfoUsuarios(usuariosResponse?.content ? {
         page: usuariosResponse.page ?? pageUsuarios,
-        size: usuariosResponse.size ?? PAGE_SIZE_USERS,
+        size: usuariosResponse.size ?? tamanoPagina,
         totalElements: usuariosResponse.totalElements ?? 0,
         totalPages: usuariosResponse.totalPages ?? 0
       } : PAGE_INFO_USERS_DEFAULT);
@@ -239,7 +242,7 @@ export default function UsuariosAccesoPage() {
     } finally {
       setLoading(false);
     }
-  }, [busquedaRolesDebounced, pageRoles, pageUsuarios]);
+  }, [busquedaRolesDebounced, pageRoles, pageUsuarios, tamanoPagina]);
 
   useEffect(() => {
     cargarDatos();
@@ -733,7 +736,7 @@ export default function UsuariosAccesoPage() {
                     currentPage={paginaUsuariosActual}
                     totalPages={totalPagesUsuarios}
                     totalElements={totalUsuarios}
-                    pageSize={PAGE_SIZE_USERS}
+                    pageSize={tamanoPagina}
                     currentCount={usuarios.length}
                     itemLabel="usuarios"
                     ariaLabel="Paginacion de usuarios"
@@ -878,27 +881,8 @@ export default function UsuariosAccesoPage() {
                 <div className="card-body">
                   <div className="row g-2 align-items-center">
                     <div className="col-12 col-md-8">
-                      <div className="input-group roles-search-group">
-                        <span className="input-group-text bg-white">
-                          <i className="bi bi-search"></i>
-                        </span>
-                        <input
-                          type="text"
-                          className="form-control roles-search-input"
-                          placeholder="Buscar rol por nombre..."
-                          value={busquedaRoles}
-                          onChange={handleBusquedaRoles}
-                        />
-                        {busquedaRoles && (
-                          <button
-                            type="button"
-                            className="btn btn-outline-secondary"
-                            onClick={limpiarBusquedaRoles}
-                          >
-                            Limpiar
-                          </button>
-                        )}
-                      </div>
+                      <FiltroBusqueda etiqueta="Buscar rol" placeholder="Buscar rol por nombre" value={busquedaRoles}
+                        onChange={(v) => (v ? handleBusquedaRoles({ target: { value: v } }) : limpiarBusquedaRoles())} />
                     </div>
                     <div className="col-12 col-md-4 d-flex justify-content-md-end">
                       <span className="badge rounded-pill text-bg-light border roles-summary-pill">

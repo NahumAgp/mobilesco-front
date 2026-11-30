@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Factory, Plus, Search, TriangleAlert } from "lucide-react";
+import { CircleDot, Factory, GitBranch, Plus, Search, TriangleAlert } from "lucide-react";
 import useDebouncedValue from "../../../hooks/useDebouncedValue.js";
 import usePersistedState from "../../../hooks/usePersistedState.js";
 import { getUser, hasPermission } from "../../auth/services/authService";
 import { listarOrdenesProduccion } from "../services/ordenesProduccion";
 import "./ordenesProduccion.css";
+import { FiltroBusqueda, FiltroOpciones, FiltrosBarra } from "../../../components/ui/FiltrosBarra.jsx";
 
 const ESTADOS = { BORRADOR: "Borrador", LIBERADA: "Liberada", EN_PROCESO: "En proceso", TERMINADA: "Terminada", CANCELADA: "Cancelada" };
 const FILTROS_DEFAULT = { busqueda: "", estado: "", origen: "" };
@@ -42,11 +43,11 @@ export default function OrdenesProduccionPage() {
     <header className="op-header"><div><h1><Factory size={30} /> Órdenes de producción</h1><p>Planea materiales, operaciones y avances de fabricación.</p></div>
       {puedeCrear && <button className="btn btn-primary" onClick={() => navigate("/ordenes-produccion/nueva")}><Plus size={18} /> Nueva orden</button>}
     </header>
-    <section className="op-card op-filters">
-      <label className="op-search"><Search size={18} /><input value={filtros.busqueda} onChange={(e) => set("busqueda", e.target.value)} placeholder="Buscar folio, producto o cliente" /></label>
-      <select value={filtros.estado} onChange={(e) => set("estado", e.target.value)}><option value="">Todos los estados</option>{Object.entries(ESTADOS).map(([v,l]) => <option key={v} value={v}>{l}</option>)}</select>
-      <select value={filtros.origen} onChange={(e) => set("origen", e.target.value)}><option value="">Todos los orígenes</option><option value="MANUAL">Manual</option><option value="PEDIDO_VENTA">Pedido de venta</option><option value="COTIZACION">Cotización (flujo anterior)</option></select>
-    </section>
+    <FiltrosBarra hayFiltros={Boolean(filtros.busqueda || filtros.estado || filtros.origen)} onLimpiar={() => { set("busqueda", ""); set("estado", ""); set("origen", ""); }}>
+      <FiltroBusqueda etiqueta="Buscar orden" placeholder="Buscar folio, producto o cliente" value={filtros.busqueda} onChange={(v) => set("busqueda", v)} />
+      <FiltroOpciones etiqueta="Estado" icono={CircleDot} value={filtros.estado} opciones={Object.entries(ESTADOS).map(([value, label]) => ({ value, label }))} onChange={(v) => set("estado", v)} />
+      <FiltroOpciones etiqueta="Origen" icono={GitBranch} value={filtros.origen} opciones={[{ value: "MANUAL", label: "Manual" }, { value: "PEDIDO_VENTA", label: "Pedido de venta" }, { value: "COTIZACION", label: "Cotización (flujo anterior)" }]} onChange={(v) => set("origen", v)} />
+    </FiltrosBarra>
     {error && <div className="alert alert-danger">{error}</div>}
     <section className="op-card table-responsive"><table className="table align-middle mb-0"><thead><tr><th>Folio</th><th>Origen</th><th>Cliente</th><th>Inicio</th><th>Compromiso</th><th>Avance</th><th>Estado</th></tr></thead>
       <tbody>{items.map((item) => <tr key={item.id} className="op-row" onClick={() => navigate(`/ordenes-produccion/${item.id}`)}>

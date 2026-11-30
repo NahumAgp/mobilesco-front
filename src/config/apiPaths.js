@@ -4,6 +4,9 @@ export const API_PATHS = {
 
   // Autenticación
   AUTH_LOGIN: `${API_VERSION}/auth/login`,
+  AUTH_GOOGLE: `${API_VERSION}/auth/google`,
+  AUTH_PASSWORD_RECOVERY: `${API_VERSION}/auth/password-recovery`,
+  AUTH_PASSWORD_RESET: `${API_VERSION}/auth/password-reset`,
   AUTH_ME: `${API_VERSION}/auth/me`,
   AUTH_REFRESH: `${API_VERSION}/auth/refresh`,
   AUTH_LOGOUT: `${API_VERSION}/auth/logout`,

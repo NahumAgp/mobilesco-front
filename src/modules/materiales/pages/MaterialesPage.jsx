@@ -14,8 +14,10 @@ import CatalogPagination from "../../../components/ui/CatalogPagination.jsx";
 import Toast from "../../../components/ui/Toast.jsx";
 import { getUser, hasPermission } from "../../auth/services/authService";
 import "./MaterialesPage.css";
+import { FiltroBusqueda, FiltroInterruptor, FiltroOpciones, FiltrosBarra } from "../../../components/ui/FiltrosBarra.jsx";
+import { CircleDot, ToggleRight } from "lucide-react";
+import useFilasPorPantalla, { paginaEquivalente } from "../../../hooks/useFilasPorPantalla.js";
 
-const PAGE_SIZE = 10;
 const FILTROS_DEFAULT = {
   busqueda: "",
   filtroEstatus: "TODOS",
@@ -23,6 +25,7 @@ const FILTROS_DEFAULT = {
 };
 
 export default function MaterialesPage() {
+  const tamanoPagina = useFilasPorPantalla({ onCambio: (nuevo, anterior) => setPage((actual) => paginaEquivalente(actual, anterior, nuevo)) });
   const navigate = useNavigate();
   const canCreate = hasPermission(getUser(), "ACTION_MATERIALS_CREATE");
   const canExport = hasPermission(getUser(), "ACTION_MATERIALS_EXPORT");
@@ -54,7 +57,7 @@ export default function MaterialesPage() {
     cambiarEstadoMaterial
   } = useMateriales({
     page,
-    size: PAGE_SIZE,
+    size: tamanoPagina,
     sortBy: sortField,
     direction: sortDirection,
     busqueda: terminoBusqueda,
@@ -77,7 +80,7 @@ export default function MaterialesPage() {
 
       return () => window.clearTimeout(timer);
     }
-  }, [loadingLista, page, totalPages]);
+  }, [loadingLista, page, totalPages, tamanoPagina]);
 
   const abrirEditar = (material) => {
     navigate(`/materiales/${material.id}`);
@@ -179,47 +182,12 @@ export default function MaterialesPage() {
         </div>
       )}
 
-      <div className="card mb-3 materiales-filters-card">
-        <div className="card-body">
-          <div className="row g-2 align-items-center">
-            <div className="col-md-6">
-              <input
-                type="text"
-                className="form-control"
-                placeholder="Buscar por nombre, código o descripción..."
-                value={busquedaInput}
-                onChange={cambiarBusqueda}
-              />
-            </div>
-
-            <div className="col-md-3">
-              <select
-                className="form-select"
-                value={filtroEstatus}
-                onChange={cambiarEstatus}
-              >
-                <option value="TODOS">Todos</option>
-                <option value="ACTIVO">Activos</option>
-                <option value="INACTIVO">Inactivos</option>
-              </select>
-            </div>
-
-            <div className="col-md-3 d-flex align-items-center justify-content-end materiales-filters-switch-col">
-              <div className="form-check form-switch">
-                <input
-                  className="form-check-input"
-                  type="checkbox"
-                  id="soloActivosMaterialesSwitch"
-                  checked={soloActivos}
-                  onChange={cambiarSoloActivos}
-                />
-                <label className="form-check-label" htmlFor="soloActivosMaterialesSwitch">
-                  Solo activos
-                </label>
-              </div>
-            </div>
-          </div>
-        </div>
+      <div className="mb-3">
+      <FiltrosBarra hayFiltros={Boolean(busquedaInput || filtroEstatus !== "TODOS")} onLimpiar={() => { cambiarBusqueda({ target: { value: "" } }); cambiarEstatus({ target: { value: "TODOS" } }); }}>
+        <FiltroBusqueda etiqueta="Buscar" placeholder="Buscar nombre, código o descripción" value={busquedaInput} onChange={(v) => cambiarBusqueda({ target: { value: v } })} />
+        <FiltroOpciones etiqueta="Estatus" icono={CircleDot} value={filtroEstatus} vacio="TODOS" opciones={[{ value: "ACTIVO", label: "Activos" }, { value: "INACTIVO", label: "Inactivos" }]} onChange={(v) => cambiarEstatus({ target: { value: v } })} />
+        <FiltroInterruptor etiqueta="Solo activos" icono={ToggleRight} activo={soloActivos} onChange={(v) => cambiarSoloActivos({ target: { checked: v } })} />
+      </FiltrosBarra>
       </div>
 
       {mostrarVacio ? (
@@ -257,7 +225,7 @@ export default function MaterialesPage() {
               currentPage={page}
               totalPages={totalPages}
               totalElements={totalElements}
-              pageSize={PAGE_SIZE}
+              pageSize={tamanoPagina}
               currentCount={materiales.length}
               itemLabel="materiales"
               summary={

@@ -74,6 +74,8 @@ export default function EmpleadoFormPage() {
   const [cargandoRolesAcceso, setCargandoRolesAcceso] = useState(false);
   const [generandoInvitacion, setGenerandoInvitacion] = useState(false);
   const [tokenInvitacion, setTokenInvitacion] = useState("");
+  const [darAccesoAlCrear, setDarAccesoAlCrear] = useState(false);
+  const [empleadoCreadoId, setEmpleadoCreadoId] = useState(null);
   const tokenInvitacionRef = useRef(null);
   const [acceso, setAcceso] = useState({
     email: "",
@@ -186,6 +188,8 @@ export default function EmpleadoFormPage() {
     if (!formData.apellidoPaterno.trim()) {
       newErrors.apellidoPaterno = "El apellido paterno es requerido";
     }
+    if (!isEditing && darAccesoAlCrear && !formData.email.trim()) newErrors.email = "El correo es obligatorio para dar acceso";
+    if (!isEditing && darAccesoAlCrear && !acceso.rol) newErrors.rol = "Selecciona un rol de acceso";
 
     return newErrors;
 
@@ -229,7 +233,26 @@ export default function EmpleadoFormPage() {
 
       } else {
 
-        await crearEmpleado(datos);
+        const creado = await crearEmpleado(datos);
+        setEmpleadoCreadoId(creado.id);
+
+        if (darAccesoAlCrear) {
+          try {
+            const invitacion = await createInvitation({
+              email: formData.email.trim(), nombre: datos.nombre,
+              apellidoPaterno: datos.apellidoPaterno, apellidoMaterno: datos.apellidoMaterno,
+              telefono: datos.telefono || "0000000000", puesto: acceso.puesto.trim() || "EMPLEADO",
+              rol: acceso.rol, empleadoId: creado.id
+            });
+            setTokenInvitacion(invitacion.token || "");
+            setToastType("success");
+            setToastMessage("Empleado guardado. Copia la invitación para activar su acceso.");
+          } catch (inviteError) {
+            setToastType("danger");
+            setToastMessage(`Empleado guardado sin invitación: ${inviteError.message}. Genera el acceso desde su expediente.`);
+          }
+          return;
+        }
 
         setToastType("success");
         setToastMessage("Empleado creado correctamente");
@@ -392,6 +415,21 @@ export default function EmpleadoFormPage() {
       setCargandoRolesAcceso(false);
     }
   };
+
+  useEffect(() => {
+    if (isEditing || !darAccesoAlCrear || rolesAcceso.length > 0) return;
+    let mounted = true;
+    setCargandoRolesAcceso(true);
+    getAvailableRoles().then((roles) => {
+      if (!mounted) return;
+      const disponibles = (Array.isArray(roles) ? roles : []).filter((rol) => !ROLES_BLOQUEADOS_INVITACION.includes(rol));
+      setRolesAcceso(disponibles);
+      setAcceso((prev) => ({ ...prev, rol: prev.rol || disponibles[0] || "" }));
+    }).catch((error) => {
+      if (mounted) setToastMessage(error.message || "No se pudieron cargar los roles.");
+    }).finally(() => { if (mounted) setCargandoRolesAcceso(false); });
+    return () => { mounted = false; };
+  }, [darAccesoAlCrear, isEditing, rolesAcceso.length]);
 
   const handleAccesoChange = (event) => {
     const { name, value } = event.target;
@@ -659,6 +697,40 @@ export default function EmpleadoFormPage() {
 
             <form onSubmit={handleSubmit}>
 
+              {!isEditing && puedeCrearInvitacion && (
+                <div className="border rounded-3 p-3 mb-4">
+                  <div className="fw-semibold mb-2">Acceso al sistema</div>
+                  <label className="form-check-label d-flex align-items-center gap-2">
+                    <input type="checkbox" className="form-check-input m-0" checked={darAccesoAlCrear} onChange={(event) => setDarAccesoAlCrear(event.target.checked)} />
+                    Dar acceso mediante invitación
+                  </label>
+                  <div className="form-text">El empleado puede registrarse sin cuenta. Si das acceso, deberá completar la invitación.</div>
+                  {darAccesoAlCrear && (
+                    <div className="row g-3 mt-1">
+                      <div className="col-md-6">
+                        <label className="form-label">Rol de acceso</label>
+                        <select className="form-select" value={acceso.rol} onChange={(event) => setAcceso((prev) => ({ ...prev, rol: event.target.value }))} disabled={cargandoRolesAcceso}>
+                          <option value="">Selecciona un rol</option>
+                          {rolesAcceso.map((rol) => <option key={rol} value={rol}>{rol}</option>)}
+                        </select>
+                        {errors.rol && <div className="text-danger small">{errors.rol}</div>}
+                      </div>
+                      <div className="col-md-6">
+                        <label className="form-label">Puesto</label>
+                        <input className="form-control" value={acceso.puesto} onChange={(event) => setAcceso((prev) => ({ ...prev, puesto: event.target.value }))} />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+              {empleadoCreadoId && (
+                <div className="alert alert-success">
+                  <strong>Empleado guardado.</strong>
+                  {tokenInvitacion && <div className="mt-2">Token de invitación: <input className="form-control mt-1" readOnly value={tokenInvitacion} /><button type="button" className="btn btn-outline-success mt-2" onClick={() => copiarTexto(tokenInvitacion)}>Copiar token</button></div>}
+                  <button type="button" className="btn btn-link" onClick={() => navigate(`/empleados/${empleadoCreadoId}`)}>Abrir expediente</button>
+                </div>
+              )}
+
               <div className="row g-3">
 
                 <div className="col-md-4">
@@ -771,7 +843,7 @@ export default function EmpleadoFormPage() {
               </div>
 
               <div className="col-md-6">
-                <label>Correo (opcional)</label>
+                <label>Correo de contacto {darAccesoAlCrear ? "(obligatorio para dar acceso)" : "(opcional)"}</label>
                 <input
                   type="email"
                   className="form-control"
@@ -780,6 +852,7 @@ export default function EmpleadoFormPage() {
                   onChange={handleChange}
                   placeholder="correo@empresa.com"
                 />
+                {errors.email && <div className="text-danger small">{errors.email}</div>}
               </div>
 
               <div className="d-flex justify-content-between gap-2 mt-3 empleado-form-actions">
@@ -809,7 +882,7 @@ export default function EmpleadoFormPage() {
                   <button
                     type="submit"
                     className="btn btn-primary"
-                    disabled={saving || deleting}
+                    disabled={saving || deleting || !!empleadoCreadoId}
                   >
                     {saving ? "Guardando..." : (isEditing ? "Actualizar" : "Guardar")}
                   </button>

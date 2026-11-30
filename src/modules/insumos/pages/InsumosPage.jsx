@@ -19,8 +19,8 @@ import ConjuntosDialog from "../components/ConjuntosDialog.jsx";
 import PageHeader from "../../../components/Sistema/PageHeader.jsx";
 import Toast from "../../../components/ui/Toast.jsx";
 import "./InsumosPage.css";
+import useFilasPorPantalla, { paginaEquivalente } from "../../../hooks/useFilasPorPantalla.js";
 
-const PAGE_SIZE = 10;
 const FILTROS_DEFAULT = {
   busquedaInput: "",
   filtroEstatus: "TODOS",
@@ -148,6 +148,7 @@ function FiltroDropdown({ icono, etiqueta, valor, opciones, alCambiar, placehold
 }
 
 export default function InsumosPage() {
+  const tamanoPagina = useFilasPorPantalla({ reservado: 420, altoFila: 62, onCambio: (nuevo, anterior) => setPage((actual) => paginaEquivalente(actual, anterior, nuevo)) });
   const [mostrarConjuntos, setMostrarConjuntos] = useState(false);
   const [mostrarPanelFiltros, setMostrarPanelFiltros] = useState(false);
   const [tiposDisponibles, setTiposDisponibles] = useState([]);
@@ -234,7 +235,7 @@ export default function InsumosPage() {
     ajustarStock
   } = useInsumos({
     page,
-    size: PAGE_SIZE,
+    size: tamanoPagina,
     sortBy: sortField,
     direction: sortDirection,
     busqueda: terminoBusqueda || undefined,
@@ -249,8 +250,8 @@ export default function InsumosPage() {
   const totalPages = pageInfo.totalPages ?? 0;
   const paginaActual = totalPages > 0 ? Math.min(page, totalPages - 1) : 0;
   const paginasVisibles = construirRangoPaginas(totalPages, paginaActual);
-  const desde = totalElements > 0 ? page * PAGE_SIZE + 1 : 0;
-  const hasta = totalElements > 0 ? page * PAGE_SIZE + insumos.length : 0;
+  const desde = totalElements > 0 ? page * tamanoPagina + 1 : 0;
+  const hasta = totalElements > 0 ? page * tamanoPagina + insumos.length : 0;
 
   const hayFiltrosActivos =
     Boolean(terminoBusqueda) || filtroEstatus !== "TODOS" || soloActivos || filtroStockBajo
@@ -270,7 +271,7 @@ export default function InsumosPage() {
       const timer = window.setTimeout(() => setPage(nextPage), 0);
       return () => window.clearTimeout(timer);
     }
-  }, [loadingLista, page, totalPages]);
+  }, [loadingLista, page, totalPages, tamanoPagina]);
 
   const abrirEditar = (insumo) => {
     navigate(`/insumos/${insumo.id}`);

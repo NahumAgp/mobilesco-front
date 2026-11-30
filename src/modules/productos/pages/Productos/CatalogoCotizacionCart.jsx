@@ -217,11 +217,6 @@ export default function CatalogoCotizacionProvider({ children, enabled }) {
               aria-pressed={modo === "pedido"} disabled={validandoCarrito}
               onClick={() => setModo("pedido")}><i className="bi bi-clipboard-check" aria-hidden="true"></i> Pedido</button>
           </div>}
-          <p className="catalogo-cart-validation-note"><i className="bi bi-shield-check" aria-hidden="true"></i>
-            {modo === "pedido"
-              ? "El pedido requiere cliente. Se generará en borrador al confirmar los datos comerciales."
-              : "La cotización se guardará como pendiente para dar seguimiento a su estado."}
-          </p>
           <div className="catalogo-cart-summary" aria-label="Resumen de la selección">
             <div><strong>{modelos}</strong><span>{modelos === 1 ? "Modelo" : "Modelos"} (modelo + color)</span></div>
             <div><strong>{unidades}</strong><span>Piezas totales</span></div>

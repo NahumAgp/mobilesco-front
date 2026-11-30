@@ -1,1 +1,12 @@
 .cot-tabulador-page{max-width:900px}.cot-tabulador{padding:22px}.cot-tabulador-heading,.cot-tabulador-row{display:grid;grid-template-columns:1fr 1fr 40px;gap:12px;align-items:center;margin-bottom:10px}.cot-tabulador-heading{color:#52605c;font-size:13px}.cot-tabulador-row input{width:100%;box-sizing:border-box;border:1px solid #d5ddda;border-radius:8px;padding:10px}.cot-tabulador-row button{border:0;background:transparent;color:#b24141}.cot-tabulador-actions{display:flex;justify-content:space-between;gap:12px;margin-top:22px}.cot-tabulador-actions button{display:inline-flex;align-items:center;gap:8px;border:1px solid #cbd6d2;background:#fff;border-radius:8px;padding:10px 13px}.cot-alert-success{background:#dff5e8;color:#147447;border:1px solid #b9e3cb}@media(max-width:600px){.cot-tabulador-actions{flex-wrap:wrap}}
+
+.cot-tabulador-card .cot-tabulador{padding:22px}
+.cot-tabulador-modal{width:min(600px,100%)}
+.cot-tabulador-modal .cot-tabulador{padding:0}
+.cot-tabulador-modal-heading{display:flex;gap:12px;align-items:flex-start;margin:0 28px 18px 0}
+.cot-tabulador-modal-heading>span{width:44px;height:44px;flex:none;display:grid;place-items:center;border-radius:12px;background:#e8f3ef;color:#174f43}
+.cot-tabulador-modal-heading h2{margin:0 0 4px;font-size:20px}
+.cot-tabulador-modal-heading p{margin:0;color:#65716e;font-size:13px;line-height:1.45}
+.cot-tabulador-spacer{flex:1}
+.cot-tabulador-actions{justify-content:flex-start!important}
+button.cot-flete-tabulador{border:0;background:none;padding:0;cursor:pointer;text-align:left}

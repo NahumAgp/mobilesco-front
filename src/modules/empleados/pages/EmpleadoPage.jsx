@@ -11,8 +11,10 @@ import CatalogPagination from "../../../components/ui/CatalogPagination.jsx";
 import Toast from "../../../components/ui/Toast.jsx";
 import { getUser, hasPermission } from "../../auth/services/authService";
 import "./EmpleadoPage.css";
+import { FiltroBusqueda, FiltroInterruptor, FiltroOpciones, FiltrosBarra } from "../../../components/ui/FiltrosBarra.jsx";
+import { CircleDot, ToggleRight } from "lucide-react";
+import useFilasPorPantalla, { paginaEquivalente } from "../../../hooks/useFilasPorPantalla.js";
 
-const PAGE_SIZE = 10;
 const FILTROS_DEFAULT = {
   busqueda: "",
   filtroEstatus: "TODOS",
@@ -20,6 +22,7 @@ const FILTROS_DEFAULT = {
 };
 
 export default function EmpleadoPage() {
+  const tamanoPagina = useFilasPorPantalla({ altoFila: 64, onCambio: (nuevo, anterior) => setPage((actual) => paginaEquivalente(actual, anterior, nuevo)) });
   const navigate = useNavigate();
 
   const [toastMessage, setToastMessage] = useState("");
@@ -41,7 +44,7 @@ export default function EmpleadoPage() {
 
   const { empleados, pageInfo, loadingLista, error, cambiarEstadoEmpleado } = useEmpleado({
     page,
-    size: PAGE_SIZE,
+    size: tamanoPagina,
     busqueda,
     activo
   });
@@ -55,7 +58,7 @@ export default function EmpleadoPage() {
       const timer = window.setTimeout(() => setPage(totalPages - 1), 0);
       return () => window.clearTimeout(timer);
     }
-  }, [page, totalPages]);
+  }, [page, totalPages, tamanoPagina]);
 
   const handleBusquedaChange = (event) => {
     setFiltros((actuales) => ({ ...actuales, busqueda: event.target.value }));
@@ -126,47 +129,12 @@ export default function EmpleadoPage() {
         </div>
       )}
 
-      <div className="card mb-3 empleados-filters-card shadow-sm border-0">
-        <div className="card-body">
-          <div className="row g-2 align-items-center">
-            <div className="col-12 col-lg-6">
-              <input
-                type="text"
-                className="form-control"
-                placeholder="Buscar por nombre, apellidos, telefono, correo o ID..."
-                value={busquedaInput}
-                onChange={handleBusquedaChange}
-              />
-            </div>
-
-            <div className="col-12 col-md-3">
-              <select
-                className="form-select"
-                value={filtroEstatus}
-                onChange={handleFiltroEstatusChange}
-              >
-                <option value="TODOS">Todos</option>
-                <option value="ACTIVO">Activos</option>
-                <option value="INACTIVO">Inactivos</option>
-              </select>
-            </div>
-
-            <div className="col-12 col-md-3 d-flex justify-content-md-end">
-              <div className="form-check form-switch empleados-filters-switch-col mb-0">
-                <input
-                  className="form-check-input"
-                  type="checkbox"
-                  id="soloActivos"
-                  checked={soloActivos}
-                  onChange={handleSoloActivosChange}
-                />
-                <label className="form-check-label" htmlFor="soloActivos">
-                  Solo activos
-                </label>
-              </div>
-            </div>
-          </div>
-        </div>
+      <div className="mb-3">
+      <FiltrosBarra hayFiltros={Boolean(busquedaInput || filtroEstatus !== "TODOS")} onLimpiar={() => { handleBusquedaChange({ target: { value: "" } }); handleFiltroEstatusChange({ target: { value: "TODOS" } }); }}>
+        <FiltroBusqueda etiqueta="Buscar" placeholder="Buscar nombre, teléfono, correo o ID" value={busquedaInput} onChange={(v) => handleBusquedaChange({ target: { value: v } })} />
+        <FiltroOpciones etiqueta="Estatus" icono={CircleDot} value={filtroEstatus} vacio="TODOS" opciones={[{ value: "ACTIVO", label: "Activos" }, { value: "INACTIVO", label: "Inactivos" }]} onChange={(v) => handleFiltroEstatusChange({ target: { value: v } })} />
+        <FiltroInterruptor etiqueta="Solo activos" icono={ToggleRight} activo={soloActivos} onChange={(v) => handleSoloActivosChange({ target: { checked: v } })} />
+      </FiltrosBarra>
       </div>
 
       {mostrarVacio ? (
@@ -204,7 +172,7 @@ export default function EmpleadoPage() {
               currentPage={paginaActual}
               totalPages={totalPages}
               totalElements={totalElements}
-              pageSize={PAGE_SIZE}
+              pageSize={tamanoPagina}
               currentCount={empleados.length}
               itemLabel="empleados"
               ariaLabel="Paginacion de empleados"

@@ -11,8 +11,8 @@ import { actualizarCostoCotizacion, obtenerCostosInsumos } from "../services/ins
 import { puedeGestionarCostosInsumos } from "../utils/costosPermisos.js";
 import { evaluarAlertasCosto } from "../utils/costosAlertas.js";
 import "./InsumosPage.css";
+import useFilasPorPantalla, { paginaEquivalente } from "../../../hooks/useFilasPorPantalla.js";
 
-const PAGE_SIZE = 10;
 const FILTROS_DEFAULT = {
   busqueda: "",
   sortField: "nombre",
@@ -67,6 +67,7 @@ function renderHeaderLabel(label) {
 }
 
 export default function InsumosCostosPage() {
+  const tamanoPagina = useFilasPorPantalla({ onCambio: (nuevo, anterior) => setPage((actual) => paginaEquivalente(actual, anterior, nuevo)) });
   const navigate = useNavigate();
   const puedeGestionarCostos = puedeGestionarCostosInsumos(getUser());
   const [costos, setCostos] = useState([]);
@@ -74,7 +75,7 @@ export default function InsumosCostosPage() {
     totalElements: 0,
     totalPages: 0,
     page: 0,
-    size: PAGE_SIZE
+    size: tamanoPagina
   });
   const [page, setPage] = useState(() => getInitialPaginationPage("insumos-costos"));
   usePersistedPagination("insumos-costos", page);
@@ -95,7 +96,7 @@ export default function InsumosCostosPage() {
       setError("");
       const response = await obtenerCostosInsumos({
         page,
-        size: PAGE_SIZE,
+        size: tamanoPagina,
         sortBy: sortField,
         direction: sortDirection,
         busqueda
@@ -106,7 +107,7 @@ export default function InsumosCostosPage() {
         totalElements: Number(response?.totalElements || 0),
         totalPages: Number(response?.totalPages || 0),
         page: Number(response?.page || page),
-        size: Number(response?.size || PAGE_SIZE)
+        size: Number(response?.size || tamanoPagina)
       });
     } catch (err) {
       setCostos([]);
@@ -114,7 +115,7 @@ export default function InsumosCostosPage() {
     } finally {
       setLoading(false);
     }
-  }, [busqueda, page, sortDirection, sortField]);
+  }, [busqueda, page, sortDirection, sortField, tamanoPagina]);
 
   useEffect(() => {
     cargarCostos();
@@ -125,8 +126,8 @@ export default function InsumosCostosPage() {
     () => construirRangoPaginas(pageInfo.totalPages, paginaActual),
     [pageInfo.totalPages, paginaActual]
   );
-  const desde = pageInfo.totalElements > 0 ? page * PAGE_SIZE + 1 : 0;
-  const hasta = pageInfo.totalElements > 0 ? page * PAGE_SIZE + costos.length : 0;
+  const desde = pageInfo.totalElements > 0 ? page * tamanoPagina + 1 : 0;
+  const hasta = pageInfo.totalElements > 0 ? page * tamanoPagina + costos.length : 0;
 
   useEffect(() => {
     if (!loading && pageInfo.totalPages > 0 && page >= pageInfo.totalPages) {

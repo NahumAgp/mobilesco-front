@@ -6,6 +6,9 @@ import { useNavigate } from "react-router-dom";
 
 import { getUser, hasPermission } from "../../../auth/services/authService";
 import { obtenerRequisiciones } from "../services/requisiciones";
+import { FiltroBusqueda, FiltroOpciones, FiltrosBarra } from "../../../../components/ui/FiltrosBarra.jsx";
+import { CircleDot } from "lucide-react";
+import useFilasPorPantalla, { paginaEquivalente } from "../../../../hooks/useFilasPorPantalla.js";
 
 const estadoClase = {
   ENVIADA: "text-bg-primary",
@@ -22,6 +25,7 @@ export default function RequisicionesPage() {
   const [filtros, setFiltros] = usePersistedState("almacen-requisiciones:filtros", FILTROS_DEFAULT);
   const busqueda = useDebouncedValue(filtros.busqueda, 350);
   const [page, setPage] = useState(() => getInitialPaginationPage("almacen-requisiciones"));
+  const tamanoPagina = useFilasPorPantalla({ onCambio: (nuevo, anterior) => setPage((actual) => paginaEquivalente(actual, anterior, nuevo)) });
   usePersistedPagination("almacen-requisiciones", page);
   const [resultado, setResultado] = useState({ content: [], totalElements: 0, totalPages: 0 });
   const [cargando, setCargando] = useState(true);
@@ -33,7 +37,7 @@ export default function RequisicionesPage() {
       setError("");
       const data = await obtenerRequisiciones({
         page,
-        size: 10,
+        size: tamanoPagina,
         busqueda: busqueda.trim(),
         estado: filtros.estado,
       });
@@ -43,7 +47,7 @@ export default function RequisicionesPage() {
     } finally {
       setCargando(false);
     }
-  }, [busqueda, filtros.estado, page]);
+  }, [busqueda, filtros.estado, page, tamanoPagina]);
 
   useEffect(() => {
     const timer = setTimeout(cargar, 250);
@@ -70,29 +74,13 @@ export default function RequisicionesPage() {
         ) : null}
       </div>
 
-      <div className="card border-0 shadow-sm mb-4">
-        <div className="card-body">
-          <div className="row g-3">
-            <div className="col-md-8">
-              <label className="form-label fw-semibold">Buscar requisición</label>
-              <div className="input-group">
-                <span className="input-group-text bg-white"><i className="bi bi-search"></i></span>
-                <input className="form-control" name="busqueda" value={filtros.busqueda} onChange={cambiarFiltro} placeholder="Folio o solicitante" />
-              </div>
-            </div>
-            <div className="col-md-4">
-              <label className="form-label fw-semibold">Estatus</label>
-              <select className="form-select" name="estado" value={filtros.estado} onChange={cambiarFiltro}>
-                <option value="">Todos</option>
-                <option value="ENVIADA">Enviada</option>
-                <option value="EN_REVISION">En revisión</option>
-                <option value="AUTORIZADA">Autorizada</option>
-                <option value="RECHAZADA">Rechazada</option>
-                <option value="CANCELADA">Cancelada</option>
-              </select>
-            </div>
-          </div>
-        </div>
+      <div className="mb-4">
+      <FiltrosBarra hayFiltros={Boolean(filtros.busqueda || filtros.estado)} onLimpiar={() => { setFiltros((a) => ({ ...a, busqueda: "", estado: "" })); setPage(0); }}>
+        <FiltroBusqueda etiqueta="Buscar requisición" placeholder="Folio o solicitante" value={filtros.busqueda} onChange={(v) => cambiarFiltro({ target: { name: "busqueda", value: v } })} />
+        <FiltroOpciones etiqueta="Estatus" icono={CircleDot} value={filtros.estado}
+          opciones={[{ value: "ENVIADA", label: "Enviada" }, { value: "EN_REVISION", label: "En revisión" }, { value: "AUTORIZADA", label: "Autorizada" }, { value: "RECHAZADA", label: "Rechazada" }, { value: "CANCELADA", label: "Cancelada" }]}
+          onChange={(v) => cambiarFiltro({ target: { name: "estado", value: v } })} />
+      </FiltrosBarra>
       </div>
 
       {error ? <div className="alert alert-danger">{error}</div> : null}

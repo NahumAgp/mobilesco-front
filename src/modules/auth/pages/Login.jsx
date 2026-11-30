@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { login, getCurrentUser, isAuthenticated } from "../services/authService";
+import { login, loginWithGoogle, getCurrentUser, isAuthenticated } from "../services/authService";
 import "./Login.css";
 
 export default function Login() {
@@ -16,6 +16,8 @@ export default function Login() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const googleButton = useRef(null);
+  const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
 
   useEffect(() => {
 
@@ -24,6 +26,36 @@ export default function Login() {
     }
 
   }, [navigate]);
+
+  useEffect(() => {
+    if (!googleClientId) return;
+    const render = () => {
+      if (!window.google?.accounts?.id || !googleButton.current) return;
+      window.google.accounts.id.initialize({
+        client_id: googleClientId,
+        callback: async ({ credential }) => {
+          setError(""); setLoading(true);
+          try {
+            await loginWithGoogle(credential);
+            const user = await getCurrentUser();
+            localStorage.setItem("user", JSON.stringify(user));
+            navigate("/tablero");
+          } catch (error) {
+            setError(error.message || "No se pudo iniciar sesión con Google");
+          } finally { setLoading(false); }
+        }
+      });
+      googleButton.current.replaceChildren();
+      window.google.accounts.id.renderButton(googleButton.current, { theme: "outline", size: "large", width: 280 });
+    };
+    if (window.google?.accounts?.id) { render(); return; }
+    const script = document.createElement("script");
+    script.src = "https://accounts.google.com/gsi/client";
+    script.async = true;
+    script.onload = render;
+    document.head.appendChild(script);
+    return () => { script.onload = null; };
+  }, [googleClientId, navigate]);
 
   const handleChange = (e) => {
 
@@ -150,6 +182,12 @@ export default function Login() {
                 ) : (
                   "Entrar"
                 )}
+              </button>
+
+              {googleClientId && <div className="d-flex justify-content-center mt-3" ref={googleButton} aria-label="Iniciar sesión con Google" />}
+
+              <button type="button" className="login-link" onClick={() => navigate("/recuperar-contrasena")} disabled={loading}>
+                ¿Olvidaste tu contraseña?
               </button>
 
               <button

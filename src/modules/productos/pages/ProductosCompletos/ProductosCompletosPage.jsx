@@ -19,6 +19,9 @@ import { uniqueOptionsByLabel } from "../../../../utils/uniqueOptions.js";
 import { getUser, hasPermission } from "../../../auth/services/authService.js";
 import SkuRevalidationModal from "./components/SkuRevalidationModal.jsx";
 import "./ProductosCompletosPage.css";
+import { FiltroBusqueda, FiltroOpciones, FiltrosBarra } from "../../../../components/ui/FiltrosBarra.jsx";
+import { Boxes, CircleDot, Layers, Palette } from "lucide-react";
+import useFilasPorPantalla, { paginaEquivalente } from "../../../../hooks/useFilasPorPantalla.js";
 
 const PAGE_SIZE = 10;
 const PAGE_INFO_DEFAULT = {
@@ -150,6 +153,7 @@ const buscarIdEnCatalogo = (item, catalogoMapa, nivel = 0, visitados = new Set()
 };
 
 export default function ProductosCompletosPage({ iniciarCreacion = false }) {
+  const tamanoPagina = useFilasPorPantalla({ altoFila: 70, onCambio: (nuevo, anterior) => setPage((actual) => paginaEquivalente(actual, anterior, nuevo)) });
   const navigate = useNavigate();
   const puedeCorregirSkus = hasPermission(getUser(), "ACTION_PRODUCTS_EDIT");
   const [modoCreacion, setModoCreacion] = useState(iniciarCreacion);
@@ -194,7 +198,7 @@ export default function ProductosCompletosPage({ iniciarCreacion = false }) {
       setErrorLista("");
       const data = await obtenerProductos({
         page,
-        size: PAGE_SIZE,
+        size: tamanoPagina,
         busqueda,
         activo: filtroEstatus === "TODOS" ? undefined : filtroEstatus === "ACTIVO",
         modeloId: filtroModelo,
@@ -206,7 +210,7 @@ export default function ProductosCompletosPage({ iniciarCreacion = false }) {
       setProductos(getLista(data));
       setPageInfo(data?.content ? {
         page: data.page ?? page,
-        size: data.size ?? PAGE_SIZE,
+        size: data.size ?? tamanoPagina,
         totalElements: data.totalElements ?? 0,
         totalPages: data.totalPages ?? 0
       } : PAGE_INFO_DEFAULT);
@@ -216,7 +220,7 @@ export default function ProductosCompletosPage({ iniciarCreacion = false }) {
     } finally {
       setLoadingLista(false);
     }
-  }, [busqueda, filtroColor, filtroEstatus, filtroModelo, filtroNivel, page, sortDirection, sortField]);
+  }, [busqueda, filtroColor, filtroEstatus, filtroModelo, filtroNivel, page, sortDirection, sortField, tamanoPagina]);
 
   const cargarCatalogos = async () => {
     try {
@@ -749,77 +753,14 @@ export default function ProductosCompletosPage({ iniciarCreacion = false }) {
 
       {errorLista && <div className="alert alert-danger">{errorLista}</div>}
 
-      <div className="card mb-3 productos-filters-card">
-        <div className="card-body">
-          <div className="row g-2 align-items-center">
-            <div className="col-lg-4 col-md-6">
-              <input
-                type="text"
-                className="form-control"
-                placeholder="Buscar por SKU, producto, modelo, nivel o color..."
-                value={busquedaInput}
-                onChange={(event) => actualizarFiltros({ busqueda: event.target.value })}
-              />
-            </div>
-
-            <div className="col-lg-2 col-md-3">
-              <select
-                className="form-select"
-                value={filtroModelo}
-                onChange={(event) => actualizarFiltros({ filtroModelo: event.target.value })}
-              >
-                <option value="">Todos los modelos</option>
-                {modelosDisponibles.map((modelo) => (
-                  <option key={modelo.id} value={modelo.id}>
-                    {modelo.nombre}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="col-lg-2 col-md-3">
-              <select
-                className="form-select"
-                value={filtroNivel}
-                onChange={(event) => actualizarFiltros({ filtroNivel: event.target.value })}
-              >
-                <option value="">Todos los niveles</option>
-                {nivelesDisponibles.map((nivel) => (
-                  <option key={nivel.id} value={nivel.id}>
-                    {nivel.nombre}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="col-lg-2 col-md-3">
-              <select
-                className="form-select"
-                value={filtroColor}
-                onChange={(event) => actualizarFiltros({ filtroColor: event.target.value })}
-              >
-                <option value="">Todos los colores</option>
-                {coloresDisponibles.map((color) => (
-                  <option key={color.id} value={color.id}>
-                    {color.nombre}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="col-lg-2 col-md-3">
-              <select
-                className="form-select"
-                value={filtroEstatus}
-                onChange={(event) => actualizarFiltros({ filtroEstatus: event.target.value })}
-              >
-                <option value="TODOS">Todos</option>
-                <option value="ACTIVO">Activos</option>
-                <option value="INACTIVO">Inactivos</option>
-              </select>
-            </div>
-          </div>
-        </div>
+      <div className="mb-3">
+      <FiltrosBarra hayFiltros={Boolean(busquedaInput || filtroModelo || filtroNivel || filtroColor || filtroEstatus !== "TODOS")} onLimpiar={() => actualizarFiltros(FILTROS_DEFAULT)}>
+        <FiltroBusqueda etiqueta="Buscar producto" placeholder="SKU, producto, modelo, nivel o color" value={busquedaInput} onChange={(v) => actualizarFiltros({ busqueda: v })} />
+        <FiltroOpciones etiqueta="Modelo" icono={Boxes} value={filtroModelo} opciones={modelosDisponibles.map((m) => ({ value: String(m.id), label: m.nombre }))} onChange={(v) => actualizarFiltros({ filtroModelo: v })} />
+        <FiltroOpciones etiqueta="Nivel" icono={Layers} value={filtroNivel} opciones={nivelesDisponibles.map((n) => ({ value: String(n.id), label: n.nombre }))} onChange={(v) => actualizarFiltros({ filtroNivel: v })} />
+        <FiltroOpciones etiqueta="Color" icono={Palette} value={filtroColor} opciones={coloresDisponibles.map((c) => ({ value: String(c.id), label: c.nombre }))} onChange={(v) => actualizarFiltros({ filtroColor: v })} />
+        <FiltroOpciones etiqueta="Estado" icono={CircleDot} value={filtroEstatus} vacio="TODOS" opciones={[{ value: "ACTIVO", label: "Activos" }, { value: "INACTIVO", label: "Inactivos" }]} onChange={(v) => actualizarFiltros({ filtroEstatus: v })} />
+      </FiltrosBarra>
       </div>
 
       {mostrarVacio ? (
@@ -860,7 +801,7 @@ export default function ProductosCompletosPage({ iniciarCreacion = false }) {
               currentPage={paginaActual}
               totalPages={totalPages}
               totalElements={totalElements}
-              pageSize={PAGE_SIZE}
+              pageSize={tamanoPagina}
               currentCount={productosPaginados.length}
               itemLabel="productos"
               summary={

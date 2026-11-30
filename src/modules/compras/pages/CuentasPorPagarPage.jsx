@@ -9,8 +9,10 @@ import CatalogPagination from "../../../components/ui/CatalogPagination.jsx";
 import Toast from "../../../components/ui/Toast.jsx";
 import { exportarCuentasPorPagarExcel, obtenerCuentasPorPagar } from "../services/compras.js";
 import "./CuentasPorPagarPage.css";
+import { FiltroBusqueda, FiltroFechas, FiltroOpciones, FiltrosBarra } from "../../../components/ui/FiltrosBarra.jsx";
+import { CircleDot } from "lucide-react";
+import useFilasPorPantalla, { paginaEquivalente } from "../../../hooks/useFilasPorPantalla.js";
 
-const PAGE_SIZE = 10;
 const FILTROS_DEFAULT = {
   busqueda: "",
   estado: "TODOS",
@@ -72,6 +74,7 @@ function descargarBlob(blob, filename) {
 }
 
 export default function CuentasPorPagarPage() {
+  const tamanoPagina = useFilasPorPantalla({ reservado: 640, onCambio: (nuevo, anterior) => setPage((actual) => paginaEquivalente(actual, anterior, nuevo)) });
   const navigate = useNavigate();
   const [cuentas, setCuentas] = useState([]);
   const [error, setError] = useState("");
@@ -86,7 +89,7 @@ export default function CuentasPorPagarPage() {
   const [toastType, setToastType] = useState("success");
   const [pageInfo, setPageInfo] = useState({
     page: 0,
-    size: PAGE_SIZE,
+    size: tamanoPagina,
     totalElements: 0,
     totalPages: 0
   });
@@ -101,12 +104,12 @@ export default function CuentasPorPagarPage() {
           fechaInicio: getMonthStart(mesInicio),
           fechaFin: getMonthEnd(mesFin),
           page,
-          size: PAGE_SIZE
+          size: tamanoPagina
         });
         setCuentas(data?.content || (Array.isArray(data) ? data : []));
         setPageInfo({
           page: Number(data?.number ?? data?.page ?? page),
-          size: Number(data?.size ?? PAGE_SIZE),
+          size: Number(data?.size ?? tamanoPagina),
           totalElements: Number(data?.totalElements ?? (Array.isArray(data) ? data.length : 0)),
           totalPages: Number(data?.totalPages ?? (Array.isArray(data) && data.length > 0 ? 1 : 0))
         });
@@ -115,7 +118,7 @@ export default function CuentasPorPagarPage() {
       }
     };
     cargar();
-  }, [busqueda, estado, mesInicio, mesFin, page]);
+  }, [busqueda, estado, mesInicio, mesFin, page, tamanoPagina]);
 
   useEffect(() => {
     const cargarReporte = async () => {
@@ -254,50 +257,14 @@ export default function CuentasPorPagarPage() {
         </div>
       </div>
 
-      <div className="card border-0 shadow-sm mb-3">
-        <div className="card-body">
-          <div className="row g-2">
-            <div className="col-md-4">
-              <input
-                className="form-control"
-                value={busquedaInput}
-                onChange={(event) => setFiltros((actuales) => ({ ...actuales, busqueda: event.target.value }))}
-                placeholder="Buscar por proveedor, folio, RFC o estado"
-              />
-            </div>
-            <div className="col-md-2">
-              <select
-                className="form-select"
-                value={estado}
-                onChange={(event) => setFiltros((actuales) => ({ ...actuales, estado: event.target.value }))}
-              >
-                <option value="TODOS">Todos los estados</option>
-                <option value="PENDIENTE">Pendiente</option>
-                <option value="PARCIAL">Parcial</option>
-                <option value="PAGADA">Pagada</option>
-                <option value="CANCELADA">Cancelada</option>
-              </select>
-            </div>
-            <div className="col-md-3">
-              <input
-                type="month"
-                className="form-control"
-                value={mesInicio}
-                onChange={(event) => setFiltros((actuales) => ({ ...actuales, mesInicio: event.target.value }))}
-                aria-label="Mes inicial"
-              />
-            </div>
-            <div className="col-md-3">
-              <input
-                type="month"
-                className="form-control"
-                value={mesFin}
-                onChange={(event) => setFiltros((actuales) => ({ ...actuales, mesFin: event.target.value }))}
-                aria-label="Mes final"
-              />
-            </div>
-          </div>
-        </div>
+      <div className="mb-3">
+      <FiltrosBarra hayFiltros={Boolean(busquedaInput || estado !== "TODOS" || mesInicio || mesFin)} onLimpiar={() => setFiltros(FILTROS_DEFAULT)}>
+        <FiltroBusqueda etiqueta="Buscar cuenta" placeholder="Proveedor, folio o RFC" value={busquedaInput} onChange={(v) => setFiltros((a) => ({ ...a, busqueda: v }))} />
+        <FiltroOpciones etiqueta="Estado" icono={CircleDot} value={estado} vacio="TODOS"
+          opciones={[{ value: "PENDIENTE", label: "Pendiente" }, { value: "PARCIAL", label: "Parcial" }, { value: "PAGADA", label: "Pagada" }, { value: "CANCELADA", label: "Cancelada" }]}
+          onChange={(v) => setFiltros((a) => ({ ...a, estado: v }))} />
+        <FiltroFechas etiqueta="Periodo" tipo="month" desde={mesInicio} hasta={mesFin} onChange={({ desde, hasta }) => setFiltros((a) => ({ ...a, mesInicio: desde, mesFin: hasta }))} />
+      </FiltrosBarra>
       </div>
 
       <div className="cuentas-chart-panel">
@@ -396,7 +363,7 @@ export default function CuentasPorPagarPage() {
         currentPage={safePage}
         totalPages={totalPages}
         totalElements={pageInfo.totalElements || 0}
-        pageSize={PAGE_SIZE}
+        pageSize={tamanoPagina}
         currentCount={cuentas.length}
         itemLabel="cuentas"
         ariaLabel="Paginacion de cuentas por pagar"
