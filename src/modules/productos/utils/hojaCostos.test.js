@@ -6,7 +6,9 @@ import {
   calcularHoja,
   cambiosPendientes,
   filasDesdeEstructura,
+  mapaTiposInsumo,
   moverOperacion,
+  normalizarProducto,
   validarFilas,
 } from "./hojaCostos.js";
 
@@ -86,5 +88,19 @@ describe("hoja de costos", () => {
     ]);
     expect(grupos.map((g) => g.nombre)).toEqual(["POLIPROPILENO · ESTÁNDAR", "TRIPLAY · ESTÁNDAR"]);
     expect(grupos[0].variantes.map((v) => v.id)).toEqual([1, 2]);
+  });
+
+  it("normaliza los campos snake_case del API de productos", () => {
+    const p = normalizarProducto({ id: 1, id_modelo: 30, nombre_modelo: "STACK", nombre_material: "POLIPROPILENO", nombre_color: "NEGRO", nombre_nivel: "ADULTO", id_material: 5 });
+    expect(p).toMatchObject({ modeloId: 30, modeloNombre: "STACK", materialNombre: "POLIPROPILENO", colorNombre: "NEGRO", nivelNombre: "ADULTO", materialId: 5 });
+  });
+
+  it("traduce el código del tipo de insumo a su nombre", () => {
+    const nombres = mapaTiposInsumo([{ codigo: "H", nombre: "Herreria" }, { codigo: "HE", nombre: "Herrajes" }]);
+    const hoja = calcularHoja({ insumos: [
+      { insumoId: 1, nombre: "Tubo", tipo: "H", cantidad: "1", desperdicio: "0", costo: "10" },
+      { insumoId: 2, nombre: "Remache", tipo: "HE", cantidad: "1", desperdicio: "0", costo: "1" },
+    ], operaciones: [] }, 0, nombres);
+    expect(hoja.gruposInsumos.map((g) => g.nombre)).toEqual(["HERRAJES", "HERRERIA"]);
   });
 });

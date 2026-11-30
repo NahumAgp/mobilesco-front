@@ -15,6 +15,7 @@ import {
 } from "../../services/productos.js";
 import { actualizarCostoCotizacion, obtenerInsumosActivos } from "../../../insumos/services/insumos.js";
 import { obtenerOperacionesActivas } from "../../../operaciones/services/operaciones.js";
+import { obtenerTiposInsumo } from "../../../insumos/services/tiposInsumo.js";
 import { obtenerConfiguracionSistema } from "../../../configuracion/services/configuracionSistema.js";
 import { getUser, hasPermission } from "../../../auth/services/authService";
 import SearchableSelect from "../../../../components/ui/SearchableSelect.jsx";
@@ -23,7 +24,9 @@ import {
   calcularHoja,
   cambiosPendientes,
   filasDesdeEstructura,
+  mapaTiposInsumo,
   moverOperacion,
+  normalizarProducto,
   validarFilas,
 } from "../../utils/hojaCostos.js";
 import { imprimirPdfHojaCostos } from "../../utils/hojaCostosPdf.js";
@@ -166,6 +169,7 @@ export default function HojaCostosPage() {
   const [original, setOriginal] = useState(VACIO);
   const [filas, setFilas] = useState(VACIO);
   const [config, setConfig] = useState(null);
+  const [nombresTipo, setNombresTipo] = useState({});
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
   const [guardando, setGuardando] = useState(false);
@@ -194,14 +198,15 @@ export default function HojaCostosPage() {
     setErrorAccion("");
     (async () => {
       try {
-        const prod = await obtenerProductoPorId(id);
+        const prod = normalizarProducto(await obtenerProductoPorId(id));
         if (!vigente) return;
         setProducto(prod);
         const [lista] = await Promise.all([
           prod?.modeloId ? obtenerProductosPorModelo(prod.modeloId).catch(() => [prod]) : Promise.resolve([prod]),
           cargarEstructura(),
         ]);
-        if (vigente) setVariantes(listaDe(lista).length ? listaDe(lista) : [prod]);
+        const otras = listaDe(lista).map(normalizarProducto);
+        if (vigente) setVariantes(otras.length ? otras : [prod]);
       } catch (e) {
         if (vigente) setError(e.message || "No fue posible cargar la hoja de costos.");
       } finally {
@@ -213,9 +218,12 @@ export default function HojaCostosPage() {
 
   useEffect(() => {
     obtenerConfiguracionSistema().then(setConfig).catch(() => setConfig(null));
+    obtenerTiposInsumo({ size: 500 })
+      .then((r) => setNombresTipo(mapaTiposInsumo(listaDe(r))))
+      .catch(() => setNombresTipo({}));
   }, []);
 
-  const hoja = useMemo(() => calcularHoja(filas, estructura?.tasaCifMinuto), [filas, estructura?.tasaCifMinuto]);
+  const hoja = useMemo(() => calcularHoja(filas, estructura?.tasaCifMinuto, nombresTipo), [filas, estructura?.tasaCifMinuto, nombresTipo]);
   const cambios = useMemo(() => cambiosPendientes(original, filas), [original, filas]);
 
   useEffect(() => {
@@ -349,7 +357,7 @@ export default function HojaCostosPage() {
 
   const imprimir = (firmas) => imprimirPdfHojaCostos({
     producto,
-    hoja: calcularHoja(original, estructura?.tasaCifMinuto),
+    hoja: calcularHoja(original, estructura?.tasaCifMinuto, nombresTipo),
     config,
     ...firmas,
   });

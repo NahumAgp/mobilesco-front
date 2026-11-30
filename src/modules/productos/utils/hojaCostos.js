@@ -22,6 +22,44 @@ const etiqueta = (valor, respaldo) => {
   return limpio || respaldo;
 };
 
+/**
+ * El API de productos nombra algunos campos en snake_case (id_modelo, nombre_material, ...).
+ * Devuelve el producto con ambos formatos resueltos a camelCase.
+ */
+export function normalizarProducto(producto) {
+  if (!producto) return producto;
+  const p = producto;
+  return {
+    ...p,
+    modeloId: p.modeloId ?? p.id_modelo ?? null,
+    modeloNombre: p.modeloNombre ?? p.nombre_modelo ?? "",
+    nivelId: p.nivelId ?? p.id_nivel ?? null,
+    nivelNombre: p.nivelNombre ?? p.nombre_nivel ?? "",
+    colorId: p.colorId ?? p.id_color ?? null,
+    colorNombre: p.colorNombre ?? p.nombre_color ?? "",
+    colorCodigo: p.colorCodigo ?? p.codigo_color ?? "",
+    materialId: p.materialId ?? p.id_material ?? null,
+    materialNombre: p.materialNombre ?? p.nombre_material ?? "",
+  };
+}
+
+/**
+ * Mapa código/nombre de tipo de insumo -> nombre, a partir del catálogo de tipos.
+ * El insumo guarda el código (H, HE, PL...), y la hoja muestra el nombre.
+ */
+export function mapaTiposInsumo(tipos = []) {
+  const mapa = {};
+  tipos.forEach((t) => {
+    const nombre = String(t?.nombre || "").trim().toUpperCase();
+    if (!nombre) return;
+    [t.codigo, t.nombre].forEach((clave) => {
+      const k = String(clave || "").trim().toUpperCase();
+      if (k) mapa[k] = nombre;
+    });
+  });
+  return mapa;
+}
+
 /** Filas editables a partir de la respuesta de /productos/{id}/estructura-costos. */
 export function filasDesdeEstructura(estructura) {
   const insumos = (estructura?.insumos || []).map((item) => ({
@@ -77,9 +115,13 @@ export function calcularOperacion(fila) {
   return { minutos, importe: redondear6(minutos * num(fila.costoMinuto)) };
 }
 
-/** Totales y grupos para pintar la hoja. */
-export function calcularHoja({ insumos = [], operaciones = [] }, tasaCifMinuto = 0) {
-  const insumosCalculados = insumos.map((fila) => ({ ...fila, ...calcularInsumo(fila) }));
+/** Totales y grupos para pintar la hoja. `nombresTipo` traduce el código del tipo de insumo a su nombre. */
+export function calcularHoja({ insumos = [], operaciones = [] }, tasaCifMinuto = 0, nombresTipo = {}) {
+  const insumosCalculados = insumos.map((fila) => ({
+    ...fila,
+    tipo: nombresTipo[fila.tipo] || fila.tipo,
+    ...calcularInsumo(fila),
+  }));
   const operacionesCalculadas = operaciones.map((fila) => ({ ...fila, ...calcularOperacion(fila) }));
 
   const gruposInsumos = agrupar(
@@ -176,7 +218,8 @@ export function cambiosPendientes(original, actual) {
 /** Variantes del modelo agrupadas por material y nivel, para el selector y la copia. */
 export function agruparVariantes(variantes = []) {
   const grupos = new Map();
-  [...variantes]
+  variantes
+    .map(normalizarProducto)
     .sort((a, b) => String(a.sku || "").localeCompare(String(b.sku || ""), "es"))
     .forEach((v) => {
       const clave = [v.materialNombre || "Sin material", v.nivelNombre || ""].filter(Boolean).join(" · ");
