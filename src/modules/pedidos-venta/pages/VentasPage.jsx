@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { CircleDollarSign, CircleDot } from "lucide-react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
+import useActualizacionEnVivo from "../../../hooks/useActualizacionEnVivo";
 import useDebouncedValue from "../../../hooks/useDebouncedValue";
 import usePersistedState from "../../../hooks/usePersistedState";
 import { FiltroBusqueda, FiltroFechas, FiltroOpciones, FiltrosBarra } from "../../../components/ui/FiltrosBarra.jsx";
@@ -25,6 +26,8 @@ export default function VentasPage({ cobranza = false }) {
   const [resumen, setResumen] = useState(null);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
+  const [version, setVersion] = useState(0);
+  useActualizacionEnVivo(() => setVersion((actual) => actual + 1));
   const { estado, cobro, desde, hasta } = filtros;
   const filtrar = (cambio) => { setPagina(0); setFiltros((f) => ({ ...f, ...cambio })); };
 
@@ -35,7 +38,7 @@ export default function VentasPage({ cobranza = false }) {
       .catch((e) => { if (vigente) setError(e.message || "No fue posible cargar las ventas"); })
       .finally(() => { if (vigente) setCargando(false); });
     return () => { vigente = false; };
-  }, [busqueda, estado, cobro, desde, hasta, pagina]);
+  }, [busqueda, estado, cobro, desde, hasta, pagina, version]);
 
   useEffect(() => {
     if (!verCobros) return undefined;
@@ -44,7 +47,7 @@ export default function VentasPage({ cobranza = false }) {
       .then((data) => { if (vigente) setResumen(data); })
       .catch((e) => { if (vigente) setError(e.message || "No fue posible cargar el resumen"); });
     return () => { vigente = false; };
-  }, [verCobros, desde, hasta]);
+  }, [verCobros, desde, hasta, version]);
 
   const hayFiltros = Object.keys(FILTROS).some((k) => filtros[k] !== inicial[k]);
   const periodo = desde || hasta ? "en el periodo" : "este mes";

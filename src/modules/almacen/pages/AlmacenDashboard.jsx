@@ -2,7 +2,8 @@ import { createElement, useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { AlertTriangle, ArrowRight, ChartNoAxesCombined, CircleDollarSign, ClipboardList, Gauge, PackageSearch, RefreshCw, ShoppingCart, Truck } from "lucide-react";
 import { hasPermission } from "../../auth/services/authService";
-import { conectarEventosTablero, obtenerResumenTablero } from "../../tablero/services/tablero";
+import useActualizacionEnVivo from "../../../hooks/useActualizacionEnVivo";
+import { obtenerResumenTablero } from "../../tablero/services/tablero";
 
 const periodos = [["MES", "Este mes"], ["ULTIMOS_30_DIAS", "Últimos 30 días"], ["TRIMESTRE", "Últimos 90 días"], ["ANIO", "Este año"]];
 const moneda = (valor) => new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" }).format(Number(valor) || 0);
@@ -12,7 +13,6 @@ export default function AlmacenDashboard({ usuario }) {
   const [resumen, setResumen] = useState(null);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
-  const [conexion, setConexion] = useState("conectando");
   const [actualizado, setActualizado] = useState(null);
   const solicitudActual = useRef(0);
 
@@ -32,29 +32,12 @@ export default function AlmacenDashboard({ usuario }) {
     }
   }, [periodo]);
 
-  const cargarActual = useRef(cargar);
-  cargarActual.current = cargar;
+  const conexion = useActualizacionEnVivo(cargar);
 
   useEffect(() => {
     void cargar();
     return () => { solicitudActual.current += 1; };
   }, [cargar]);
-
-  useEffect(() => {
-    let refresco;
-    let conectado = false;
-    const actualizar = () => {
-      clearTimeout(refresco);
-      refresco = setTimeout(() => void cargarActual.current(), 300);
-    };
-    const desconectar = conectarEventosTablero({
-      onConnect: () => { setConexion("conectado"); if (conectado) actualizar(); conectado = true; },
-      onChange: actualizar,
-      onDisconnect: () => setConexion("reconectando"),
-    });
-    const respaldo = setInterval(() => void cargarActual.current(), 60000);
-    return () => { desconectar(); clearTimeout(refresco); clearInterval(respaldo); };
-  }, []);
 
   const operacion = resumen?.indicadoresOperativos;
   const inventario = resumen?.indicadoresInventario;

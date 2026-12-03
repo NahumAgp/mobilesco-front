@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import useActualizacionEnVivo from "../../../hooks/useActualizacionEnVivo";
 import { listarTrabajoMiArea, obtenerResumenMiArea } from "../services/ordenesProduccion";
 
 const RESUMEN_VACIO = { area: "", piezasHoy: 0, piezasSemana: 0, recientes: [] };
@@ -22,11 +23,8 @@ export default function useTrabajoArea() {
     }
   }, []);
 
-  useEffect(() => {
-    cargar();
-    const timer = setInterval(cargar, 30000);
-    return () => clearInterval(timer);
-  }, [cargar]);
+  useEffect(() => { cargar(); }, [cargar]);
+  useActualizacionEnVivo(cargar);
 
   return { tareas, resumen, error, cargando, cargar };
 }

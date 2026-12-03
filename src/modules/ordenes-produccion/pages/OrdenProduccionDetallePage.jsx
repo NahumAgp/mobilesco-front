@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { CheckCircle2, CirclePlay, PackageCheck, Pencil, Printer, TriangleAlert, XCircle } from "lucide-react";
+import useActualizacionEnVivo from "../../../hooks/useActualizacionEnVivo";
 import { getUser, hasPermission } from "../../auth/services/authService";
 import { cancelarOrdenProduccion, cambiarOperacionProduccion, liberarOrdenProduccion, obtenerOrdenProduccion, registrarAvanceProduccion, surtirOrdenProduccion } from "../services/ordenesProduccion";
 import ImprimirOrdenModal from "../components/ImprimirOrdenModal.jsx";
@@ -15,6 +16,7 @@ export default function OrdenProduccionDetallePage(){
   const [surtido,setSurtido]=useState({});const [avances,setAvances]=useState({});const solicitudSurtido=useRef(null);const [imprimiendo,setImprimiendo]=useState(false);
   const cargar=useCallback(async()=>{try{setOrden(await obtenerOrdenProduccion(id));setError("");}catch(e){setError(e.message);} },[id]);
   useEffect(()=>{cargar();},[cargar]);
+  useActualizacionEnVivo(()=>{if(!procesando)obtenerOrdenProduccion(id).then(setOrden).catch(()=>{});});
   const activa=orden&&!['TERMINADA','CANCELADA'].includes(orden.estado);const opsPorPartida=useMemo(()=>(orden?.operaciones||[]).reduce((groups,item)=>{(groups[item.partidaId]??=[]).push(item);return groups;},{}),[orden]);
   const ejecutar=async(fn)=>{try{setProcesando(true);setError("");setOrden(await fn());return true;}catch(e){setError(e.message||"No fue posible completar la acción");return false;}finally{setProcesando(false);}};
   const liberar=()=>{if(window.confirm("La BOM y la ruta de operaciones quedarán congeladas. ¿Liberar esta orden?"))ejecutar(()=>liberarOrdenProduccion(id));};

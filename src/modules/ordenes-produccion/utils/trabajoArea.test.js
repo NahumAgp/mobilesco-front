@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agruparOperaciones, avancePorArea, estaAtrasada } from "./trabajoArea";
+import { agruparOperaciones, agruparRutas, avancePorArea, estaAtrasada, maximoPorRegistrar } from "./trabajoArea";
 
 const tarea = (datos) => ({
   area: "Herrería", operacion: "Corte", estado: "PENDIENTE",
@@ -11,6 +11,17 @@ describe("trabajo por área", () => {
     const grupos = agruparOperaciones([tarea({ operacion: "Soldadura", cantidadDisponible: 0 }), tarea(), tarea({ cantidadDisponible: 1 })]);
     expect(grupos.map((grupo) => grupo.operacion)).toEqual(["Corte", "Soldadura"]);
     expect(grupos[0]).toMatchObject({ planeadas: 20, completadas: 4, listas: 9 });
+  });
+
+  it("limita cada paso a lo que deja el anterior, contando lo capturado", () => {
+    const [ruta] = agruparRutas([
+      tarea({ operacionId: 1, partidaId: 5, secuencia: 10, cantidadPlaneada: 100, cantidadCompletada: 20 }),
+      tarea({ operacionId: 2, partidaId: 5, secuencia: 20, cantidadPlaneada: 100, cantidadCompletada: 5 }),
+    ]);
+    const [corte, doblez] = ruta.operaciones;
+    expect(maximoPorRegistrar(corte, ruta.operaciones)).toBe(80);
+    expect(maximoPorRegistrar(doblez, ruta.operaciones)).toBe(15);
+    expect(maximoPorRegistrar(doblez, ruta.operaciones, { 1: "50" })).toBe(65);
   });
 
   it("calcula el avance de cada área según el tiempo de sus operaciones", () => {

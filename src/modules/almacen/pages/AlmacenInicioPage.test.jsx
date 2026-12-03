@@ -6,8 +6,8 @@ import Tablero from "../../tablero/pages/Tablero";
 
 vi.mock("../../tablero/services/tablero", () => ({
   obtenerResumenTablero: vi.fn(),
-  conectarEventosTablero: vi.fn(() => () => {}),
 }));
+vi.mock("../../../hooks/useActualizacionEnVivo", () => ({ default: () => "conectado" }));
 
 import { obtenerResumenTablero } from "../../tablero/services/tablero";
 

@@ -1,19 +1,21 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import TareaArea from "../components/TareaArea.jsx";
+import CapturaAvances from "../components/CapturaAvances.jsx";
 import useTrabajoArea from "../hooks/useTrabajoArea";
-import { agruparOperaciones, claveOperacion, estaAtrasada, nombreArea, numero } from "../utils/trabajoArea";
+import { agruparOperaciones, agruparRutas, claveOperacion, estaAtrasada, nombreArea, numero } from "../utils/trabajoArea";
 import "./ordenesProduccion.css";
 import "./trabajoArea.css";
 
 export default function TableroAreaPage() {
   const { tareas, resumen, error, cargando, cargar } = useTrabajoArea();
   const [seleccion, setSeleccion] = useState("");
-  const abiertas = tareas.filter((tarea) => tarea.estado !== "TERMINADA");
-  const operaciones = agruparOperaciones(tareas);
-  const variasAreas = new Set(tareas.map((tarea) => tarea.area)).size > 1;
-  const listas = abiertas.filter((tarea) => Number(tarea.cantidadDisponible) > 0
-    && (!seleccion || claveOperacion(tarea) === seleccion));
+  const propias = tareas.filter((tarea) => tarea.propia);
+  const abiertas = propias.filter((tarea) => tarea.estado !== "TERMINADA");
+  const operaciones = agruparOperaciones(propias);
+  const variasAreas = new Set(propias.map((tarea) => tarea.area)).size > 1;
+  const conPiezas = new Set(abiertas.filter((tarea) => Number(tarea.cantidadDisponible) > 0
+    && (!seleccion || claveOperacion(tarea) === seleccion)).map((tarea) => tarea.partidaId));
+  const listas = agruparRutas(tareas).filter((ruta) => conPiezas.has(ruta.partidaId));
   const indicadores = [
     ["Piezas listas para trabajar", operaciones.reduce((total, grupo) => total + grupo.listas, 0)],
     ["Registradas hoy", resumen.piezasHoy],
@@ -28,7 +30,7 @@ export default function TableroAreaPage() {
           <h1>{nombreArea(resumen.area || "Producción")}</h1>
           <p>{new Date().toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long" })}</p>
         </div>
-        <Link className="btn btn-outline-primary" to="/ordenes-produccion/avances">Ver todas las tareas</Link>
+        <Link className="btn btn-outline-primary" to="/ordenes-produccion/avances">Ver todo el trabajo</Link>
       </header>
       {error && <div className="alert alert-danger" role="alert">{error}</div>}
       {cargando ? <p role="status">Cargando tablero…</p> : <>
@@ -39,9 +41,7 @@ export default function TableroAreaPage() {
           <section aria-labelledby="tablero-area-listas">
             <h2 id="tablero-area-listas">Listo para trabajar</h2>
             {listas.length
-              ? <div className="tareas-area">{listas.slice(0, 8).map((tarea) => (
-                <TareaArea key={tarea.operacionId} tarea={tarea} mostrarArea={variasAreas} onRegistrado={cargar} />
-              ))}</div>
+              ? <CapturaAvances rutas={listas} onRegistrado={cargar} />
               : <div className="op-card op-empty">{seleccion ? "Esta operación no tiene piezas listas." : "No hay piezas listas por ahora. Te avisaremos cuando llegue trabajo."}</div>}
           </section>
           <aside>

@@ -4,6 +4,7 @@ import { logout, getUser, hasPermission } from "../../modules/auth/services/auth
 import { useState, useRef, useEffect } from "react";
 import { API_BASE_URL } from "../../config/apiConfig";
 import { contarNotificacionesNoLeidas } from "../../modules/notificaciones/services/notificaciones";
+import { escucharCambios } from "../../services/eventos";
 import ProtectedImage from "../ui/ProtectedImage";
 import { obtenerIdentidadPublica } from "../../modules/configuracion/services/configuracionSistema.js";
 
@@ -320,9 +321,11 @@ export default function Sidebar({ isOpen, toggleSidebar, closeSidebar }) {
     };
 
     cargarNotificaciones();
+    const dejarDeEscuchar = escucharCambios(cargarNotificaciones);
     const timer = window.setInterval(cargarNotificaciones, 20000);
     window.addEventListener("notificaciones:actualizar", cargarNotificaciones);
     return () => {
+      dejarDeEscuchar();
       window.clearInterval(timer);
       window.removeEventListener("notificaciones:actualizar", cargarNotificaciones);
     };

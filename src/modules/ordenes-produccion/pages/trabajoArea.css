@@ -64,24 +64,60 @@
   font-weight: 600;
 }
 
-.tarea-area-estado {
-  flex: none;
-  padding: 4px 12px;
-  border-radius: var(--ms-r-pill);
-  background: var(--ms-neu-bg);
-  color: var(--ms-neu-tx);
-  font-size: var(--ms-fs-secondary);
+.ruta-pasos {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
 }
 
-.tarea-area-estado.es-en_proceso { background: var(--ms-wrn-bg); color: var(--ms-wrn-tx); }
-.tarea-area-estado.es-terminada { background: var(--ms-ok-bg); color: var(--ms-ok-tx); }
-
-.tarea-area-avance {
-  display: flex;
+.ruta-pasos > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 150px 236px;
   align-items: center;
-  gap: 14px;
-  margin: 14px 0;
+  gap: 18px;
+  padding: 12px 0;
+  border-top: 1px solid var(--ms-line-soft);
 }
+
+.ruta-paso-nombre strong { color: var(--ms-ink-900); }
+.ruta-paso-nombre small { display: block; }
+.ruta-pasos .es-ajena strong { color: var(--ms-ink-500); font-weight: 400; }
+.ruta-paso-avance { display: grid; gap: 6px; font-variant-numeric: tabular-nums; }
+.ruta-paso-nota { color: var(--ms-ink-500); }
+
+.ruta-paso-captura {
+  display: grid;
+  grid-template-columns: 1fr 124px;
+  gap: 8px;
+}
+
+.ruta-paso-captura > .ruta-paso-nota,
+.ruta-paso-captura > small { grid-column: 1 / -1; }
+.tarea-area .ruta-paso-captura > small { color: var(--ms-dng-tx); }
+.ruta-paso-captura .btn { padding-inline: 8px; white-space: nowrap; }
+.ruta-paso-captura .btn,
+.ruta-paso-captura .form-control,
+.captura-barra .btn,
+.captura-barra .form-control { min-height: 44px; }
+
+.captura-barra {
+  position: sticky;
+  bottom: 12px;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 14px 20px;
+  border: 1px solid var(--ms-line);
+  border-radius: var(--ms-r-lg);
+  background: var(--ms-surface);
+}
+
+.captura-barra p { flex: 1 0 100%; margin: 0; color: var(--ms-ok-tx); }
+.captura-barra p.es-error { color: var(--ms-dng-tx); }
+.captura-barra .form-control { flex: 1 1 200px; width: auto; }
 
 .tarea-area-barra {
   display: block;
@@ -98,32 +134,12 @@
   background: var(--ms-brand-500);
 }
 
-.tarea-area form {
-  display: grid;
-  grid-template-columns: 170px 1fr auto;
-  align-items: end;
-  gap: 12px;
-}
+.tarea-area-barra > .es-completa { background: var(--ms-salvia); }
 
-.tarea-area label {
-  display: grid;
-  gap: 4px;
-  font-size: var(--ms-fs-secondary);
-}
-
-.tarea-area form .btn,
-.tarea-area form .form-control {
-  min-height: 44px;
-}
-
-.tarea-area .tarea-area-espera { color: var(--ms-ink-500); }
-.tarea-area .tarea-area-aviso { margin-top: 10px; color: var(--ms-ok-tx); }
-.tarea-area .tarea-area-aviso.es-error { color: var(--ms-dng-tx); }
-
-.tarea-area-receta { margin-top: 12px; }
-.tarea-area-receta summary { width: fit-content; padding: 6px 0; color: var(--ms-brand-700); cursor: pointer; }
-.tarea-area-receta h4 { margin: 14px 0 4px; font-size: var(--ms-fs-paragraph); font-weight: 700; }
-.tarea-area-receta p { white-space: pre-wrap; }
+.tarea-area details { margin-top: 6px; }
+.tarea-area summary { width: fit-content; padding: 4px 0; color: var(--ms-brand-700); cursor: pointer; }
+.tarea-area h4 { margin: 10px 0 4px; font-size: var(--ms-fs-paragraph); font-weight: 700; }
+.tarea-area details p { white-space: pre-wrap; }
 
 .tablero-area-indicadores {
   display: grid;
@@ -189,5 +205,7 @@
 
 @media (max-width: 720px) {
   .tablero-area-indicadores { grid-template-columns: repeat(2, 1fr); }
-  .tarea-area form { grid-template-columns: 1fr; }
+  .ruta-pasos > li { grid-template-columns: minmax(0, 1fr) 110px; gap: 10px 14px; }
+  .ruta-paso-captura { grid-column: 1 / -1; }
+  .ruta-paso-captura:empty { display: none; }
 }

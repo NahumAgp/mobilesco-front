@@ -67,12 +67,17 @@ Revisa que cada operación tenga un centro de trabajo y que ese centro tenga un 
 ## Avances de producción
 <!-- ruta: /ordenes-produccion/avances | permiso: VIEW_AREA_WORK, VIEW_PRODUCTION_ORDERS | icono: bi-list-task -->
 
-Aquí se registran las piezas terminadas en cada operación. Cada jefe ve su área y el supervisor ve toda la planta.
+Aquí se anotan las piezas hechas en cada operación. Cada jefe registra las de su área y el supervisor las de toda la planta.
 
-1. Busca la tarea. Si lo necesitas, abre **Instrucciones y materiales**.
-2. Captura las **Piezas terminadas** y pulsa **Registrar avance**.
+1. Busca el producto. Verás todas sus operaciones, en el orden en que se hacen.
+2. Escribe cuántas piezas se hicieron en cada una. Pueden ser menos que las planeadas.
+3. Pulsa **Guardar**. Se guardan juntas todas las cantidades que escribiste.
 
-No puedes registrar más piezas que las que ya terminó el paso anterior. Al registrar, se avisa a la siguiente área.
+Con **Máx.** pones todas las piezas posibles de una operación, y con **Poner todo lo que falta**, las de todo el producto.
+
+No puedes registrar más piezas que las que dejó el paso anterior. Lo que escribes en un paso ya cuenta para el siguiente: si anotas 50 cortes, puedes anotar hasta 50 dobleces.
+
+Los avances aparecen solos en las demás pantallas, sin recargar, y se avisa a la siguiente área.
 
 ### Tablero del área
 

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { CircleDot, Factory, GitBranch, Plus, Search, TriangleAlert } from "lucide-react";
 import useDebouncedValue from "../../../hooks/useDebouncedValue.js";
+import useActualizacionEnVivo from "../../../hooks/useActualizacionEnVivo";
 import usePersistedState from "../../../hooks/usePersistedState.js";
 import { getUser, hasPermission } from "../../auth/services/authService";
 import { listarOrdenesProduccion } from "../services/ordenesProduccion";
@@ -20,6 +21,8 @@ export default function OrdenesProduccionPage() {
   const busquedaDebounced = useDebouncedValue(filtros.busqueda, 350);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
+  const [version, setVersion] = useState(0);
+  useActualizacionEnVivo(() => setVersion((actual) => actual + 1));
 
   useEffect(() => {
     const timer = setTimeout(async () => {
@@ -37,7 +40,7 @@ export default function OrdenesProduccionPage() {
       finally { setCargando(false); }
     }, 150);
     return () => clearTimeout(timer);
-  }, [busquedaDebounced, filtros.estado, filtros.origen]);
+  }, [busquedaDebounced, filtros.estado, filtros.origen, version]);
 
   const set = (key, value) => setFiltros((current) => ({ ...current, [key]: value }));
   return <div className="op-page">

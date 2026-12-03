@@ -71,6 +71,7 @@ export const API_PATHS = {
   INVENTARIO_PRODUCTOS_TERMINADOS: `${API_VERSION}/inventario-productos-terminados`,
   ORDENES_PRODUCCION: `${API_VERSION}/ordenes-produccion`,
   TABLERO: `${API_VERSION}/tablero`,
+  EVENTOS: `${API_VERSION}/eventos`,
   CONFIGURACION_SISTEMA: `${API_VERSION}/configuracion/sistema`,
   CONFIGURACION_PUBLICA: `${API_VERSION}/configuracion/sistema/publica`,
 

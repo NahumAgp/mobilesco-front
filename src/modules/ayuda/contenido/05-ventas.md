@@ -52,7 +52,7 @@ Cada cotización aceptada se registra aquí como venta, con fecha, hora, cliente
 ### Ver el avance de una venta
 
 1. Busca por folio, cliente o producto, o filtra por estado.
-2. Abre la venta. Arriba verás cuánto va de fabricación, entrega y cobro.
+2. Abre la venta. Arriba verás cuánto va de fabricación, entrega y cobro. Se actualiza solo, sin recargar.
 
 ### Registrar una entrega
 

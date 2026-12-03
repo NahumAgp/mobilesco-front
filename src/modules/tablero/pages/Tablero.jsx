@@ -17,7 +17,8 @@ import {
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { getUser, hasPermission } from "../../auth/services/authService";
-import { conectarEventosTablero, obtenerResumenTablero } from "../services/tablero";
+import useActualizacionEnVivo from "../../../hooks/useActualizacionEnVivo";
+import { obtenerResumenTablero } from "../services/tablero";
 import AlmacenInicioPage from "../../almacen/pages/AlmacenInicioPage";
 import ProduccionEnCurso from "../../ordenes-produccion/components/ProduccionEnCurso.jsx";
 import TableroAreaPage from "../../ordenes-produccion/pages/TableroAreaPage.jsx";
@@ -94,7 +95,6 @@ function TableroGeneral() {
   const [resumen, setResumen] = useState(null);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
-  const [conexion, setConexion] = useState("conectando");
   const [actualizado, setActualizado] = useState(null);
   const solicitudActual = useRef(0);
 
@@ -114,32 +114,11 @@ function TableroGeneral() {
     }
   }, [periodo]);
 
-  const cargarActual = useRef(cargar);
-  cargarActual.current = cargar;
+  const conexion = useActualizacionEnVivo(cargar);
 
   useEffect(() => {
     cargar();
   }, [cargar]);
-
-  useEffect(() => {
-    let refresco;
-    let conectado = false;
-    const actualizar = () => {
-      clearTimeout(refresco);
-      refresco = setTimeout(() => cargarActual.current(), 300);
-    };
-    const desconectar = conectarEventosTablero({
-      onConnect: () => {
-        setConexion("conectado");
-        if (conectado) actualizar();
-        conectado = true;
-      },
-      onChange: actualizar,
-      onDisconnect: () => setConexion("reconectando"),
-    });
-    const respaldo = setInterval(() => cargarActual.current(), 60000);
-    return () => { desconectar(); clearTimeout(refresco); clearInterval(respaldo); };
-  }, []);
 
   const abrirAlerta = (alerta) => {
     if (alerta.tipo === "STOCK_BAJO" && puedeVerInventario) navigate(alerta.ruta);

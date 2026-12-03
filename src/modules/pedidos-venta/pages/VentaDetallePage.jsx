@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, Factory, FileDown, ShieldCheck, Truck, XCircle } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import useActualizacionEnVivo from "../../../hooks/useActualizacionEnVivo";
 import { getUser, hasPermission } from "../../auth/services/authService";
 import { crearOrdenDesdePedido } from "../../ordenes-produccion/services/ordenesProduccion";
 import CobrosVenta from "../components/CobrosVenta.jsx";
@@ -43,15 +44,16 @@ export default function VentaDetallePage() {
   const cargar = useCallback(async () => {
     const [v, c, e] = await Promise.all([obtenerPedidoVenta(id), verCobros ? obtenerCuentaVenta(id) : null, listarEntregasVenta(id)]);
     setVenta(v); setCuenta(c); setEntregas(e);
-    setPorEntregar(Object.fromEntries(v.detalles.map((d) => [d.id, Number(d.cantidadReservada) > 0 ? String(Number(d.cantidadReservada)) : ""])));
     return v;
   }, [id, verCobros]);
 
   useEffect(() => {
-    setVenta(null); setError("");
+    setVenta(null); setError(""); setPorEntregar({});
     cargar().then((v) => setFormatoPdf({ ...FORMATO_PDF, representante: v.cerradoPor || "" }))
       .catch((e) => setError(e.message || "No fue posible abrir la venta"));
   }, [cargar]);
+
+  useActualizacionEnVivo(() => { if (!procesando) cargar().catch(() => {}); });
 
   const ejecutar = async (accion) => {
     try { setProcesando(true); setError(""); await accion(); }
@@ -64,13 +66,15 @@ export default function VentaDetallePage() {
   const avance = avanceVenta({ ...venta, cobro: cuenta?.cobro });
   const activa = !["BORRADOR", "CANCELADO", "ENTREGADO"].includes(venta.estado);
   const hayListas = puedeEntregar && activa && venta.detalles.some((d) => Number(d.cantidadReservada) > 0);
-  const partidas = venta.detalles.map((d) => ({ detalleId: d.id, cantidad: Number(porEntregar[d.id] || 0) })).filter((p) => p.cantidad > 0);
+  // Se propone entregar todo lo listo, salvo que se haya escrito otra cantidad.
+  const entregarAhora = (d) => porEntregar[d.id] ?? (Number(d.cantidadReservada) > 0 ? String(Number(d.cantidadReservada)) : "");
+  const partidas = venta.detalles.map((d) => ({ detalleId: d.id, cantidad: Number(entregarAhora(d)) })).filter((p) => p.cantidad > 0);
 
   const entregar = (e) => {
     e.preventDefault();
     const piezas = partidas.reduce((s, p) => s + p.cantidad, 0);
     if (!window.confirm(`Se registrará la entrega de ${cantidad(piezas)} ${piezas === 1 ? "pieza" : "piezas"} y saldrán de la existencia. ¿Continuar?`)) return;
-    ejecutar(async () => { await registrarEntregaVenta(id, { partidas }); await cargar(); });
+    ejecutar(async () => { await registrarEntregaVenta(id, { partidas }); setPorEntregar({}); await cargar(); });
   };
   const crearOrden = () => window.confirm("Se creará una orden por las piezas que faltan. ¿Continuar?")
     && ejecutar(async () => { const orden = await crearOrdenDesdePedido(venta.id, {}); navigate(`/ordenes-produccion/${orden.id}`); });
@@ -120,7 +124,7 @@ export default function VentaDetallePage() {
           <td><strong>{d.nombre}</strong><small>{d.sku}</small></td>
           <td className="text-end">{cantidad(d.cantidadSolicitada)}</td><td className="text-end">{cantidad(d.cantidadReservada)}</td><td className="text-end">{cantidad(d.cantidadEntregada)}</td>
           {hayListas && <td>{Number(d.cantidadReservada) > 0 && <input type="number" className="form-control form-control-sm vt-cantidad" min="0" max={Number(d.cantidadReservada)} step="1"
-            aria-label={`Piezas a entregar de ${d.nombre}`} value={porEntregar[d.id] ?? ""} onChange={(e) => setPorEntregar((c) => ({ ...c, [d.id]: e.target.value }))} />}</td>}
+            aria-label={`Piezas a entregar de ${d.nombre}`} value={entregarAhora(d)} onChange={(e) => setPorEntregar((c) => ({ ...c, [d.id]: e.target.value }))} />}</td>}
         </tr>)}</tbody>
       </table></div>
       {hayListas && <div className="vt-form-acciones"><button className="btn btn-primary" disabled={procesando || !partidas.length}><Truck size={17} /> Registrar entrega</button></div>}
