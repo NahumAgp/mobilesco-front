@@ -124,3 +124,10 @@ a.almacen-widget:hover, a.almacen-widget:focus-visible { border-color: #799e88; 
 .almacen-dashboard-loading { min-height: 132px; display: grid; place-items: center; border: 1px solid #dce5de; border-radius: 16px; background: #f8fbf9; color: #64786d; }
 @media (max-width: 1100px) { .almacen-dashboard-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 700px) { .almacen-dashboard-heading, .almacen-dashboard-controls { align-items: stretch; flex-direction: column; } .almacen-dashboard-grid, .almacen-dashboard-grid-finanzas { grid-template-columns: 1fr; } }
+
+.almacen-surtir { margin-bottom: 30px; }
+.almacen-surtir ul { margin: 0; padding: 4px 20px; border-radius: 18px; background: #fff; list-style: none; }
+.almacen-surtir li { display: grid; grid-template-columns: 1fr 1fr auto; align-items: center; gap: 16px; padding: 14px 0; }
+.almacen-surtir li + li { border-top: 1px solid #e7eeeb; }
+.almacen-surtir small { display: block; color: #5b6d66; font-size: .85rem; }
+@media (max-width: 600px) { .almacen-surtir li { grid-template-columns: 1fr auto; } }

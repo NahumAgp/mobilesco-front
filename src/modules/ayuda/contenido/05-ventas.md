@@ -30,7 +30,10 @@ En el celular se abre el menú **Compartir**. En la computadora se abre el chat:
 
 ### Convertirla en pedido
 
-Cuando el cliente acepte, usa **Crear pedido** en la cotización.
+1. Revisa que la cotización tenga cliente.
+2. Cambia su estado a **Aceptada** y confirma.
+
+El sistema crea el pedido, reserva lo que hay en existencia y prepara la orden de producción con lo que falta. La cotización queda como **Completada**.
 
 ## Tabulador de flete
 <!-- ruta: /cotizaciones/fletes | permiso: ACTION_QUOTES_EDIT | icono: bi-signpost-2 -->
@@ -45,6 +48,8 @@ Define el precio del flete por distancia.
 <!-- ruta: /pedidos-venta | permiso: VIEW_SALES_ORDERS | icono: bi-clipboard-check -->
 
 ### Confirmar un pedido
+
+Los pedidos nuevos ya nacen confirmados. Esto sólo aplica a los que quedaron en borrador.
 
 1. Abre el pedido y revisa productos, cantidades y fecha.
 2. Pulsa **Confirmar pedido**. El sistema reserva lo que hay en existencia y prepara una orden de producción con lo que falta.

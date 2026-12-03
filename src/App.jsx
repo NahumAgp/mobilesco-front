@@ -261,7 +261,8 @@ export default function App() {
         <Route path="/operaciones/nuevo" element={withPermission(<OperacionesFormPage />, ["VIEW_OPERATIONS", "ACTION_OPERATIONS_CREATE"])} />
         <Route path="/operaciones/:id" element={withPermission(<OperacionesFormPage />, ["VIEW_OPERATIONS", "ACTION_OPERATIONS_EDIT"])} />
         <Route path="/ordenes-produccion" element={withPermission(<OrdenesProduccionPage />, "VIEW_PRODUCTION_ORDERS")} />
-        <Route path="/produccion/mi-area" element={withPermission(<TrabajoAreaPage />, "VIEW_AREA_WORK")} />
+        <Route path="/produccion/mi-area" element={<Navigate to="/ordenes-produccion/avances" replace />} />
+        <Route path="/ordenes-produccion/avances" element={<RoleRoute anyPermission={["VIEW_AREA_WORK", "VIEW_PRODUCTION_ORDERS"]}><TrabajoAreaPage /></RoleRoute>} />
         <Route path="/ordenes-produccion/nueva" element={withPermission(<OrdenProduccionFormPage />, ["VIEW_PRODUCTION_ORDERS", "ACTION_PRODUCTION_ORDERS_CREATE"])} />
         <Route path="/ordenes-produccion/:id/editar" element={withPermission(<OrdenProduccionFormPage />, ["VIEW_PRODUCTION_ORDERS", "ACTION_PRODUCTION_ORDERS_EDIT"])} />
         <Route path="/ordenes-produccion/:id" element={withPermission(<OrdenProduccionDetallePage />, "VIEW_PRODUCTION_ORDERS")} />

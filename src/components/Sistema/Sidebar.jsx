@@ -212,7 +212,7 @@ export default function Sidebar({ isOpen, toggleSidebar, closeSidebar }) {
     can("VIEW_WORK_CENTERS") && { to: "/centros-trabajo", label: "Centros de Trabajo", shortLabel: "Centros", icon: "bi-building", section: "Produccion" },
     can("VIEW_OPERATIONS") && { to: "/operaciones", label: "Operaciones", shortLabel: "Operacion", icon: "bi-gear", section: "Produccion" },
     can("VIEW_PRODUCTION_ORDERS") && { to: "/ordenes-produccion", label: "Ordenes de produccion", shortLabel: "Ordenes", icon: "bi-clipboard2-check", section: "Produccion" },
-    can("VIEW_AREA_WORK") && { to: "/produccion/mi-area", label: "Trabajo de mi área", shortLabel: "Mi área", icon: "bi-list-task", section: "Produccion" },
+    can("VIEW_AREA_WORK") && !can("VIEW_PRODUCTION_ORDERS") && { to: "/ordenes-produccion/avances", label: "Avances de mi área", shortLabel: "Avances", icon: "bi-list-task", section: "Produccion" },
     can("VIEW_CIF") && { to: "/cif", label: "CIF", icon: "bi-calculator", section: "Produccion" },
     can("VIEW_PURCHASES") && { to: "/compras", label: "Compras", icon: "bi-cart-check", section: "Compras" },
     can("VIEW_ASSISTED_PROCUREMENT") && { to: "/compras/abastecimiento", label: "Abastecimiento asistido", shortLabel: "Abasto", icon: "bi-stars", section: "Compras" },
@@ -307,17 +307,20 @@ export default function Sidebar({ isOpen, toggleSidebar, closeSidebar }) {
   }, [openMenu]);
 
   useEffect(() => {
+    let anterior = null;
     const cargarNotificaciones = async () => {
       try {
-        const data = await contarNotificacionesNoLeidas();
-        setNotificacionesNoLeidas(data.noLeidas || 0);
+        const total = (await contarNotificacionesNoLeidas()).noLeidas || 0;
+        setNotificacionesNoLeidas(total);
+        if (anterior !== null && total > anterior) window.dispatchEvent(new Event("notificaciones:nueva"));
+        anterior = total;
       } catch {
         setNotificacionesNoLeidas(0);
       }
     };
 
     cargarNotificaciones();
-    const timer = window.setInterval(cargarNotificaciones, 60000);
+    const timer = window.setInterval(cargarNotificaciones, 20000);
     window.addEventListener("notificaciones:actualizar", cargarNotificaciones);
     return () => {
       window.clearInterval(timer);
@@ -485,7 +488,7 @@ export default function Sidebar({ isOpen, toggleSidebar, closeSidebar }) {
         {can("VIEW_WORK_CENTERS") && <LinkItem to="/centros-trabajo" label="Centros de Trabajo" icon="bi-building" onClick={() => handleRouteNavigation("/centros-trabajo")} />}
         {can("VIEW_OPERATIONS") && <LinkItem to="/operaciones" label="Operaciones" icon="bi-gear" onClick={() => handleRouteNavigation("/operaciones")} />}
         {can("VIEW_PRODUCTION_ORDERS") && <LinkItem to="/ordenes-produccion" label="Órdenes de producción" icon="bi-clipboard2-check" onClick={() => handleRouteNavigation("/ordenes-produccion")} />}
-        {can("VIEW_AREA_WORK") && <LinkItem to="/produccion/mi-area" label="Trabajo de mi área" icon="bi-list-task" onClick={() => handleRouteNavigation("/produccion/mi-area")} />}
+        {can("VIEW_AREA_WORK") && !can("VIEW_PRODUCTION_ORDERS") && <LinkItem to="/ordenes-produccion/avances" label="Avances de mi área" icon="bi-list-task" onClick={() => handleRouteNavigation("/ordenes-produccion/avances")} />}
         {can("VIEW_CIF") && <LinkItem to="/cif" label="CIF" icon="bi-calculator" onClick={() => handleRouteNavigation("/cif")} />}
         {can("VIEW_PURCHASES") && <LinkItem to="/compras" label="Compras" icon="bi-cart-check" onClick={() => handleRouteNavigation("/compras")} />}
         {can("VIEW_ASSISTED_PROCUREMENT") && <LinkItem to="/compras/abastecimiento" label="Abastecimiento asistido" icon="bi-stars" onClick={() => handleRouteNavigation("/compras/abastecimiento")} />}

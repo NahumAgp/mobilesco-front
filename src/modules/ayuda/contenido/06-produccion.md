@@ -44,7 +44,7 @@ Son los costos indirectos de fabricación, como renta o luz, repartidos por minu
 ## Órdenes de producción
 <!-- ruta: /ordenes-produccion | permiso: VIEW_PRODUCTION_ORDERS | icono: bi-clipboard2-check -->
 
-Normalmente la orden nace en borrador al confirmar un pedido. También puedes crear una con **Nueva orden**.
+Normalmente la orden nace en borrador al aceptar una cotización. También puedes crear una con **Nueva orden**.
 
 ### Liberar una orden
 
@@ -64,16 +64,23 @@ Revisa que cada operación tenga un centro de trabajo y que ese centro tenga un 
 2. Marca las áreas que recibirán hoja y el **Lugar de entrega**.
 3. Se descarga un PDF con una hoja por área, con espacio para firmas.
 
-## Trabajo de mi área
-<!-- ruta: /produccion/mi-area | permiso: VIEW_AREA_WORK | icono: bi-list-task -->
+## Avances de producción
+<!-- ruta: /ordenes-produccion/avances | permiso: VIEW_AREA_WORK, VIEW_PRODUCTION_ORDERS | icono: bi-list-task -->
 
-Es la pantalla del encargado de área.
+Aquí se registran las piezas terminadas en cada operación. Cada jefe ve su área y el supervisor ve toda la planta.
 
-1. Abre la lista **Pendientes** y elige una tarea.
-2. Lee cómo realizar la operación, los cortes, dobleces, la revisión de calidad y los insumos.
-3. Captura las piezas terminadas y pulsa **Registrar avance**.
+1. Busca la tarea. Si lo necesitas, abre **Instrucciones y materiales**.
+2. Captura las **Piezas terminadas** y pulsa **Registrar avance**.
 
-No puedes registrar más piezas que las que ya terminó el paso anterior.
+No puedes registrar más piezas que las que ya terminó el paso anterior. Al registrar, se avisa a la siguiente área.
+
+### Tablero del área
+
+Al entrar, cada jefe ve en **Tablero** las piezas listas para trabajar, el avance por operación y los últimos registros. También puede registrar desde ahí.
+
+### Terminar una orden
+
+Cuando la última área termina, el supervisor recibe un aviso. Debe abrir la orden y registrar las piezas como producto terminado.
 
 ### Si una tarea no aparece
 

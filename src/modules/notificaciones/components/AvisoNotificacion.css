@@ -1,0 +1,31 @@
+.aviso-notificacion {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 1080;
+  width: min(380px, calc(100vw - 40px));
+  pointer-events: none;
+}
+
+.aviso-notificacion > div {
+  display: flex;
+  align-items: flex-start;
+  border-radius: var(--ms-r-md);
+  background: var(--ms-brand-900);
+  box-shadow: var(--ms-sh-lg);
+  pointer-events: auto;
+}
+
+.aviso-notificacion button {
+  padding: 16px;
+  border: 0;
+  background: none;
+  color: #fff;
+  text-align: left;
+}
+
+.aviso-notificacion button:first-child {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+}

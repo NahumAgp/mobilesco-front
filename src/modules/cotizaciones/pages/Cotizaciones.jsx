@@ -161,13 +161,14 @@ export default function Cotizaciones() {
   const cambiarEstadoFila = async (item, estado) => {
     if (estado === item.estado) return;
     if (estado === "CANCELADA" && !window.confirm(`¿Cancelar ${item.folio}?`)) return;
-    if (estado === "ACEPTADA" && !window.confirm(`¿Marcar ${item.folio} como aceptada?`)) return;
+    if (estado === "ACEPTADA" && !window.confirm(`¿Aceptar ${item.folio}? Se creará su pedido de venta y, si falta producto, la orden de producción.`)) return;
     try {
       setGuardandoEstado(true); setError("");
       const actualizada = await cambiarEstadoCotizacion(item.id, estado);
       setItems((actual) => actual.map((row) => row.id === item.id ? { ...row, ...actualizada } : row));
       setVersionListado((actual) => actual + 1);
       if (detalle?.id === item.id) setDetalle(actualizada);
+      if (estado === "ACEPTADA") setMensaje(`Se aceptó ${item.folio} y se creó su pedido de venta.`);
     } catch (e) { setError(e.message || "No fue posible cambiar el estado"); }
     finally { setGuardandoEstado(false); }
   };
@@ -195,7 +196,7 @@ export default function Cotizaciones() {
   };
   const crearPedido = async (cotizacionId) => {
     if (creandoPedidoRef.current) return;
-    if (!window.confirm("Se creará un pedido de venta en borrador y la cotización pasará a completada. ¿Continuar?")) return;
+    if (!window.confirm("Se creará el pedido de venta y, si falta producto, la orden de producción. ¿Continuar?")) return;
     creandoPedidoRef.current = true;
     setCreandoPedido(true);
     try {

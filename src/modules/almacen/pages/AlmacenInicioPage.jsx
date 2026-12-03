@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { getUser, hasPermission } from "../../auth/services/authService";
 import AlmacenDashboard from "./AlmacenDashboard";
+import OrdenesPorSurtir from "./OrdenesPorSurtir";
 import "./AlmacenInicioPage.css";
 
 const modulos = [
@@ -25,6 +26,7 @@ export default function AlmacenInicioPage() {
         <p>Consulta los indicadores y accede a las áreas de trabajo.</p>
       </header>
       {hasPermission(usuario, "VIEW_DASHBOARD") && <AlmacenDashboard usuario={usuario} />}
+      {hasPermission(usuario, "ACTION_PRODUCTION_MATERIAL_ISSUE") && <OrdenesPorSurtir />}
       <h2 className="almacen-modulos-title">Áreas de trabajo</h2>
       {accesos.length ? (
         <nav className="almacen-inicio-grid" aria-label="Módulos de almacén">

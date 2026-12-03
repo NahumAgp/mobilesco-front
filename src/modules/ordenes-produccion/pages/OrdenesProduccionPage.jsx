@@ -5,6 +5,7 @@ import useDebouncedValue from "../../../hooks/useDebouncedValue.js";
 import usePersistedState from "../../../hooks/usePersistedState.js";
 import { getUser, hasPermission } from "../../auth/services/authService";
 import { listarOrdenesProduccion } from "../services/ordenesProduccion";
+import ProduccionTabs from "../components/ProduccionTabs.jsx";
 import "./ordenesProduccion.css";
 import { FiltroBusqueda, FiltroOpciones, FiltrosBarra } from "../../../components/ui/FiltrosBarra.jsx";
 
@@ -43,6 +44,7 @@ export default function OrdenesProduccionPage() {
     <header className="op-header"><div><h1><Factory size={30} /> Órdenes de producción</h1><p>Planea materiales, operaciones y avances de fabricación.</p></div>
       {puedeCrear && <button className="btn btn-primary" onClick={() => navigate("/ordenes-produccion/nueva")}><Plus size={18} /> Nueva orden</button>}
     </header>
+    <ProduccionTabs />
     <FiltrosBarra hayFiltros={Boolean(filtros.busqueda || filtros.estado || filtros.origen)} onLimpiar={() => { set("busqueda", ""); set("estado", ""); set("origen", ""); }}>
       <FiltroBusqueda etiqueta="Buscar orden" placeholder="Buscar folio, producto o cliente" value={filtros.busqueda} onChange={(v) => set("busqueda", v)} />
       <FiltroOpciones etiqueta="Estado" icono={CircleDot} value={filtros.estado} opciones={Object.entries(ESTADOS).map(([value, label]) => ({ value, label }))} onChange={(v) => set("estado", v)} />

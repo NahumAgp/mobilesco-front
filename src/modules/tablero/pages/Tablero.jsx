@@ -19,7 +19,7 @@ import { useNavigate } from "react-router-dom";
 import { getUser, hasPermission } from "../../auth/services/authService";
 import { conectarEventosTablero, obtenerResumenTablero } from "../services/tablero";
 import AlmacenInicioPage from "../../almacen/pages/AlmacenInicioPage";
-import TrabajoAreaPage from "../../ordenes-produccion/pages/TrabajoAreaPage.jsx";
+import TableroAreaPage from "../../ordenes-produccion/pages/TableroAreaPage.jsx";
 import "./tablero.css";
 import "./tablero-analytics.css";
 import "./tablero-quick.css";
@@ -68,11 +68,13 @@ function Cargando() {
 
 export default function Tablero() {
   const usuario = getUser();
-  if (usuario?.roles?.some((rol) => String(rol).trim().toUpperCase().replaceAll(" ", "_").replace(/^ROLE_/, "") === "JEFE_ALMACEN")) {
+  const roles = (usuario?.roles || []).map((rol) => String(rol).trim().toUpperCase().replaceAll(" ", "_").replace(/^ROLE_/, ""));
+  if (roles.includes("JEFE_ALMACEN")) {
     return <AlmacenInicioPage />;
   }
-  if (hasPermission(usuario, "VIEW_AREA_WORK") && !hasPermission(usuario, "VIEW_PRODUCTION_ORDERS")) {
-    return <TrabajoAreaPage />;
+  if (roles.includes("SUPERVISOR_PRODUCCION")
+    || (hasPermission(usuario, "VIEW_AREA_WORK") && !hasPermission(usuario, "VIEW_PRODUCTION_ORDERS"))) {
+    return <TableroAreaPage />;
   }
   return <TableroGeneral />;
 }

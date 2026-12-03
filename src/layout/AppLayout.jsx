@@ -4,6 +4,7 @@ import { Outlet } from 'react-router-dom';
 import Sidebar from '../components/Sistema/Sidebar';
 import { getUser, syncCurrentUser } from '../modules/auth/services/authService';
 import DailyNotificationsModal from '../modules/notificaciones/components/DailyNotificationsModal';
+import AvisoNotificacion from '../modules/notificaciones/components/AvisoNotificacion';
 import './AppLayout.css';
 
 const AppLayout = () => {
@@ -66,6 +67,7 @@ const AppLayout = () => {
         closeSidebar={() => setSidebarOpen(false)}
       />
       <DailyNotificationsModal key={`${notificationUserId || "anonymous"}:${authRevision}`} userId={notificationUserId} />
+      <AvisoNotificacion />
       <button
         type="button"
         className="mobile-menu-button"
