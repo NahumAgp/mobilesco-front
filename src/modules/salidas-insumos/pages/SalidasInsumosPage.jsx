@@ -244,6 +244,7 @@ export default function SalidasInsumosPage() {
                             {salida.tipoSalida === "INDIRECTA" ? "Indirecta" : "Directa"}
                           </span>
                         )}
+                        {salida.permitirSaldoNegativo && <span className="badge text-bg-warning ms-2">Sin existencia confirmada</span>}
                         {salida.observaciones && <small className="text-muted">{salida.observaciones}</small>}
                       </td>
                       <td>{salida.area || "--"}</td>

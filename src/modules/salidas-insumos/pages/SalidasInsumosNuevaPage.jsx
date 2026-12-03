@@ -97,20 +97,17 @@ export default function SalidasInsumosNuevaPage() {
     });
 
     let huboCambio = false;
-    let valido = true;
     const detallesActualizados = detalles.map((item) => {
       const insumoActual = insumosActualizados.find((insumo) => String(insumo.id) === String(item.insumoId));
       const stockBase = Number(insumoActual?.stockDisponible ?? insumoActual?.stockActual ?? 0);
+      const stockFisico = Number(insumoActual?.stockActual ?? 0);
       const cantidad = Number(item.cantidad || 0);
-      const stockDisponible = stockBase - cantidad;
+      const saldoProyectado = stockFisico - cantidad;
       const stockDesactualizado = cantidad > stockBase;
 
-      if (Number(item.stockBase || 0) !== stockBase || Boolean(item.stockDesactualizado) !== stockDesactualizado) {
+      if (Number(item.stockBase || 0) !== stockBase || Number(item.stockFisico || 0) !== stockFisico
+        || Boolean(item.stockDesactualizado) !== stockDesactualizado) {
         huboCambio = true;
-      }
-
-      if (stockDesactualizado) {
-        valido = false;
       }
 
       return {
@@ -118,7 +115,8 @@ export default function SalidasInsumosNuevaPage() {
         insumoNombre: insumoActual?.nombre || item.insumoNombre,
         unidad: insumoActual?.unidadMedida?.simbolo || insumoActual?.unidadMedida?.nombre || item.unidad,
         stockBase,
-        stockActual: stockDisponible,
+        stockFisico,
+        stockActual: saldoProyectado,
         stockDesactualizado
       };
     });
@@ -126,13 +124,11 @@ export default function SalidasInsumosNuevaPage() {
     setDetalles(detallesActualizados);
 
     if (avisarCambios && huboCambio) {
-      setToastType(valido ? "info" : "danger");
-      setToastMessage(valido
-        ? "Stock actualizado con la informacion mas reciente"
-        : "El stock cambio en otra sesion. Revisa los renglones marcados antes de guardar");
+      setToastType("info");
+      setToastMessage("Existencias actualizadas. Revisa los saldos antes de guardar");
     }
 
-    return { valido, detallesActualizados };
+    return { detallesActualizados };
   }, [detalles]);
 
   useEffect(() => {
@@ -346,7 +342,7 @@ export default function SalidasInsumosNuevaPage() {
       return;
     }
 
-    if (cantidad <= 0) {
+    if (!Number.isFinite(cantidad) || cantidad <= 0) {
       const errorCantidad = { cantidadEntrada: "La cantidad debe ser mayor a cero" };
       setErrores((prev) => ({ ...prev, ...errorCantidad }));
       setToastType("danger");
@@ -371,15 +367,10 @@ export default function SalidasInsumosNuevaPage() {
     }
 
     const stockBase = Number(insumoActual.stockDisponible ?? insumoActual.stockActual ?? 0);
+    const stockFisico = Number(insumoActual.stockActual ?? 0);
     const existente = detalles.find((item) => String(item.insumoId) === String(insumo.id));
     const cantidadAcumulada = Number(existente?.cantidad || 0) + cantidad;
-    const stockDisponible = stockBase - cantidadAcumulada;
-
-    if (cantidadAcumulada > stockBase) {
-      setToastType("danger");
-      setToastMessage(`Stock insuficiente para ${insumoActual.nombre}. Disponible: ${stockBase.toFixed(2)}, solicitado: ${cantidadAcumulada.toFixed(2)}`);
-      return;
-    }
+    const saldoProyectado = stockFisico - cantidadAcumulada;
 
     if (existente) {
       setDetalles((prev) =>
@@ -389,8 +380,9 @@ export default function SalidasInsumosNuevaPage() {
                 ...item,
                 cantidad: cantidadAcumulada,
                 stockBase,
-                stockActual: stockDisponible,
-                stockDesactualizado: false
+                stockFisico,
+                stockActual: saldoProyectado,
+                stockDesactualizado: cantidadAcumulada > stockBase
               }
             : item
         )
@@ -405,8 +397,9 @@ export default function SalidasInsumosNuevaPage() {
           unidad: insumoActual.unidadMedida?.simbolo || insumoActual.unidadMedida?.nombre || "",
           cantidad,
           stockBase,
-          stockActual: stockDisponible,
-          stockDesactualizado: false
+          stockFisico,
+          stockActual: saldoProyectado,
+          stockDesactualizado: cantidadAcumulada > stockBase
         }
       ]);
     }
@@ -468,20 +461,15 @@ export default function SalidasInsumosNuevaPage() {
           return {
             ...item,
             cantidad: cantidadNormalizada,
-            stockActual: Number(item.stockBase || 0)
+            stockActual: Number(item.stockFisico || 0)
           };
-        }
-
-        if (nuevaCantidad > Number(item.stockBase || 0)) {
-          setToastType("danger");
-          setToastMessage(`Stock insuficiente para ${item.insumoNombre}`);
-          return item;
         }
 
         return {
           ...item,
           cantidad: nuevaCantidad,
-          stockActual: Number(item.stockBase || 0) - nuevaCantidad
+          stockActual: Number(item.stockFisico || 0) - nuevaCantidad,
+          stockDesactualizado: nuevaCantidad > Number(item.stockBase || 0)
         };
       })
     );
@@ -518,7 +506,7 @@ export default function SalidasInsumosNuevaPage() {
     if (!formData.responsable.trim()) nuevosErrores.responsable = "La persona responsable es obligatoria";
     if (!formData.area.trim()) nuevosErrores.area = "Selecciona el área responsable de la salida";
     if (detalles.length === 0) nuevosErrores.detalles = "Agrega al menos un insumo";
-    if (detalles.some((item) => Number(item.cantidad || 0) <= 0)) {
+    if (detalles.some((item) => !Number.isFinite(Number(item.cantidad)) || Number(item.cantidad) <= 0)) {
       nuevosErrores.detalles = "Todas las cantidades deben ser mayores a cero";
     }
 
@@ -535,15 +523,15 @@ export default function SalidasInsumosNuevaPage() {
       setErrores({});
 
       const resultadoStock = await refrescarStocksDetalles({ avisarCambios: true });
-      if (!resultadoStock.valido) {
-        setToastType("danger");
-        setToastMessage("No se puede guardar: hay insumos sin stock suficiente. Actualiza cantidades o elimina el renglon");
-        return;
-      }
-
       const detallesParaGuardar = resultadoStock.detallesActualizados.length > 0
         ? resultadoStock.detallesActualizados
         : detalles;
+      const faltantes = detallesParaGuardar.filter((item) => item.stockDesactualizado);
+      if (faltantes.length > 0 && !window.confirm(
+        `La existencia disponible no alcanza para:\n${faltantes.map((item) =>
+          `${item.insumoNombre}: disponible ${Number(item.stockBase).toFixed(2)} ${item.unidad}, salida ${Number(item.cantidad).toFixed(2)} ${item.unidad}`
+        ).join("\n")}\n\nEl saldo del inventario puede quedar negativo. ¿Confirmas registrar la salida?`
+      )) return;
 
       const payload = {
         tipoSalida: formData.tipoSalida,
@@ -552,6 +540,7 @@ export default function SalidasInsumosNuevaPage() {
         observaciones: formData.observaciones.trim() || null,
         responsable: formData.responsable.trim(),
         area: formData.area.trim() || null,
+        permitirSaldoNegativo: faltantes.length > 0,
         detalles: detallesParaGuardar.map((item) => ({
           insumoId: item.insumoId,
           cantidad: Number(item.cantidad),
@@ -760,6 +749,9 @@ export default function SalidasInsumosNuevaPage() {
             </h5>
           </div>
           <div className="card-body">
+            <div className="alert alert-info py-2 small" role="note">
+              Durante la conciliación inicial puedes registrar salidas sin existencia. Se mostrará el saldo proyectado y se pedirá confirmación antes de guardar.
+            </div>
             <div className="table-responsive mb-3">
               <table className="table table-sm align-middle">
                 <thead className="table-light">
@@ -767,7 +759,7 @@ export default function SalidasInsumosNuevaPage() {
                     <th>Insumo</th>
                     <th className="text-end">Cantidad</th>
                     <th>Unidad</th>
-                    <th className="text-end">Stock disponible</th>
+                    <th className="text-end">Disponible / saldo proyectado</th>
                     <th></th>
                   </tr>
                 </thead>
@@ -794,9 +786,8 @@ export default function SalidasInsumosNuevaPage() {
                         </td>
                         <td>{item.unidad}</td>
                         <td className={`text-end ${item.stockDesactualizado ? "text-danger fw-semibold" : ""}`}>
-                          {item.stockDesactualizado
-                            ? `Actual: ${Number(item.stockBase || 0).toFixed(2)}`
-                            : Number(item.stockActual).toFixed(2)}
+                          {Number(item.stockBase || 0).toFixed(2)} / {Number(item.stockActual).toFixed(2)}
+                          {item.stockDesactualizado && <div className="small">Sin existencia suficiente</div>}
                         </td>
                         <td className="text-end">
                           <button type="button" className="btn btn-outline-danger btn-sm" onClick={() => eliminarDetalle(item.id)}>
