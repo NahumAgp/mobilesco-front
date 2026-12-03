@@ -27,6 +27,7 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844
     });
     await page.route('**/api/v1/unidades-medida**', (route) => route.fulfill({ json: [{ id: 1, nombre: 'Pieza', simbolo: 'pz', estado: true }] }));
     await page.goto('/insumos');
+    await page.getByRole('button', { name: 'Cerrar notificaciones' }).click();
     await page.getByRole('button', { name: 'Conjuntos de insumos', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Conjuntos de insumos' });
     await dialog.getByRole('button', { name: 'Nuevo conjunto', exact: true }).click();

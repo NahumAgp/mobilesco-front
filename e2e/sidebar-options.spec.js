@@ -7,6 +7,7 @@ for (const width of [1440, 820]) {
     await installMockApi(page);
     await seedSession(page);
     await page.goto('/insumos');
+    await page.getByRole('button', { name: 'Cerrar notificaciones' }).click();
     const accesos = page.getByRole('navigation', { name: 'Accesos mas usados' });
     await expect(accesos.getByRole('link').first()).toBeVisible();
     const rutasBarra = await accesos.getByRole('link').evaluateAll((links) => links.map((link) => link.getAttribute('href')));
