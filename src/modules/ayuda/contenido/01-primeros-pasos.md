@@ -58,7 +58,7 @@ Así se conectan las áreas. Cada paso depende de que el anterior esté bien cap
 ## Tablero
 <!-- ruta: /tablero | permiso: VIEW_DASHBOARD | icono: bi-speedometer2 -->
 
-Resume compras, cotizaciones, existencias y pendientes del periodo.
+Resume compras, cotizaciones, existencias y pendientes del periodo. Si puedes ver órdenes de producción, también muestra las abiertas con su avance total y por área.
 
 ![Tablero principal con datos de ejemplo](imagenes/tablero.webp)
 

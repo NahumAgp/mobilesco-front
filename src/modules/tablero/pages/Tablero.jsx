@@ -19,6 +19,7 @@ import { useNavigate } from "react-router-dom";
 import { getUser, hasPermission } from "../../auth/services/authService";
 import { conectarEventosTablero, obtenerResumenTablero } from "../services/tablero";
 import AlmacenInicioPage from "../../almacen/pages/AlmacenInicioPage";
+import ProduccionEnCurso from "../../ordenes-produccion/components/ProduccionEnCurso.jsx";
 import TableroAreaPage from "../../ordenes-produccion/pages/TableroAreaPage.jsx";
 import "./tablero.css";
 import "./tablero-analytics.css";
@@ -314,6 +315,8 @@ function TableroGeneral() {
               </article>
             ))}
           </section>
+
+          {hasPermission(user, "VIEW_PRODUCTION_ORDERS") && <ProduccionEnCurso actualizado={actualizado} />}
 
           <section className={`tab-operations ${cargando ? "tab-refreshing" : ""}`} aria-labelledby="tab-operacion-title">
             <div className="tab-section-heading">

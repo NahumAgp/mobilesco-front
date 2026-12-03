@@ -1,0 +1,126 @@
+.produccion-curso {
+  margin-bottom: 14px;
+  padding: 20px;
+}
+
+.produccion-curso > header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 8px;
+}
+
+.produccion-curso h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.produccion-curso p {
+  margin: 2px 0 0;
+  color: var(--ms-ink-500);
+}
+
+.produccion-curso > header a {
+  flex: none;
+  color: var(--ms-brand-700);
+  font-weight: 600;
+}
+
+.produccion-curso ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.produccion-curso li + li {
+  border-top: 1px solid var(--ms-line);
+}
+
+.produccion-curso li > a {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) 120px;
+  align-items: center;
+  gap: 24px;
+  padding: 14px 0;
+  color: var(--ms-ink-700);
+  text-decoration: none;
+}
+
+.produccion-curso li > a:hover .produccion-curso-orden > strong {
+  text-decoration: underline;
+}
+
+.produccion-curso small {
+  color: var(--ms-ink-500);
+  font-size: var(--ms-fs-secondary);
+}
+
+.produccion-curso-orden {
+  display: grid;
+}
+
+.produccion-curso-orden > strong,
+.produccion-curso-avance > strong {
+  color: var(--ms-ink-900);
+}
+
+.produccion-curso-avance {
+  display: grid;
+  grid-template-columns: 1fr 44px;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.produccion-curso-avance > strong {
+  text-align: right;
+}
+
+.produccion-curso-avance > small {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 2px 16px;
+}
+
+.produccion-curso-barra {
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--ms-r-pill);
+  background: var(--ms-brand-100);
+}
+
+.produccion-curso-barra > span {
+  display: block;
+  height: 100%;
+  background: var(--ms-brand-500);
+}
+
+.produccion-curso-estado {
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+}
+
+.produccion-curso-estado > .es-en_proceso {
+  color: var(--ms-brand-700);
+  font-weight: 600;
+}
+
+.produccion-curso p strong,
+.produccion-curso small.es-atrasada {
+  color: var(--ms-dng-tx);
+  font-weight: 600;
+}
+
+@media (max-width: 760px) {
+  .produccion-curso li > a {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px 16px;
+  }
+
+  .produccion-curso-avance {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+}

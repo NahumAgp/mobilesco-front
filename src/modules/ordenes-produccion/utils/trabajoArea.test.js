@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agruparOperaciones, estaAtrasada } from "./trabajoArea";
+import { agruparOperaciones, avancePorArea, estaAtrasada } from "./trabajoArea";
 
 const tarea = (datos) => ({
   area: "Herrería", operacion: "Corte", estado: "PENDIENTE",
@@ -11,6 +11,18 @@ describe("trabajo por área", () => {
     const grupos = agruparOperaciones([tarea({ operacion: "Soldadura", cantidadDisponible: 0 }), tarea(), tarea({ cantidadDisponible: 1 })]);
     expect(grupos.map((grupo) => grupo.operacion)).toEqual(["Corte", "Soldadura"]);
     expect(grupos[0]).toMatchObject({ planeadas: 20, completadas: 4, listas: 9 });
+  });
+
+  it("calcula el avance de cada área según el tiempo de sus operaciones", () => {
+    const orden = {
+      partidas: [{ id: 1, cantidadPlaneada: 10 }],
+      operaciones: [
+        { partidaId: 1, areaTrabajoNombre: "Herrería", tiempoPlaneado: 30, cantidadCompletada: 10, estado: "TERMINADA" },
+        { partidaId: 1, areaTrabajoNombre: "Herrería", tiempoPlaneado: 10, cantidadCompletada: 0, estado: "PENDIENTE" },
+        { partidaId: 1, areaTrabajoNombre: "Pintura", tiempoPlaneado: 0, cantidadCompletada: 5, estado: "EN_PROCESO" },
+      ],
+    };
+    expect(avancePorArea(orden)).toEqual([{ area: "Herrería", porcentaje: 75 }, { area: "Pintura", porcentaje: 50 }]);
   });
 
   it("sólo marca atrasadas las tareas abiertas con fecha vencida", () => {
