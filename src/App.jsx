@@ -10,6 +10,9 @@ const Register = lazy(() => import("./modules/auth/pages/Register.jsx"));
 const PasswordRecovery = lazy(() => import("./modules/auth/pages/PasswordRecovery.jsx"));
 const Tablero = lazy(() => import("./modules/tablero/pages/Tablero"));
 const NotificacionesPage = lazy(() => import("./modules/notificaciones/pages/NotificacionesPage.jsx"));
+const AyudaPage = lazy(() => import("./modules/ayuda/pages/AyudaPage.jsx"));
+const AyudaTemaPage = lazy(() => import("./modules/ayuda/pages/AyudaTemaPage.jsx"));
+const ManualPage = lazy(() => import("./modules/ayuda/pages/ManualPage.jsx"));
 const UnidadMedida = lazy(() => import("./modules/unidades-medida/legacy/UnidadMedida.jsx"));
 const NuevaCotizacion = lazy(() => import("./modules/cotizaciones/pages/NuevaCotizacion.jsx"));
 const Cotizacion = lazy(() => import("./modules/cotizaciones/pages/Cotizaciones.jsx"));
@@ -127,6 +130,9 @@ export default function App() {
 
         <Route path="/tablero" element={withPermission(<Tablero />, "VIEW_DASHBOARD")} />
         <Route path="/notificaciones" element={<NotificacionesPage />} />
+        <Route path="/ayuda" element={<AyudaPage />} />
+        <Route path="/ayuda/manual" element={<ManualPage />} />
+        <Route path="/ayuda/:slug" element={<AyudaTemaPage />} />
 
 
         <Route path="/unidadMedida" element={withPermission(<UnidadMedida />, "VIEW_INVENTORY")} />

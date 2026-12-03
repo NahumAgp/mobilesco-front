@@ -1,0 +1,189 @@
+.ayuda {
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 24px 16px 56px;
+  color: var(--ms-ink-700);
+}
+
+.ayuda-buscador {
+  position: relative;
+  max-width: 560px;
+  margin-bottom: 28px;
+}
+
+.ayuda-buscador i {
+  position: absolute;
+  top: 50%;
+  left: 16px;
+  transform: translateY(-50%);
+  color: var(--ms-ink-500);
+  pointer-events: none;
+}
+
+.ayuda-buscador .form-control {
+  min-height: 48px;
+  padding-left: 44px;
+}
+
+.ayuda-capitulos {
+  columns: 320px 3;
+  column-gap: 20px;
+}
+
+.ayuda-capitulo {
+  margin-bottom: 20px;
+  padding: 20px;
+  break-inside: avoid;
+  border-radius: var(--ms-r-lg);
+  background: var(--ms-surface);
+}
+
+.ayuda-capitulo h2 {
+  margin: 0 0 10px;
+  font-size: var(--ms-fs-subhead-sm);
+  font-weight: 700;
+  color: var(--ms-ink-900);
+}
+
+.ayuda-temas {
+  margin: 0 -10px;
+  padding: 0;
+  list-style: none;
+}
+
+.ayuda-temas a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  padding: 8px 10px;
+  border-radius: var(--ms-r-sm);
+  color: var(--ms-ink-700);
+  text-decoration: none;
+}
+
+.ayuda-temas a:hover {
+  background: var(--ms-surface-2);
+  color: var(--ms-ink-900);
+}
+
+.ayuda-temas i {
+  color: var(--ms-brand-500);
+}
+
+.ayuda-temas small {
+  display: block;
+  color: var(--ms-ink-500);
+}
+
+.ayuda-articulo {
+  max-width: 800px;
+  line-height: 1.6;
+}
+
+.ayuda-migas {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+  color: var(--ms-ink-500);
+  font-size: var(--ms-fs-secondary);
+}
+
+.ayuda-articulo a:not(.btn) {
+  color: var(--ms-brand-700);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.ayuda-articulo-titulo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.ayuda-articulo h2,
+.ayuda-articulo h3,
+.ayuda-articulo h4 {
+  margin: 32px 0 10px;
+  font-weight: 700;
+  color: var(--ms-ink-900);
+}
+
+.ayuda-articulo h2 { font-size: var(--ms-fs-subhead); }
+.ayuda-articulo h3 { font-size: var(--ms-fs-subhead-sm); }
+.ayuda-articulo h4 { margin-top: 24px; font-size: var(--ms-fs-label); }
+
+.ayuda-articulo li {
+  margin-bottom: 8px;
+}
+
+.ayuda-articulo figure {
+  margin: 20px 0;
+}
+
+.ayuda-articulo figure img {
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--ms-line);
+  border-radius: var(--ms-r-md);
+}
+
+.ayuda-articulo figcaption {
+  margin-top: 8px;
+  color: var(--ms-ink-500);
+  font-size: var(--ms-fs-secondary);
+}
+
+.ayuda-nota {
+  margin: 20px 0;
+  padding: 14px 16px;
+  border-radius: var(--ms-r-md);
+  background: var(--ms-inf-bg);
+  color: var(--ms-ink-900);
+}
+
+.ayuda-manual-capitulo > h2 {
+  margin-top: 56px;
+  font-size: var(--ms-fs-title);
+}
+
+@media print {
+  html:has(.ayuda-manual),
+  body:has(.ayuda-manual),
+  body:has(.ayuda-manual) #root {
+    background: #fff !important;
+  }
+
+  body:has(.ayuda-manual) :is(.app-sidebar, .mobile-menu-button, .ayuda-migas, .header-actions) {
+    display: none !important;
+  }
+
+  body:has(.ayuda-manual) :is(.app-layout, .main-content, .content-wrapper) {
+    display: block;
+    height: auto;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    background: none;
+  }
+
+  .ayuda-manual {
+    max-width: none;
+    padding: 0;
+  }
+
+  .ayuda-manual-capitulo {
+    break-before: page;
+  }
+
+  .ayuda-manual :is(h2, h3, h4) {
+    break-after: avoid;
+  }
+
+  .ayuda-manual :is(figure, tr, li, .ayuda-nota) {
+    break-inside: avoid;
+  }
+}

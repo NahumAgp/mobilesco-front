@@ -220,7 +220,8 @@ export default function Sidebar({ isOpen, toggleSidebar, closeSidebar }) {
     can("VIEW_ACCOUNTS_PAYABLE") && { to: "/compras/cuentas-por-pagar", label: "Cuentas por pagar", shortLabel: "Cuentas", icon: "bi-cash-coin", section: "Compras" },
     can("VIEW_CUSTOMERS") && { to: "/clientes", label: "Clientes", icon: "bi-person-vcard", section: "Comercial" },
     can("VIEW_QUOTES") && { to: "/cotizaciones", label: "Cotizaciones", shortLabel: "Cotiza.", icon: "bi-file-earmark-text", section: "Comercial" },
-    can("VIEW_SALES_ORDERS") && { to: "/pedidos-venta", label: "Pedidos de venta", shortLabel: "Pedidos", icon: "bi-clipboard-check", section: "Comercial" }
+    can("VIEW_SALES_ORDERS") && { to: "/pedidos-venta", label: "Pedidos de venta", shortLabel: "Pedidos", icon: "bi-clipboard-check", section: "Comercial" },
+    { to: "/ayuda", label: "Ayuda", icon: "bi-question-circle", section: "General" }
   ].filter(Boolean);
   const pinnedItems = pinnedRoutes
     .map((route) => navItems.find((item) => item.to === route))
@@ -493,6 +494,7 @@ export default function Sidebar({ isOpen, toggleSidebar, closeSidebar }) {
         {can("VIEW_CUSTOMERS") && <LinkItem to="/clientes" label="Clientes" icon="bi-person-vcard" onClick={() => handleRouteNavigation("/clientes")} />}
         {can("VIEW_QUOTES") && <LinkItem to="/cotizaciones" label="Cotizaciones" icon="bi-file-earmark-text" onClick={() => handleRouteNavigation("/cotizaciones")} />}
         {can("VIEW_SALES_ORDERS") && <LinkItem to="/pedidos-venta" label="Pedidos de venta" icon="bi-clipboard-check" onClick={() => handleRouteNavigation("/pedidos-venta")} />}
+        <LinkItem to="/ayuda" label="Ayuda" icon="bi-question-circle" onClick={() => handleRouteNavigation("/ayuda")} />
       </nav>
       )}
 
@@ -581,6 +583,16 @@ export default function Sidebar({ isOpen, toggleSidebar, closeSidebar }) {
             >
               <i className="bi bi-person me-2"></i>
               Perfil
+            </button>
+
+            <button
+              onClick={() => {
+                handleNavigation();
+                navigate("/ayuda");
+              }}
+            >
+              <i className="bi bi-question-circle me-2"></i>
+              Ayuda
             </button>
 
             <button onClick={handleLogout}>
