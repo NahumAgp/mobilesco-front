@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Navigate, Route, Routes, useParams } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 
 import AppLayout from "./layout/AppLayout";
 import ProtectedRoute from "./components/auth/ProtectedRoute";
@@ -63,7 +63,8 @@ const OrdenesProduccionPage = lazy(() => import("./modules/ordenes-produccion/pa
 const TrabajoAreaPage = lazy(() => import("./modules/ordenes-produccion/pages/TrabajoAreaPage.jsx"));
 const OrdenProduccionFormPage = lazy(() => import("./modules/ordenes-produccion/pages/OrdenProduccionFormPage.jsx"));
 const OrdenProduccionDetallePage = lazy(() => import("./modules/ordenes-produccion/pages/OrdenProduccionDetallePage.jsx"));
-const PedidosVentaPage = lazy(() => import("./modules/pedidos-venta/pages/PedidosVentaPage.jsx"));
+const VentasPage = lazy(() => import("./modules/pedidos-venta/pages/VentasPage.jsx"));
+const VentaDetallePage = lazy(() => import("./modules/pedidos-venta/pages/VentaDetallePage.jsx"));
 const ProductoTerminadoPage = lazy(() => import("./modules/producto-terminado/pages/ProductoTerminadoPage.jsx"));
 const CifPage = lazy(() => import("./modules/cif/pages/CifPage.jsx"));
 const CifFormPage = lazy(() => import("./modules/cif/pages/CifFormPage.jsx"));
@@ -97,6 +98,11 @@ function RouteFallback() {
 function ProductoDetalleRedirect() {
   const { id } = useParams();
   return <Navigate to={id ? `/productos/${id}` : "/productos"} replace />;
+}
+
+function PedidoVentaAnterior() {
+  const pedido = new URLSearchParams(useLocation().search).get("pedido");
+  return <Navigate to={pedido ? `/ventas/${encodeURIComponent(pedido)}` : "/ventas"} replace />;
 }
 
 export default function App() {
@@ -146,7 +152,11 @@ export default function App() {
         <Route path="/cotizaciones/formal" element={withPermission(<NuevaCotizacion />, ["VIEW_QUOTES", "ACTION_QUOTES_CREATE"])} />
         <Route path="/cotizaciones/:id/editar" element={withPermission(<NuevaCotizacion />, ["VIEW_QUOTES", "ACTION_QUOTES_EDIT"])} />
         <Route path="/cotizaciones/rapida" element={<Navigate to="/cotizaciones/nueva" replace />} />
-        <Route path="/pedidos-venta" element={withPermission(<PedidosVentaPage />, "VIEW_SALES_ORDERS")} />
+        <Route path="/ventas" element={withPermission(<VentasPage key="ventas" />, "VIEW_SALES_ORDERS")} />
+        <Route path="/ventas/cuentas-por-cobrar" element={withPermission(<VentasPage key="cobranza" cobranza />, ["VIEW_SALES_ORDERS", "VIEW_ACCOUNTS_RECEIVABLE"])} />
+        <Route path="/ventas/:id" element={withPermission(<VentaDetallePage />, "VIEW_SALES_ORDERS")} />
+        {/* Los avisos guardados antes de Ventas usan /pedidos-venta?pedido=ID */}
+        <Route path="/pedidos-venta" element={<PedidoVentaAnterior />} />
 
         {/* CLIENTES */}
         <Route path="/clientes" element={withPermission(<ClientesPage />, "VIEW_CUSTOMERS")} />

@@ -29,7 +29,7 @@ function renderFormulario(flujoCatalogo, carrito = carritoInicial) {
       <Route path="/cotizaciones/formal" element={<NuevaCotizacion />} />
       <Route path="/cotizaciones" element={<Destino />} />
       <Route path="/productos/catalogo" element={<Destino />} />
-      <Route path="/pedidos-venta" element={<Destino />} />
+      <Route path="/ventas/:id" element={<Destino />} />
     </Routes>
   </MemoryRouter>);
 }
@@ -56,7 +56,7 @@ describe("formulario del catálogo", () => {
     expect(crearPedidoDesdeCatalogo).toHaveBeenCalledWith(expect.objectContaining({
       clienteId: 2, estado: "PENDIENTE", detalles: [{ productoId: 9, cantidad: 2, utilidadPorcentaje: 35 }],
     }));
-    expect(await screen.findByText("Destino: /pedidos-venta?pedido=15")).toBeInTheDocument();
+    expect(await screen.findByText("Destino: /ventas/15")).toBeInTheDocument();
     expect(localStorage.getItem("catalogo:carrito-cotizacion")).toBeNull();
   });
 

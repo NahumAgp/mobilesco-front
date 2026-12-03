@@ -120,10 +120,10 @@ describe("tabla de cotizaciones", () => {
     asociarClienteParaPedido.mockResolvedValue({ ...cotizacion("ACEPTADA"), clienteId: 81, detalles: [] });
     crearPedidoDesdeCotizacion.mockResolvedValue({ id: 93 });
     render(<MemoryRouter initialEntries={["/cotizaciones?cotizacion=7&clienteCreado=81"]}>
-      <Routes><Route path="/cotizaciones" element={<Cotizaciones />} /><Route path="/pedidos-venta" element={<Destino />} /></Routes>
+      <Routes><Route path="/cotizaciones" element={<Cotizaciones />} /><Route path="/ventas/:id" element={<Destino />} /></Routes>
     </MemoryRouter>);
 
-    expect(await screen.findByText("Destino: /pedidos-venta?pedido=93")).toBeInTheDocument();
+    expect(await screen.findByText("Destino: /ventas/93")).toBeInTheDocument();
     expect(asociarClienteParaPedido).toHaveBeenCalledWith("7", "81");
     expect(crearPedidoDesdeCotizacion).toHaveBeenCalledWith("7", {});
   });

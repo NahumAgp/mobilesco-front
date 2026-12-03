@@ -1,6 +1,6 @@
 # Ventas
 
-Del cliente a la entrega: cotización, pedido y recibo.
+Del cliente a la entrega: cotización, venta, entrega y cobro.
 
 ## Clientes
 <!-- ruta: /clientes | permiso: VIEW_CUSTOMERS | icono: bi-person-vcard -->
@@ -28,12 +28,12 @@ Del cliente a la entrega: cotización, pedido y recibo.
 
 En el celular se abre el menú **Compartir**. En la computadora se abre el chat: descarga el PDF y adjúntalo tú.
 
-### Convertirla en pedido
+### Convertirla en venta
 
 1. Revisa que la cotización tenga cliente.
 2. Cambia su estado a **Aceptada** y confirma.
 
-El sistema crea el pedido, reserva lo que hay en existencia y prepara la orden de producción con lo que falta. La cotización queda como **Completada**.
+El sistema crea la [venta](#ventas), reserva lo que hay en existencia y prepara la orden de producción con lo que falta. La cotización queda como **Completada**.
 
 ## Tabulador de flete
 <!-- ruta: /cotizaciones/fletes | permiso: ACTION_QUOTES_EDIT | icono: bi-signpost-2 -->
@@ -44,26 +44,45 @@ Define el precio del flete por distancia.
 2. Agrega los siguientes rangos. Cada uno empieza donde termina el anterior.
 3. Pulsa **Guardar tabulador** y pruébalo con **Calcular flete** en una cotización.
 
-## Pedidos de venta
-<!-- ruta: /pedidos-venta | permiso: VIEW_SALES_ORDERS | icono: bi-clipboard-check -->
+## Ventas
+<!-- ruta: /ventas | permiso: VIEW_SALES_ORDERS | icono: bi-bag-check -->
 
-### Confirmar un pedido
+Cada cotización aceptada se registra aquí como venta, con fecha, hora, cliente y quién la cerró.
 
-Los pedidos nuevos ya nacen confirmados. Esto sólo aplica a los que quedaron en borrador.
+### Ver el avance de una venta
 
-1. Abre el pedido y revisa productos, cantidades y fecha.
-2. Pulsa **Confirmar pedido**. El sistema reserva lo que hay en existencia y prepara una orden de producción con lo que falta.
-3. Da seguimiento a la columna **Fabricación**.
+1. Busca por folio, cliente o producto, o filtra por estado.
+2. Abre la venta. Arriba verás cuánto va de fabricación, entrega y cobro.
 
-### Generar el recibo de entrega
+### Registrar una entrega
 
-1. Abre un pedido confirmado y pulsa **Recibo de entrega**.
-2. Ajusta **Entregar ahora** en cada partida. Sirve para entregas parciales.
-3. Captura quién entrega y, si lo sabes, quién recibe.
-4. Pulsa **Generar recibo**. La hoja trae original y copia para firma.
+1. Abre la venta. Si el cliente va a firmar, genera antes el **Recibo de entrega**.
+2. En **Productos y entregas** revisa **Entregar ahora**. Sólo se pueden entregar piezas listas.
+3. Pulsa **Registrar entrega**. Las piezas salen de producto terminado.
 
-> El recibo documenta la entrega, pero no registra cantidades entregadas ni cambia el estado del pedido.
+> El recibo es sólo el documento para firma. La entrega queda registrada con **Registrar entrega**.
 
-### Si se cancela el pedido
+### Cancelar una venta
 
-También se cancela su orden de producción. El material que ya se entregó a planta no regresa solo: hay que devolverlo y registrarlo.
+Sólo se puede si no tiene entregas. También se cancela su orden de producción. El material que ya se entregó a planta no regresa solo: hay que devolverlo y registrarlo.
+
+Si el cliente ya había pagado, anula cada pago cuando le devuelvas el dinero.
+
+## Cuentas por cobrar
+<!-- ruta: /ventas/cuentas-por-cobrar | permiso: VIEW_ACCOUNTS_RECEIVABLE | icono: bi-cash-stack -->
+
+Muestra lo que cada cliente ha pagado y lo que falta.
+
+### Registrar un anticipo o un pago
+
+1. Abre la venta y baja a **Pagos**.
+2. Elige **Anticipo** o **Pago** y captura monto, fecha y método.
+3. Pulsa **Registrar pago**. El saldo se actualiza solo.
+
+### Corregir un pago
+
+Pulsa **Anular**, escribe el motivo y registra el pago correcto. El pago anulado se conserva en la lista.
+
+### Definir cuándo vence
+
+La **Fecha límite de pago** sale de los días de crédito del cliente. Puedes cambiarla en la venta. Si pasa la fecha y hay saldo, la venta aparece como **Vencida**.

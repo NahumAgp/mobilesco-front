@@ -117,7 +117,7 @@ export default function Cotizaciones() {
     setCreandoPedido(true);
     asociarClienteParaPedido(cotizacionInicial, clienteCreado)
       .then((actualizada) => { setDetalle(actualizada); return crearPedidoDesdeCotizacion(cotizacionInicial, {}); })
-      .then((pedido) => navigate(`/pedidos-venta?pedido=${pedido.id}`, { replace: true }))
+      .then((pedido) => navigate(`/ventas/${pedido.id}`, { replace: true }))
       .catch((e) => { setError(e.message || "El cliente se registró, pero no se pudo crear el pedido."); navigate(`/cotizaciones?cotizacion=${cotizacionInicial}`, { replace: true }); })
       .finally(() => { creandoPedidoRef.current = false; setCreandoPedido(false); });
   }, [cotizacionInicial, clienteCreado, navigate]);
@@ -211,7 +211,7 @@ export default function Cotizaciones() {
         return;
       }
       await crearPedidoDesdeCotizacion(cotizacionId, {});
-      navigate("/pedidos-venta");
+      navigate("/ventas");
     } catch (e) { setError(e.message || "No fue posible crear el pedido de venta"); }
     finally { creandoPedidoRef.current = false; setCreandoPedido(false); }
   };

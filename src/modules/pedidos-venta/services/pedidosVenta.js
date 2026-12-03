@@ -16,3 +16,11 @@ export const crearPedidoDesdeCotizacion = (cotizacionId, data = {}) => request(`
 export const crearPedidoDesdeCatalogo = (cotizacion) => request(`${API_PATHS.PEDIDOS_VENTA}/desde-catalogo`, { method: "POST", body: JSON.stringify(cotizacion) });
 export const confirmarPedidoVenta = (id) => request(`${API_PATHS.PEDIDOS_VENTA}/${id}/confirmar`, { method: "PATCH" });
 export const cancelarPedidoVenta = (id) => request(`${API_PATHS.PEDIDOS_VENTA}/${id}/cancelar`, { method: "PATCH" });
+export const listarEntregasVenta = (id) => request(`${API_PATHS.PEDIDOS_VENTA}/${id}/entregas`);
+export const registrarEntregaVenta = (id, data) => request(`${API_PATHS.PEDIDOS_VENTA}/${id}/entregas`, { method: "POST", body: JSON.stringify(data) });
+
+export const obtenerResumenVentas = (params = {}) => request(`${API_PATHS.CUENTAS_POR_COBRAR}/resumen${query(params)}`);
+export const obtenerCuentaVenta = (id) => request(`${API_PATHS.CUENTAS_POR_COBRAR}/${id}`);
+export const registrarPagoVenta = (id, data) => request(`${API_PATHS.CUENTAS_POR_COBRAR}/${id}/pagos`, { method: "POST", body: JSON.stringify(data) });
+export const anularPagoVenta = (id, pagoId, motivo) => request(`${API_PATHS.CUENTAS_POR_COBRAR}/${id}/pagos/${pagoId}/anular`, { method: "PATCH", body: JSON.stringify({ motivo }) });
+export const cambiarFechaLimitePago = (id, fechaLimitePago) => request(`${API_PATHS.CUENTAS_POR_COBRAR}/${id}/fecha-limite`, { method: "PATCH", body: JSON.stringify({ fechaLimitePago }) });

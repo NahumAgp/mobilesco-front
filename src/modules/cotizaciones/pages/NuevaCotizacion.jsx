@@ -241,7 +241,7 @@ export default function NuevaCotizacion() {
       if (flujoPedido) {
         const pedido = await crearPedidoDesdeCatalogo(payload);
         try { localStorage.removeItem("catalogo:carrito-cotizacion"); } catch { /* La operación ya quedó guardada. */ }
-        navigate(`/pedidos-venta?pedido=${pedido.id}`);
+        navigate(`/ventas/${pedido.id}`);
       } else {
         const creada = editando ? await actualizarCotizacion(cotizacionId, payload) : await crearCotizacion(payload);
         if (origenCatalogo) {

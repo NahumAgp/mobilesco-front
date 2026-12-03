@@ -67,6 +67,7 @@ export const API_PATHS = {
   CLIENTES: `${API_VERSION}/clientes`,
   COTIZACIONES: `${API_VERSION}/cotizaciones`,
   PEDIDOS_VENTA: `${API_VERSION}/pedidos-venta`,
+  CUENTAS_POR_COBRAR: `${API_VERSION}/cuentas-por-cobrar`,
   INVENTARIO_PRODUCTOS_TERMINADOS: `${API_VERSION}/inventario-productos-terminados`,
   ORDENES_PRODUCCION: `${API_VERSION}/ordenes-produccion`,
   TABLERO: `${API_VERSION}/tablero`,

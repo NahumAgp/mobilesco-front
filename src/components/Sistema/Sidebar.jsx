@@ -220,7 +220,7 @@ export default function Sidebar({ isOpen, toggleSidebar, closeSidebar }) {
     can("VIEW_ACCOUNTS_PAYABLE") && { to: "/compras/cuentas-por-pagar", label: "Cuentas por pagar", shortLabel: "Cuentas", icon: "bi-cash-coin", section: "Compras" },
     can("VIEW_CUSTOMERS") && { to: "/clientes", label: "Clientes", icon: "bi-person-vcard", section: "Comercial" },
     can("VIEW_QUOTES") && { to: "/cotizaciones", label: "Cotizaciones", shortLabel: "Cotiza.", icon: "bi-file-earmark-text", section: "Comercial" },
-    can("VIEW_SALES_ORDERS") && { to: "/pedidos-venta", label: "Pedidos de venta", shortLabel: "Pedidos", icon: "bi-clipboard-check", section: "Comercial" },
+    can("VIEW_SALES_ORDERS") && { to: "/ventas", label: "Ventas", icon: "bi-bag-check", section: "Comercial" },
     { to: "/ayuda", label: "Ayuda", icon: "bi-question-circle", section: "General" }
   ].filter(Boolean);
   const pinnedItems = pinnedRoutes
@@ -496,7 +496,7 @@ export default function Sidebar({ isOpen, toggleSidebar, closeSidebar }) {
         {can("VIEW_ACCOUNTS_PAYABLE") && <LinkItem to="/compras/cuentas-por-pagar" label="Cuentas por pagar" icon="bi-cash-coin" onClick={() => handleRouteNavigation("/compras/cuentas-por-pagar")} />}
         {can("VIEW_CUSTOMERS") && <LinkItem to="/clientes" label="Clientes" icon="bi-person-vcard" onClick={() => handleRouteNavigation("/clientes")} />}
         {can("VIEW_QUOTES") && <LinkItem to="/cotizaciones" label="Cotizaciones" icon="bi-file-earmark-text" onClick={() => handleRouteNavigation("/cotizaciones")} />}
-        {can("VIEW_SALES_ORDERS") && <LinkItem to="/pedidos-venta" label="Pedidos de venta" icon="bi-clipboard-check" onClick={() => handleRouteNavigation("/pedidos-venta")} />}
+        {can("VIEW_SALES_ORDERS") && <LinkItem to="/ventas" label="Ventas" icon="bi-bag-check" onClick={() => handleRouteNavigation("/ventas")} />}
         <LinkItem to="/ayuda" label="Ayuda" icon="bi-question-circle" onClick={() => handleRouteNavigation("/ayuda")} />
       </nav>
       )}
