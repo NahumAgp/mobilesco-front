@@ -781,12 +781,14 @@
 .app-sidebar--compact .sidebar-user-menu { display: none; }
 
 .app-sidebar--compact .sidebar-profile.is-open .sidebar-user-menu {
+  position: fixed;
+  right: auto;
+  bottom: 10px;
+  left: calc(var(--sidebar-compact-width) + 10px);
+  z-index: 1100;
   display: block;
-  position: absolute;
-  left: calc(100% + 10px);
-  bottom: 0;
-  width: 220px;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, .28);
+  width: min(240px, calc(100vw - var(--sidebar-compact-width) - 24px));
+  box-shadow: 6px 10px 24px rgba(15, 32, 28, 0.32);
 }
 
 .app-sidebar--compact .sidebar-profile.is-open .sidebar-profile-button {

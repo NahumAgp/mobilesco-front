@@ -7,11 +7,10 @@ import { contarNotificacionesNoLeidas } from "../../modules/notificaciones/servi
 import { escucharCambios } from "../../services/eventos";
 import ProtectedImage from "../ui/ProtectedImage";
 import { obtenerIdentidadPublica } from "../../modules/configuracion/services/configuracionSistema.js";
+import { calculateCompactVisibleItems } from "./sidebarSizing";
 
 const NAV_USAGE_PREFIX = "mobilesco:navigationUsage";
 const NAV_PINNED_PREFIX = "mobilesco:navigationPinned";
-const COMPACT_VISIBLE_ITEMS = 9;
-
 function loadNavigationUsage(key) {
   try {
     const stored = window.localStorage.getItem(key);
@@ -70,6 +69,7 @@ export default function Sidebar({ isOpen, toggleSidebar, closeSidebar }) {
   const [notificacionesNoLeidas, setNotificacionesNoLeidas] = useState(0);
   const [identidadEmpresa, setIdentidadEmpresa] = useState(null);
   const [isMobile, setIsMobile] = useState(() => window.matchMedia("(max-width: 768px)").matches);
+  const [compactVisibleItems, setCompactVisibleItems] = useState(() => calculateCompactVisibleItems(window.innerHeight));
   const menuRef = useRef(null);
   const moreRef = useRef(null);
 
@@ -237,7 +237,7 @@ export default function Sidebar({ isOpen, toggleSidebar, closeSidebar }) {
       return activeDiff;
     });
   const compactItems = [...pinnedItems, ...automaticItems]
-    .slice(0, COMPACT_VISIBLE_ITEMS);
+    .slice(0, compactVisibleItems);
   const moreSections = navItems.reduce((sections, item) => {
     const section = item.section || "General";
     if (!sections[section]) sections[section] = [];
@@ -264,6 +264,25 @@ export default function Sidebar({ isOpen, toggleSidebar, closeSidebar }) {
 
     mediaQuery.addEventListener("change", updateMobile);
     return () => mediaQuery.removeEventListener("change", updateMobile);
+  }, []);
+
+  useEffect(() => {
+    let animationFrame = null;
+    const updateVisibleItems = () => {
+      if (animationFrame !== null) window.cancelAnimationFrame(animationFrame);
+      animationFrame = window.requestAnimationFrame(() => {
+        setCompactVisibleItems(calculateCompactVisibleItems(window.visualViewport?.height || window.innerHeight));
+      });
+    };
+
+    updateVisibleItems();
+    window.addEventListener("resize", updateVisibleItems);
+    window.visualViewport?.addEventListener("resize", updateVisibleItems);
+    return () => {
+      if (animationFrame !== null) window.cancelAnimationFrame(animationFrame);
+      window.removeEventListener("resize", updateVisibleItems);
+      window.visualViewport?.removeEventListener("resize", updateVisibleItems);
+    };
   }, []);
 
   useEffect(() => {
@@ -540,9 +559,10 @@ export default function Sidebar({ isOpen, toggleSidebar, closeSidebar }) {
             setOpenMenu((current) => !current);
           }}
           className="sidebar-profile-button"
-          aria-haspopup="true"
+          aria-haspopup="menu"
           aria-expanded={openMenu}
           aria-label={`${nombre} ${apellido}, menú de cuenta${notificacionesNoLeidas > 0 ? `, ${notificacionesNoLeidas} notificaciones sin leer` : ""}`}
+          title={!isOpen ? "Perfil" : undefined}
         >
           <div className="sidebar-profile-avatar">
             {mostrarFoto ? (
@@ -567,8 +587,10 @@ export default function Sidebar({ isOpen, toggleSidebar, closeSidebar }) {
         </button>
 
         {openMenu && (
-          <div className="sidebar-user-menu">
+          <div className="sidebar-user-menu" role="menu" aria-label="Opciones de perfil">
             <button
+              type="button"
+              role="menuitem"
               onClick={() => {
                 handleNavigation();
                 navigate("/notificaciones");
@@ -584,6 +606,8 @@ export default function Sidebar({ isOpen, toggleSidebar, closeSidebar }) {
             </button>
 
             <button
+              type="button"
+              role="menuitem"
               onClick={() => {
                 handleNavigation();
                 navigate("/perfil");
@@ -594,6 +618,8 @@ export default function Sidebar({ isOpen, toggleSidebar, closeSidebar }) {
             </button>
 
             <button
+              type="button"
+              role="menuitem"
               onClick={() => {
                 handleNavigation();
                 navigate("/ayuda");
@@ -603,7 +629,7 @@ export default function Sidebar({ isOpen, toggleSidebar, closeSidebar }) {
               Ayuda
             </button>
 
-            <button onClick={handleLogout}>
+            <button type="button" role="menuitem" onClick={handleLogout}>
               <i className="bi bi-box-arrow-right me-2"></i>
               Cerrar sesión
             </button>

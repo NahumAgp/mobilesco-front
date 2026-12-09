@@ -3,6 +3,46 @@
   padding: 1.5rem;
 }
 
+/* Responsive foundation shared by every routed ERP page. */
+.content-wrapper,
+.content-wrapper > *,
+.content-wrapper .container,
+.content-wrapper .container-fluid,
+.content-wrapper .container-xxl,
+.content-wrapper .row > * {
+  min-width: 0;
+}
+
+.content-wrapper img,
+.content-wrapper video,
+.content-wrapper canvas {
+  max-width: 100%;
+}
+
+.content-wrapper .table-responsive,
+.content-wrapper .mobile-table-region {
+  width: 100%;
+  max-width: 100%;
+  overscroll-behavior-inline: contain;
+}
+
+.content-wrapper .table-responsive > .table {
+  margin-bottom: 0;
+}
+
+.content-wrapper .modal-dialog {
+  max-width: min(var(--bs-modal-width, 500px), calc(100vw - 2rem));
+}
+
+.content-wrapper .modal-content {
+  max-height: calc(100dvh - 2rem);
+}
+
+.content-wrapper .modal-body {
+  min-height: 0;
+  overflow-y: auto;
+}
+
 .mobile-table-region {
   max-width: 100%;
   overflow-x: auto;
@@ -33,6 +73,37 @@
 .compras-table-scroll {
   max-height: calc(100vh - 400px);
   overflow-y: auto;
+}
+
+@media (max-width: 1200px) {
+  .content-wrapper .container,
+  .content-wrapper .container-xxl {
+    max-width: 100%;
+  }
+
+  .content-wrapper .card-header.d-flex,
+  .content-wrapper .card-footer.d-flex {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 992px) {
+  .content-wrapper .container,
+  .content-wrapper .container-fluid,
+  .content-wrapper .container-xxl {
+    padding-inline: 0.75rem;
+  }
+
+  .content-wrapper h1 {
+    overflow-wrap: anywhere;
+    font-size: clamp(1.65rem, 4vw, 2.25rem);
+    line-height: 1.12;
+  }
+
+  .content-wrapper .header-actions,
+  .content-wrapper [class$="-header-actions"] {
+    flex-wrap: wrap;
+  }
 }
 
 @media (max-width: 768px) {
@@ -102,6 +173,21 @@
     max-width: 100%;
   }
 
+  .content-wrapper .card-header.d-flex,
+  .content-wrapper .card-footer.d-flex,
+  .content-wrapper .modal-header,
+  .content-wrapper .modal-footer {
+    gap: 0.75rem;
+  }
+
+  .content-wrapper .table-responsive > .table > thead {
+    white-space: nowrap;
+  }
+
+  .content-wrapper .btn-group {
+    max-width: 100%;
+  }
+
   .mobile-table-region {
     -webkit-overflow-scrolling: touch;
   }
@@ -159,6 +245,46 @@
   .catalog-pagination-panel .page-link {
     min-width: 44px;
     min-height: 44px;
+  }
+}
+
+@media (max-width: 576px) {
+  .content-wrapper .container,
+  .content-wrapper .container-fluid,
+  .content-wrapper .container-xxl {
+    padding-inline: 0 !important;
+  }
+
+  .content-wrapper .card-body,
+  .content-wrapper .card-header,
+  .content-wrapper .card-footer {
+    padding: 0.875rem;
+  }
+
+  .content-wrapper .modal-dialog {
+    width: calc(100vw - 1rem);
+    max-width: none;
+    margin: 0.5rem;
+  }
+
+  .content-wrapper .modal-content {
+    max-height: calc(100dvh - 1rem);
+    border-radius: 14px;
+  }
+
+  .content-wrapper .modal-footer {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .content-wrapper .modal-footer .btn,
+  .content-wrapper .header-actions .btn,
+  .content-wrapper [class$="-header-actions"] > .btn {
+    width: 100%;
+  }
+
+  .content-wrapper .alert {
+    overflow-wrap: anywhere;
   }
 }
 

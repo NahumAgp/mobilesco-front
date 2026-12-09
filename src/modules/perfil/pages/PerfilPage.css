@@ -5,7 +5,7 @@
 }
 
 .perfil-card{
-  width:600px;
+  width:min(600px, 100%);
   background:white;
   border-radius:16px;
   box-shadow:0 10px 25px rgba(0,0,0,0.15);
@@ -124,8 +124,41 @@
 }
 
 .perfil-field input{
+  width:100%;
+  min-width:0;
   background:#f1f3f5;
   border:none;
   border-radius:6px;
   padding:8px;
+}
+
+@media (max-width: 576px){
+  .perfil-container{
+    align-items:flex-start;
+    padding:0;
+  }
+
+  .perfil-card{
+    border-radius:14px;
+  }
+
+  .perfil-header{
+    height:96px;
+  }
+
+  .perfil-avatar-wrapper,
+  .perfil-avatar,
+  .perfil-avatar.placeholder{
+    width:104px;
+    height:104px;
+  }
+
+  .perfil-avatar-wrapper{
+    margin-top:-52px;
+  }
+
+  .perfil-info{
+    grid-template-columns:1fr;
+    padding:16px;
+  }
 }

@@ -22,9 +22,12 @@
 .content-wrapper {
   flex: 1;
   min-height: 0;
-  padding: 10px 15px;
+  min-width: 0;
+  padding: clamp(10px, 1.25vw, 20px) clamp(12px, 1.5vw, 24px);
   overflow: auto;
   background: var(--ms-bg);
+  container-type: inline-size;
+  container-name: app-content;
 }
 
 .mobile-menu-button,
