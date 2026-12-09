@@ -18,7 +18,7 @@ const servicios = vi.hoisted(() => ({
   aplicarOperacionesAVariantes: vi.fn(),
 }));
 vi.mock("../../services/productos.js", () => servicios);
-const insumos = vi.hoisted(() => ({ actualizarCostoCotizacion: vi.fn(), obtenerInsumosActivos: vi.fn() }));
+const insumos = vi.hoisted(() => ({ obtenerInsumosActivos: vi.fn() }));
 vi.mock("../../../insumos/services/insumos.js", () => insumos);
 vi.mock("../../../operaciones/services/operaciones.js", () => ({ obtenerOperacionesActivas: vi.fn(async () => []) }));
 vi.mock("../../../insumos/services/tiposInsumo.js", () => ({ obtenerTiposInsumo: vi.fn(async () => [{ codigo: "H", nombre: "Herreria" }, { codigo: "PL", nombre: "Plasticos" }]) }));
@@ -97,8 +97,17 @@ describe("hoja de costos", () => {
 
     expect(servicios.actualizarInsumoDeProducto).toHaveBeenCalledTimes(1);
     expect(servicios.actualizarInsumoDeProducto).toHaveBeenCalledWith("1", 10, expect.objectContaining({ cantidad: 5 }));
-    expect(insumos.actualizarCostoCotizacion).not.toHaveBeenCalled();
     expect(servicios.reordenarOperaciones).not.toHaveBeenCalled();
+  });
+
+  it("muestra el precio del insumo calculado y no permite editarlo", async () => {
+    renderizar();
+    const precio = await screen.findByLabelText("Precio de Tubo redondo");
+    expect(precio.tagName).toBe("TD");
+    expect(precio).toHaveTextContent("$28.00");
+    expect(within(precio).queryByRole("textbox")).not.toBeInTheDocument();
+    expect(within(precio).queryByRole("spinbutton")).not.toBeInTheDocument();
+    expect(screen.getAllByText(/Se calcula solo con las compras recibidas/).length).toBeGreaterThan(0);
   });
 
   it("solo lectura sin permiso de estructura", async () => {

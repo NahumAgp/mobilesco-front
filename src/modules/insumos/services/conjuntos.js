@@ -12,3 +12,8 @@ export const conjuntoComoInsumo = (conjunto) => ({
   conjunto: true,
   costoCotizacionOriginal: conjunto.costoCotizacion,
 });
+
+export const cambiarEstadoConjunto = (id, activo) => request(
+  `${API_PATHS.INSUMOS}/conjuntos/${id}/estado?activo=${activo ? "true" : "false"}`,
+  { method: "PATCH" }
+);

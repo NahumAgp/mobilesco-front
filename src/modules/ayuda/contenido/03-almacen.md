@@ -22,8 +22,9 @@ Es el catálogo de materia prima con existencia, ubicación y costo.
 
 1. Busca por nombre o código para no duplicarlo.
 2. Pulsa **Nuevo insumo** y captura nombre, unidad de medida, tipo, ubicación y stock mínimo.
-3. Captura el **Costo de cotizacion** si el insumo se usa en productos.
-4. Guarda. Desde la ficha puedes imprimir la etiqueta con código de barras.
+3. Guarda. Desde la ficha puedes imprimir la etiqueta con código de barras.
+
+El **costo de cotización** no se captura: el sistema lo calcula con las compras del insumo (ver [Costos de insumos](#costos-de-insumos)). Un insumo nuevo no tiene costo hasta su primera compra.
 
 ### Leer las existencias
 
@@ -56,12 +57,24 @@ No cambies una unidad que ya se usa: afectaría la lectura de existencias y comp
 ## Costos de insumos
 <!-- ruta: /insumos/costos | permiso: ACTION_INSUMOS_COSTS | icono: bi-cash-stack -->
 
-Compara el último costo de compra, el promedio y el costo con que se cotiza.
+Muestra el costo con que se cotiza cada insumo y de dónde sale. **Nadie lo captura ni lo edita**: se calcula solo cada vez que se recibe una compra en [Entradas](#entradas).
 
-1. Busca el insumo y revisa los costos marcados por antigüedad o diferencia.
-2. Pulsa **Editar costo**, corrige y guarda. Guardar sin cambiar el importe confirma que lo revisaste.
+**Cómo se calcula:**
 
-El cambio afecta las cotizaciones nuevas.
+1. Se toman las compras recibidas del insumo de los últimos 12 meses (si no hay en ese periodo, todas), ya convertidas a su unidad de consumo con el factor de la compra o la equivalencia de la factura.
+2. Se saca el **promedio ponderado**: lo pagado entre las piezas compradas.
+3. Si ese promedio es **menor** que el costo de la **última compra**, se usa la última compra. Si es mayor o igual, se usa el promedio.
+
+Los ajustes de inventario y las devoluciones no cuentan.
+
+**Columnas:** *Promedio 12 meses*, *Última compra*, *Costo cotización* y *De dónde sale* (promedio, última compra, costo inicial o despiece).
+
+- **Costo inicial / Sin compras registradas:** el insumo aún no tiene compras y conserva el costo que tenía antes de este cambio. Con su primera compra pasa a calcularse solo.
+- **Sin costo:** no tiene compras ni costo inicial. Los productos que lo usan no se pueden cotizar hasta que se compre.
+- **Última compra hace más de 90 días:** es sólo un aviso; sí se puede cotizar.
+- **Conjuntos:** su costo es la suma del costo de su despiece.
+
+El costo nuevo se usa en las hojas de costos y en las cotizaciones nuevas; las cotizaciones ya guardadas conservan sus importes.
 
 ## Entradas
 <!-- ruta: /almacen/entradas | permiso: VIEW_WAREHOUSE_RECEIPTS | icono: bi-box-arrow-in-down -->

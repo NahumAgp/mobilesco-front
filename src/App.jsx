@@ -47,6 +47,7 @@ const InsumosPage = lazy(() => import("./modules/insumos/pages/InsumosPage.jsx")
 const InsumosCostosPage = lazy(() => import("./modules/insumos/pages/InsumosCostosPage.jsx"));
 const InsumosFormPage = lazy(() => import("./modules/insumos/pages/InsumoFormPage.jsx"));
 const TiposInsumoPage = lazy(() => import("./modules/insumos/pages/TiposInsumoPage.jsx"));
+const ComplementosPage = lazy(() => import("./modules/insumos/pages/ComplementosPage.jsx"));
 const SalidasInsumosPage = lazy(() => import("./modules/salidas-insumos/pages/SalidasInsumosPage.jsx"));
 const SalidasInsumosNuevaPage = lazy(() => import("./modules/salidas-insumos/pages/SalidasInsumosNuevaPage.jsx"));
 const AlmacenInicioPage = lazy(() => import("./modules/almacen/pages/AlmacenInicioPage.jsx"));
@@ -79,6 +80,7 @@ const FacturaCfdiDetallePage = lazy(() => import("./modules/compras/pages/Factur
 const EquivalenciasCfdiPage = lazy(() => import("./modules/compras/pages/EquivalenciasCfdiPage.jsx"));
 const KardexPage = lazy(() => import("./modules/kardex/pages/KardexPage"));
 const ProductosCompletosPage = lazy(() => import("./modules/productos/pages/ProductosCompletos/ProductosCompletosPage.jsx"));
+const NuevoProductoPage = lazy(() => import("./modules/productos/pages/NuevoProducto/NuevoProductoPage.jsx"));
 const ProductoCatalogoPage = lazy(() => import("./modules/productos/pages/Productos/ProductoCatalogoPage.jsx"));
 const ProductosCalidadPage = lazy(() => import("./modules/productos/pages/Productos/ProductosCalidadPage.jsx"));
 const ProductoFormPage = lazy(() => import("./modules/productos/pages/Productos/ProductoFormPage.jsx"));
@@ -219,7 +221,8 @@ export default function App() {
 
         {/* MODELOS */}
         <Route path="/modelos" element={withPermission(<ModelosPage />, "VIEW_MODELS")} />
-        <Route path="/modelos/nuevo" element={withPermission(<ModelosFormPage />, ["VIEW_MODELS", "ACTION_MODELS_CREATE"])} />
+        {/* Un modelo se crea junto con sus productos desde el asistente. */}
+        <Route path="/modelos/nuevo" element={<Navigate to="/productos/nuevo" replace />} />
         <Route path="/modelos/:id" element={withPermission(<ModelosFormPage />, ["VIEW_MODELS", "ACTION_MODELS_EDIT"])} />
 
         {/* COLORES */}
@@ -230,6 +233,7 @@ export default function App() {
         {/* Inusmos */}
         <Route path="/insumos" element={withPermission(<InsumosPage />, "VIEW_INVENTORY")} />
         <Route path="/insumos/tipos" element={withPermission(<TiposInsumoPage />, "VIEW_INPUT_TYPES")} />
+        <Route path="/insumos/complementos" element={withPermission(<ComplementosPage />, "VIEW_INPUT_SETS")} />
         <Route path="/insumos/costos" element={withPermission(<InsumosCostosPage />, ["VIEW_INVENTORY", "ACTION_INSUMOS_COSTS"])} />
         <Route path="/insumos/nuevo" element={withPermission(<InsumosFormPage />, ["VIEW_INVENTORY", "ACTION_INVENTORY_CREATE"])} />
         <Route path="/insumos/:id" element={withPermission(<InsumosFormPage />, ["VIEW_INVENTORY", "ACTION_INVENTORY_EDIT"])} />
@@ -302,7 +306,7 @@ export default function App() {
         <Route path="/productos/catalogo/familias/:familiaSlug" element={withPermission(<ProductoCatalogoPage />, "VIEW_PRODUCT_CATALOG")} />
         <Route path="/productos/catalogo/:id" element={withPermission(<ProductoCatalogoPage />, "VIEW_PRODUCT_CATALOG")} />
         <Route path="/productos/calidad" element={withPermission(<ProductosCalidadPage />, "VIEW_PRODUCT_QUALITY")} />
-        <Route path="/productos/nuevo" element={withPermission(<ProductosCompletosPage iniciarCreacion />, ["VIEW_PRODUCTS", "ACTION_PRODUCTS_CREATE"])} />
+        <Route path="/productos/nuevo" element={withPermission(<NuevoProductoPage />, ["VIEW_PRODUCTS", "ACTION_PRODUCTS_CREATE"])} />
         <Route path="/productos/:id" element={withPermission(<ProductoFormPage />, ["VIEW_PRODUCTS", "ACTION_PRODUCTS_EDIT"])} />
         <Route path="/productos/:id/ver" element={withPermission(<ProductoDetalleRedirect />, "VIEW_PRODUCTS")} />
         <Route path="/productos/:id/bom/insumos" element={withPermission(<ProductoInsumosBOMPage />, ["VIEW_PRODUCTS", "ACTION_PRODUCTS_BOM"])} />

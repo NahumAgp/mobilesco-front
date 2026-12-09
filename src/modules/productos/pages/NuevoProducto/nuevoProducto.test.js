@@ -1,0 +1,121 @@
+import { describe, expect, it } from "vitest";
+import {
+  MODELO_NUEVO_REF,
+  construirCombinaciones,
+  construirOpcionesCatalogo,
+  construirOpcionesCategoria,
+  construirOpcionesClasificacion,
+  construirSolicitud
+} from "./nuevoProducto.js";
+
+const materiales = construirOpcionesCatalogo("mat", [{ id: 1, nombre: "Metal" }, { id: 2, nombre: "Madera" }]);
+const colores = construirOpcionesCatalogo("col", [{ id: 5, nombre: "Negro" }], [{ ref: "draft-color-1", nombre: "Arena", codigo: "AR", hex: "#ddc" }]);
+
+describe("asistente de nuevo producto", () => {
+  it("ofrece familias y subfamilias como una sola ruta de clasificación", () => {
+    const opciones = construirOpcionesClasificacion(
+      [{ id: 3, nombre: "Sillas", lineaNombre: "Escolar" }],
+      [{ id: 9, nombre: "Apilables", familiaId: 3 }]
+    );
+    expect(opciones.map((opcion) => opcion.value)).toEqual(["3::", "3::9"]);
+    expect(opciones[1]).toMatchObject({ lineaNombre: "Escolar", familiaNombre: "Sillas", subfamiliaNombre: "Apilables" });
+  });
+
+  it("en un modelo existente no repite las categorías globales que ya tiene", () => {
+    const opciones = construirOpcionesCategoria({
+      categoriasModelo: [{ id: 40, categoria_id: 7, nombre: "Con coderas", codigo: "01" }],
+      categoriasGlobales: [{ id: 7, nombre: "Con coderas" }, { id: 8, nombre: "Sin coderas" }]
+    });
+    expect(opciones.map((opcion) => opcion.key)).toEqual(["nivel-40", "cat-8"]);
+    expect(opciones[0]).toMatchObject({ nivelId: 40, enModelo: true });
+  });
+
+  it("marca las combinaciones que el modelo ya tiene", () => {
+    const categorias = construirOpcionesCategoria({ categoriasModelo: [{ id: 40, categoria_id: 7, nombre: "Base" }] });
+    const combinaciones = construirCombinaciones({
+      categorias,
+      materiales,
+      colores: colores.slice(0, 1),
+      productosExistentes: [{ nivelId: 40, materialId: 1, colorId: 5 }],
+      modeloNombre: "Silla arpa"
+    });
+    expect(combinaciones).toHaveLength(2);
+    expect(combinaciones[0]).toMatchObject({ existe: true, nombre: "SILLA ARPA BASE METAL NEGRO" });
+    expect(combinaciones[1].existe).toBe(false);
+  });
+
+  it("arma la solicitud de un modelo nuevo con sus categorías y catálogos nuevos usados", () => {
+    const categorias = construirOpcionesCategoria({ categoriasGlobales: [{ id: 7, nombre: "Base" }, { id: 8, nombre: "Ejecutiva" }] });
+    const combinaciones = construirCombinaciones({
+      categorias: categorias.slice(0, 1),
+      materiales: materiales.slice(0, 1),
+      colores,
+      modeloNombre: "Silla arpa"
+    });
+    combinaciones[0].incluir = false;
+
+    const solicitud = construirSolicitud({
+      modo: "nuevo",
+      modeloNuevo: { nombre: " Silla arpa ", clasificacion: "3::9", descripcionCorta: "Apilable" },
+      combinaciones,
+      borradores: {}
+    });
+
+    expect(solicitud.modelo).toMatchObject({
+      ref: MODELO_NUEVO_REF,
+      nombre: "Silla arpa",
+      familiaId: 3,
+      subfamiliaId: 9,
+      categorias: [{ ref: "cat-7", categoriaId: 7, nombre: "Base", activo: true }]
+    });
+    expect(solicitud.colores).toEqual([{ ref: "draft-color-1", codigo: "AR", nombre: "Arena", descripcion: undefined, hex: "#ddc" }]);
+    expect(solicitud.variantes).toEqual([
+      expect.objectContaining({
+        clientRef: "cat-7|mat-1|draft-color-1",
+        nombre: "SILLA ARPA BASE METAL ARENA",
+        modeloRef: MODELO_NUEVO_REF,
+        categoriaRef: "cat-7",
+        materialId: 1,
+        colorRef: "draft-color-1",
+        descripcionCorta: "Apilable"
+      })
+    ]);
+  });
+
+  it("en un modelo existente sólo manda las categorías que le faltan", () => {
+    const categorias = construirOpcionesCategoria({
+      categoriasModelo: [{ id: 40, categoria_id: 7, nombre: "Base" }],
+      categoriasGlobales: [{ id: 8, nombre: "Ejecutiva" }]
+    });
+    const combinaciones = construirCombinaciones({ categorias, materiales: materiales.slice(0, 1), colores: colores.slice(0, 1) });
+
+    const solicitud = construirSolicitud({ modo: "existente", modelo: { id: 12, nombre: "Silla" }, combinaciones });
+
+    expect(solicitud.modelo).toBeUndefined();
+    expect(solicitud.categorias).toEqual([
+      { ref: "cat-8", categoriaId: 8, nombre: "Ejecutiva", descripcion: undefined, activo: true, modeloId: 12 }
+    ]);
+    expect(solicitud.variantes.map(({ categoriaId, categoriaRef, modeloId }) => ({ categoriaId, categoriaRef, modeloId }))).toEqual([
+      { categoriaId: 40, categoriaRef: undefined, modeloId: 12 },
+      { categoriaId: undefined, categoriaRef: "cat-8", modeloId: 12 }
+    ]);
+  });
+
+  it("no deja guardar si todas las combinaciones ya existen o se quitaron", () => {
+    expect(() => construirSolicitud({ modo: "existente", modelo: { id: 1 }, combinaciones: [{ existe: true }] }))
+      .toThrow("Elige al menos una combinación nueva");
+  });
+
+  it("manda la familia nueva cuando la clasificación es un borrador", () => {
+    const categorias = construirOpcionesCategoria({ categoriasGlobales: [{ id: 7, nombre: "Base" }] });
+    const combinaciones = construirCombinaciones({ categorias, materiales: materiales.slice(0, 1), colores: colores.slice(0, 1) });
+    const solicitud = construirSolicitud({
+      modo: "nuevo",
+      modeloNuevo: { nombre: "Banca", clasificacion: "draft-familia-1::" },
+      combinaciones,
+      borradores: { familias: [{ ref: "draft-familia-1", nombre: "Bancas", codigo: "BA", lineaId: 2 }], subfamilias: [] }
+    });
+    expect(solicitud.familias).toEqual([{ ref: "draft-familia-1", codigo: "BA", nombre: "Bancas", descripcion: undefined, lineaId: 2 }]);
+    expect(solicitud.modelo).toMatchObject({ familiaId: undefined, familiaRef: "draft-familia-1", subfamiliaId: undefined });
+  });
+});

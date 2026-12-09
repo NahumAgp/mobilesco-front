@@ -45,6 +45,11 @@ export function obtenerProductosPorModelo(modeloId) {
   return request(`${API_PATHS.PRODUCTOS}/por-modelo/${modeloId}`);
 }
 
+/** Qué le falta a cada variante del modelo para poder cotizarse. */
+export function obtenerAvanceModelo(modeloId) {
+  return request(`${API_PATHS.PRODUCTOS}/modelo/${modeloId}/avance`);
+}
+
 export function crearProducto(data) {
   return request(API_PATHS.PRODUCTOS, {
     method: "POST",

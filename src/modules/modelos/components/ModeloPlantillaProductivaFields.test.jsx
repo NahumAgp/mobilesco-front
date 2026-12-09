@@ -181,7 +181,10 @@ describe("ModeloPlantillaProductivaFields", () => {
     expect(within(material).queryByText(/ficha Excel/i)).not.toBeInTheDocument();
     await user.click(within(material).getByText("Insumos", { selector: ".modelo-subpanel-summary .fw-semibold" }));
     expect(within(material).getByText(/Tubo de 1/)).toBeInTheDocument();
-    expect(within(material).getByDisplayValue("28")).toBeInTheDocument();
+    // El costo inicial por plantilla ya no aplica: se muestra el costo calculado del insumo, sin captura.
+    const costo = within(material).getByLabelText("Costo de Tubo de 1");
+    expect(costo).toHaveTextContent("$20.00");
+    expect(within(costo).queryByRole("spinbutton")).not.toBeInTheDocument();
     expect(within(material).getByRole("checkbox", { name: "Costo inicial de insumos de [P] Polipropileno" })).toBeChecked();
     await user.click(within(material).getByText("Operaciones", { selector: ".modelo-operaciones-summary .fw-semibold" }));
     expect(within(material).getByText(/Corte/)).toBeInTheDocument();
@@ -353,7 +356,7 @@ describe("ModeloPlantillaProductivaFields", () => {
     await user.click(screen.getByText("Despiece"));
     expect(screen.getByText("CO2: 6 kg")).toBeInTheDocument();
     expect(screen.getByText("Microalambre: 10 kg")).toBeInTheDocument();
-    expect(screen.getByDisplayValue("26")).toHaveAttribute("readonly");
+    expect(screen.getByLabelText("Costo de Soldadura")).toHaveTextContent("$26.00");
   });
 
   it("selecciona insumos, los copia y los pega en otra categoria con sus cantidades", async () => {
@@ -476,7 +479,8 @@ describe("ModeloPlantillaProductivaFields", () => {
     await user.click(await within(formica).findByPlaceholderText("Buscar insumo o conjunto..."));
     await user.click(within(formica).getByRole("button", { name: "[7500000002286] ADHESIVO AMARILLO" }));
 
-    expect(container.querySelectorAll('[data-modelo-material-id="1"][data-modelo-insumo-id="21"]')).toHaveLength(3);
+    // Cantidad y desperdicio; el costo es de solo lectura.
+    expect(container.querySelectorAll('[data-modelo-material-id="1"][data-modelo-insumo-id="21"]')).toHaveLength(2);
     expect(container.querySelectorAll('[data-modelo-material-id="2"][data-modelo-insumo-id="21"]')).toHaveLength(0);
     expect(container.querySelectorAll('[data-modelo-material-id="3"][data-modelo-insumo-id="21"]')).toHaveLength(0);
 
@@ -486,7 +490,7 @@ describe("ModeloPlantillaProductivaFields", () => {
     await user.click(within(formica).getByRole("button", { name: "Eliminar ADHESIVO AMARILLO de [F] FORMICA" }));
 
     expect(container.querySelectorAll('[data-modelo-material-id="1"][data-modelo-insumo-id="21"]')).toHaveLength(0);
-    expect(container.querySelectorAll('[data-modelo-material-id="2"][data-modelo-insumo-id="21"]')).toHaveLength(3);
+    expect(container.querySelectorAll('[data-modelo-material-id="2"][data-modelo-insumo-id="21"]')).toHaveLength(2);
     expect(container.querySelectorAll('[data-modelo-material-id="3"][data-modelo-insumo-id="21"]')).toHaveLength(0);
   });
 });

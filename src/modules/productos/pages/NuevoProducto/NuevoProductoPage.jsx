@@ -1,0 +1,451 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+
+import { obtenerFamiliasActivas } from "../../../familias/services/familias.js";
+import { obtenerSubfamiliasActivas } from "../../../subfamilias/services/subfamilias.js";
+import { obtenerLineasActivas } from "../../../lineas-producto/services/lineaProducto.js";
+import { obtenerModeloPorId, obtenerModelosActivos } from "../../../modelos/services/modelos.js";
+import { obtenerCategoriasGlobalesActivas } from "../../../modelos/services/categoriasGlobales.js";
+import { obtenerMaterialesActivos } from "../../../materiales/services/materiales.js";
+import { obtenerColores } from "../../../colores/services/color.js";
+import { crearProductoCompleto, obtenerProductosPorModelo } from "../../services/productos";
+import { SimpleDraftModal } from "../ProductosCompletos/components/WizardDraftModal.jsx";
+import PasoModelo from "./PasoModelo.jsx";
+import PasoVariantes from "./PasoVariantes.jsx";
+import PasoRevisar from "./PasoRevisar.jsx";
+import ImagenesStep from "../ProductosCompletos/components/steps/ImagenesStep.jsx";
+import { contarImagenes, subirImagenesCreadas, variantesParaImagenes } from "./subirImagenes.js";
+import {
+  construirCombinaciones,
+  construirOpcionesCatalogo,
+  construirOpcionesCategoria,
+  construirOpcionesClasificacion,
+  construirSolicitud,
+  getLista,
+  leerClasificacion,
+  rutaClasificacion,
+  valorClasificacion
+} from "./nuevoProducto.js";
+
+const PASOS = ["Modelo", "Combinaciones", "Imágenes", "Revisar"];
+const PASO_IMAGENES = 2;
+const PASO_REVISAR = 3;
+
+const SELECCION_VACIA = { categorias: [], materiales: [], colores: [] };
+const BORRADORES_VACIOS = { familias: [], subfamilias: [], categorias: [], materiales: [], colores: [] };
+const MODELO_NUEVO_VACIO = { nombre: "", clasificacion: "", descripcionCorta: "" };
+const IMAGENES_VACIAS = { modelo: null, variantes: {} };
+
+const cargarLista = (promesa) => promesa.then(getLista).catch((error) => {
+  console.error("No se pudo cargar un catálogo del asistente:", error);
+  return [];
+});
+
+export default function NuevoProductoPage() {
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const modeloInicial = searchParams.get("modeloId") || "";
+
+  const [paso, setPaso] = useState(0);
+  const [cargando, setCargando] = useState(true);
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState("");
+  const [errores, setErrores] = useState({});
+
+  const [catalogos, setCatalogos] = useState({
+    lineas: [], familias: [], subfamilias: [], modelos: [], categorias: [], materiales: [], colores: []
+  });
+  const [borradores, setBorradores] = useState(BORRADORES_VACIOS);
+
+  const [modo, setModo] = useState(modeloInicial ? "existente" : "nuevo");
+  const [modeloNuevo, setModeloNuevo] = useState(MODELO_NUEVO_VACIO);
+  const [modeloId, setModeloId] = useState(modeloInicial);
+  const [modelo, setModelo] = useState(null);
+  const [productosExistentes, setProductosExistentes] = useState([]);
+  const [cargandoModelo, setCargandoModelo] = useState(false);
+
+  const [seleccion, setSeleccion] = useState(SELECCION_VACIA);
+  const [excluidas, setExcluidas] = useState(() => new Set());
+  const [modal, setModal] = useState("");
+  const [imagenes, setImagenes] = useState(IMAGENES_VACIAS);
+
+  useEffect(() => {
+    let activo = true;
+    Promise.all([
+      cargarLista(obtenerLineasActivas()),
+      cargarLista(obtenerFamiliasActivas()),
+      cargarLista(obtenerSubfamiliasActivas()),
+      cargarLista(obtenerModelosActivos()),
+      cargarLista(obtenerCategoriasGlobalesActivas()),
+      cargarLista(obtenerMaterialesActivos()),
+      cargarLista(obtenerColores())
+    ]).then(([lineas, familias, subfamilias, modelos, categorias, materiales, colores]) => {
+      if (!activo) return;
+      setCatalogos({
+        lineas,
+        familias,
+        subfamilias,
+        modelos,
+        categorias,
+        materiales,
+        colores: colores.filter((color) => color.activo !== false)
+      });
+      setCargando(false);
+    });
+    return () => {
+      activo = false;
+    };
+  }, []);
+
+  // Al elegir un modelo existente se cargan sus categorías y productos, y se
+  // preseleccionan sus categorías y materiales: lo común es agregar colores.
+  useEffect(() => {
+    if (modo !== "existente" || !modeloId) {
+      setModelo(null);
+      setProductosExistentes([]);
+      return undefined;
+    }
+    let activo = true;
+    setCargandoModelo(true);
+    Promise.all([obtenerModeloPorId(modeloId), obtenerProductosPorModelo(modeloId).then(getLista)])
+      .then(([detalle, productos]) => {
+        if (!activo) return;
+        setModelo(detalle);
+        setProductosExistentes(productos);
+        setSeleccion({
+          categorias: (detalle?.categorias || []).map((nivel) => `nivel-${nivel.id}`),
+          materiales: [...new Set([
+            ...(detalle?.materiales || []).map((material) => material.id),
+            ...productos.map((producto) => producto.materialId)
+          ].filter(Boolean))].map((id) => `mat-${id}`),
+          colores: []
+        });
+        setExcluidas(new Set());
+      })
+      .catch((err) => {
+        if (!activo) return;
+        setModelo(null);
+        setError(err?.message || "No se pudo cargar el modelo.");
+      })
+      .finally(() => {
+        if (activo) setCargandoModelo(false);
+      });
+    return () => {
+      activo = false;
+    };
+  }, [modo, modeloId]);
+
+  const opcionesClasificacion = useMemo(
+    () => construirOpcionesClasificacion(
+      [...catalogos.familias, ...borradores.familias],
+      [...catalogos.subfamilias, ...borradores.subfamilias]
+    ),
+    [catalogos.familias, catalogos.subfamilias, borradores.familias, borradores.subfamilias]
+  );
+
+  const opcionesCategoria = useMemo(
+    () => construirOpcionesCategoria({
+      categoriasModelo: modo === "existente" ? modelo?.categorias || [] : [],
+      categoriasGlobales: catalogos.categorias,
+      borradores: borradores.categorias
+    }),
+    [modo, modelo, catalogos.categorias, borradores.categorias]
+  );
+  const opcionesMaterial = useMemo(
+    () => construirOpcionesCatalogo("mat", catalogos.materiales, borradores.materiales),
+    [catalogos.materiales, borradores.materiales]
+  );
+  const opcionesColor = useMemo(
+    () => construirOpcionesCatalogo("col", catalogos.colores, borradores.colores),
+    [catalogos.colores, borradores.colores]
+  );
+
+  const modeloNombre = modo === "nuevo" ? modeloNuevo.nombre.trim() : modelo?.nombre || "";
+  const rutaModelo = useMemo(() => {
+    if (modo === "nuevo") {
+      return rutaClasificacion(opcionesClasificacion.find((opcion) => opcion.value === modeloNuevo.clasificacion) || {});
+    }
+    return rutaClasificacion(modelo || {});
+  }, [modo, modelo, modeloNuevo.clasificacion, opcionesClasificacion]);
+
+  const combinaciones = useMemo(() => {
+    const elegir = (opciones, claves) => opciones.filter((opcion) => claves.includes(opcion.key));
+    return construirCombinaciones({
+      categorias: elegir(opcionesCategoria, seleccion.categorias),
+      materiales: elegir(opcionesMaterial, seleccion.materiales),
+      colores: elegir(opcionesColor, seleccion.colores),
+      productosExistentes,
+      modeloNombre
+    }).map((combinacion) => ({ ...combinacion, incluir: !excluidas.has(combinacion.key) }));
+  }, [opcionesCategoria, opcionesMaterial, opcionesColor, seleccion, productosExistentes, modeloNombre, excluidas]);
+
+  const aCrear = combinaciones.filter((combinacion) => !combinacion.existe && combinacion.incluir);
+  const variantesImagenes = useMemo(() => variantesParaImagenes(aCrear), [aCrear]);
+  const totalImagenes = contarImagenes(imagenes, aCrear.map((combinacion) => combinacion.key));
+
+  const cambiarModo = (siguiente) => {
+    setModo(siguiente);
+    setSeleccion(SELECCION_VACIA);
+    setExcluidas(new Set());
+    setImagenes(IMAGENES_VACIAS);
+    setErrores({});
+    setError("");
+  };
+
+  const alternarCombinacion = useCallback((key) => {
+    setExcluidas((prev) => {
+      const siguiente = new Set(prev);
+      if (siguiente.has(key)) siguiente.delete(key);
+      else siguiente.add(key);
+      return siguiente;
+    });
+  }, []);
+
+  const validarPaso = () => {
+    if (paso === 0) {
+      const siguientes = {};
+      if (modo === "nuevo") {
+        if (!modeloNuevo.nombre.trim()) siguientes.nombre = "Escribe el nombre del modelo.";
+        if (!leerClasificacion(modeloNuevo.clasificacion).familiaId) siguientes.clasificacion = "Elige dónde se clasifica el modelo.";
+      } else if (!modeloId) {
+        siguientes.modelo = "Elige el modelo.";
+      } else if (!modelo) {
+        siguientes.modelo = "Espera a que cargue el modelo.";
+      }
+      setErrores(siguientes);
+      return Object.keys(siguientes).length === 0;
+    }
+    if (paso === 1 && aCrear.length === 0) {
+      setError("Elige al menos una categoría, un material y un color que formen un producto nuevo.");
+      return false;
+    }
+    return true;
+  };
+
+  const siguiente = () => {
+    setError("");
+    if (!validarPaso()) return;
+    setPaso((prev) => Math.min(prev + 1, PASOS.length - 1));
+  };
+
+  const anterior = () => {
+    setError("");
+    setPaso((prev) => Math.max(prev - 1, 0));
+  };
+
+  const guardar = async () => {
+    if (guardando) return;
+    setError("");
+    try {
+      setGuardando(true);
+      const solicitud = construirSolicitud({ modo, modelo: modelo || {}, modeloNuevo, combinaciones, borradores });
+      const resultado = await crearProductoCompleto(solicitud);
+      const destino = resultado?.modelo?.id || modelo?.id;
+      const total = resultado?.productos?.length ?? aCrear.length;
+      const fallidas = await subirImagenesCreadas({ imagenes, modeloId: destino, productos: resultado?.productos || [] });
+      const avisoImagenes = fallidas > 0
+        ? ` ${fallidas === 1 ? "Una imagen no se pudo subir" : `${fallidas} imágenes no se pudieron subir`}; cárgalas desde el producto.`
+        : "";
+      navigate(destino ? `/modelos/${destino}` : "/productos", {
+        state: {
+          mensaje: `Se ${total === 1 ? "creó 1 producto" : `crearon ${total} productos`}. Completa lo que falta para poder cotizarlos.${avisoImagenes}`
+        }
+      });
+    } catch (err) {
+      setError(err?.message || "No se pudieron crear los productos.");
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const agregarBorrador = (seccion, borrador) => {
+    setBorradores((prev) => ({
+      ...prev,
+      [seccion]: [...prev[seccion].filter((item) => item.ref !== borrador.ref), borrador]
+    }));
+  };
+
+  const guardarBorrador = (borrador) => {
+    const { familiaId } = leerClasificacion(modeloNuevo.clasificacion);
+    if (modal === "familia") {
+      agregarBorrador("familias", borrador);
+      setModeloNuevo((prev) => ({ ...prev, clasificacion: valorClasificacion(borrador.ref) }));
+    } else if (modal === "subfamilia") {
+      agregarBorrador("subfamilias", borrador);
+      const padre = borrador.familiaRef || borrador.familiaId || familiaId;
+      setModeloNuevo((prev) => ({ ...prev, clasificacion: valorClasificacion(padre, borrador.ref) }));
+    } else {
+      const seccion = { categoria: "categorias", material: "materiales", color: "colores" }[modal];
+      agregarBorrador(seccion, borrador);
+      setSeleccion((prev) => ({ ...prev, [seccion]: [...prev[seccion], borrador.ref] }));
+    }
+    setModal("");
+  };
+
+  const catalogosNuevos = useMemo(() => {
+    const usados = (campo) => new Set(aCrear.map((combinacion) => combinacion[campo].key));
+    const nombres = [];
+    if (modo === "nuevo") {
+      const { familiaId, subfamiliaId } = leerClasificacion(modeloNuevo.clasificacion);
+      borradores.familias.filter((item) => item.ref === familiaId).forEach((item) => nombres.push(`familia ${item.nombre}`));
+      borradores.subfamilias.filter((item) => item.ref === subfamiliaId).forEach((item) => nombres.push(`subfamilia ${item.nombre}`));
+    }
+    const categorias = usados("categoria");
+    const materiales = usados("material");
+    const colores = usados("color");
+    borradores.categorias.filter((item) => categorias.has(item.ref)).forEach((item) => nombres.push(`categoría ${item.nombre}`));
+    borradores.materiales.filter((item) => materiales.has(item.ref)).forEach((item) => nombres.push(`material ${item.nombre}`));
+    borradores.colores.filter((item) => colores.has(item.ref)).forEach((item) => nombres.push(`color ${item.nombre}`));
+    return nombres;
+  }, [aCrear, borradores, modo, modeloNuevo.clasificacion]);
+
+  const propsModal = (() => {
+    const { familiaId } = leerClasificacion(modeloNuevo.clasificacion);
+    switch (modal) {
+      case "familia":
+        return { lineas: catalogos.lineas, existingItems: [...catalogos.familias, ...borradores.familias] };
+      case "subfamilia":
+        return {
+          familias: [...catalogos.familias, ...borradores.familias],
+          existingItems: [...catalogos.subfamilias, ...borradores.subfamilias],
+          forcedFamiliaId: familiaId || ""
+        };
+      case "categoria":
+        return { existingItems: opcionesCategoria };
+      case "material":
+        return { existingItems: opcionesMaterial };
+      case "color":
+        return { existingItems: opcionesColor };
+      default:
+        return {};
+    }
+  })();
+
+  if (cargando) {
+    return (
+      <div className="container py-5 text-center">
+        <div className="spinner-border text-primary" role="status"><span className="visually-hidden">Cargando...</span></div>
+        <p className="mt-2 mb-0">Preparando el asistente...</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="container py-4" style={{ maxWidth: "1100px" }}>
+      <div className="d-flex align-items-center justify-content-between mb-3">
+        <h3 className="m-0">Nuevo producto</h3>
+        <button type="button" className="btn btn-outline-secondary" onClick={() => navigate(-1)} disabled={guardando}>
+          Cancelar
+        </button>
+      </div>
+
+      <ol className="nav nav-pills nav-justified mb-4 gap-2" aria-label="Pasos">
+        {PASOS.map((nombre, index) => (
+          <li key={nombre} className="nav-item">
+            <span
+              className={`nav-link ${index === paso ? "active" : index < paso ? "text-success" : "text-muted"}`}
+              aria-current={index === paso ? "step" : undefined}
+            >
+              {index < paso ? <i className="bi bi-check-circle me-2"></i> : <span className="me-2">{index + 1}.</span>}
+              {nombre}
+            </span>
+          </li>
+        ))}
+      </ol>
+
+      <div className="card shadow-sm">
+        <div className="card-body p-4">
+          {paso === 0 && (
+            <PasoModelo
+              modo={modo}
+              onCambiarModo={cambiarModo}
+              modeloNuevo={modeloNuevo}
+              onCambiarModeloNuevo={(cambios) => setModeloNuevo((prev) => ({ ...prev, ...cambios }))}
+              opcionesClasificacion={opcionesClasificacion}
+              modelos={catalogos.modelos}
+              modeloId={modeloId}
+              onElegirModelo={setModeloId}
+              cargandoModelo={cargandoModelo}
+              errores={errores}
+              onNuevaFamilia={() => setModal("familia")}
+              onNuevaSubfamilia={() => setModal("subfamilia")}
+            />
+          )}
+          {paso === 1 && (
+            <PasoVariantes
+              opcionesCategoria={opcionesCategoria}
+              opcionesMaterial={opcionesMaterial}
+              opcionesColor={opcionesColor}
+              seleccion={seleccion}
+              onCambiarSeleccion={(cambios) => setSeleccion((prev) => ({ ...prev, ...cambios }))}
+              combinaciones={combinaciones}
+              excluidas={excluidas}
+              onAlternarCombinacion={alternarCombinacion}
+              onNuevo={setModal}
+              modeloExistente={modo === "existente"}
+            />
+          )}
+          {paso === PASO_IMAGENES && (
+            <>
+              <p className="text-muted">
+                Opcional: puedes cargar las fotos ahora o después desde cada producto.
+              </p>
+              <ImagenesStep
+                data={{ variantes: variantesImagenes, imagenes }}
+                onUpdate={(_seccion, valor) => setImagenes(valor)}
+              />
+            </>
+          )}
+          {paso === PASO_REVISAR && (
+            <PasoRevisar
+              modeloNombre={modeloNombre}
+              rutaModelo={rutaModelo}
+              esModeloNuevo={modo === "nuevo"}
+              aCrear={aCrear}
+              catalogosNuevos={catalogosNuevos}
+              totalImagenes={totalImagenes}
+            />
+          )}
+        </div>
+      </div>
+
+      {error && (
+        <div className="alert alert-danger mt-3 mb-0" role="alert">
+          <i className="bi bi-exclamation-triangle me-2"></i>
+          {error}
+        </div>
+      )}
+
+      <div className="d-flex justify-content-between align-items-center mt-4">
+        <div>
+          {paso > 0 && (
+            <button type="button" className="btn btn-light" onClick={anterior} disabled={guardando}>
+              <i className="bi bi-arrow-left me-2"></i>Anterior
+            </button>
+          )}
+        </div>
+        <div className="d-flex align-items-center gap-3">
+          {paso === 1 && <span className="text-muted small">{aCrear.length} por crear</span>}
+          {paso === PASO_IMAGENES && totalImagenes === 0 && <span className="text-muted small">Puedes saltar este paso</span>}
+          {paso < PASOS.length - 1 ? (
+            <button type="button" className="btn btn-primary" onClick={siguiente}>
+              Siguiente<i className="bi bi-arrow-right ms-2"></i>
+            </button>
+          ) : (
+            <button type="button" className="btn btn-success" onClick={guardar} disabled={guardando || aCrear.length === 0}>
+              {guardando ? "Creando..." : `Crear ${aCrear.length} ${aCrear.length === 1 ? "producto" : "productos"}`}
+            </button>
+          )}
+        </div>
+      </div>
+
+      <SimpleDraftModal
+        show={Boolean(modal)}
+        tipo={modal || "material"}
+        onClose={() => setModal("")}
+        onSave={guardarBorrador}
+        {...propsModal}
+      />
+    </div>
+  );
+}

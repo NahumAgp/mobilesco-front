@@ -1,0 +1,146 @@
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  obtenerFamiliasActivas: vi.fn(),
+  obtenerSubfamiliasActivas: vi.fn(),
+  obtenerLineasActivas: vi.fn(),
+  obtenerModelosActivos: vi.fn(),
+  obtenerModeloPorId: vi.fn(),
+  obtenerCategoriasGlobalesActivas: vi.fn(),
+  obtenerMaterialesActivos: vi.fn(),
+  obtenerColores: vi.fn(),
+  crearProductoCompleto: vi.fn(),
+  obtenerProductosPorModelo: vi.fn(),
+}));
+vi.mock("../../../familias/services/familias.js", () => ({ obtenerFamiliasActivas: mocks.obtenerFamiliasActivas }));
+vi.mock("../../../subfamilias/services/subfamilias.js", () => ({ obtenerSubfamiliasActivas: mocks.obtenerSubfamiliasActivas }));
+vi.mock("../../../lineas-producto/services/lineaProducto.js", () => ({ obtenerLineasActivas: mocks.obtenerLineasActivas }));
+vi.mock("../../../modelos/services/modelos.js", () => ({
+  obtenerModelosActivos: mocks.obtenerModelosActivos,
+  obtenerModeloPorId: mocks.obtenerModeloPorId,
+}));
+vi.mock("../../../modelos/services/categoriasGlobales.js", () => ({
+  obtenerCategoriasGlobalesActivas: mocks.obtenerCategoriasGlobalesActivas,
+}));
+vi.mock("../../../materiales/services/materiales.js", () => ({ obtenerMaterialesActivos: mocks.obtenerMaterialesActivos }));
+vi.mock("../../../colores/services/color.js", () => ({ obtenerColores: mocks.obtenerColores }));
+vi.mock("../../services/productos", () => ({
+  crearProductoCompleto: mocks.crearProductoCompleto,
+  obtenerProductosPorModelo: mocks.obtenerProductosPorModelo,
+}));
+vi.mock("../ProductosCompletos/components/WizardDraftModal.jsx", () => ({ SimpleDraftModal: () => null }));
+
+import NuevoProductoPage from "./NuevoProductoPage.jsx";
+
+function Destino() {
+  const location = useLocation();
+  return <div>ficha {location.pathname} {location.state?.mensaje}</div>;
+}
+
+const renderPagina = (ruta = "/productos/nuevo") =>
+  render(
+    <MemoryRouter initialEntries={[ruta]}>
+      <Routes>
+        <Route path="/productos/nuevo" element={<NuevoProductoPage />} />
+        <Route path="/modelos/:id" element={<Destino />} />
+      </Routes>
+    </MemoryRouter>
+  );
+
+describe("asistente de nuevo producto", () => {
+  beforeEach(() => {
+    Object.values(mocks).forEach((mock) => mock.mockReset());
+    mocks.obtenerLineasActivas.mockResolvedValue([{ id: 1, nombre: "Escolar" }]);
+    mocks.obtenerFamiliasActivas.mockResolvedValue([{ id: 3, nombre: "Sillas", lineaNombre: "Escolar" }]);
+    mocks.obtenerSubfamiliasActivas.mockResolvedValue([]);
+    mocks.obtenerModelosActivos.mockResolvedValue([{ id: 12, codigo: "ARP", nombre: "Silla arpa", familiaNombre: "Sillas" }]);
+    mocks.obtenerCategoriasGlobalesActivas.mockResolvedValue([{ id: 7, nombre: "Base" }, { id: 8, nombre: "Ejecutiva" }]);
+    mocks.obtenerMaterialesActivos.mockResolvedValue([{ id: 1, nombre: "Metal" }]);
+    mocks.obtenerColores.mockResolvedValue([{ id: 5, nombre: "Negro" }, { id: 6, nombre: "Azul" }, { id: 9, nombre: "Viejo", activo: false }]);
+  });
+
+  it("crea un modelo nuevo con todas sus combinaciones en un solo paso", async () => {
+    const user = userEvent.setup();
+    mocks.crearProductoCompleto.mockResolvedValue({ modelo: { id: 30 }, productos: [{}, {}, {}] });
+    renderPagina();
+
+    await user.type(await screen.findByLabelText(/Nombre del modelo/), "Silla nova");
+    await user.click(screen.getByPlaceholderText("Línea › Familia › Subfamilia"));
+    await user.click(screen.getByRole("button", { name: "Escolar › Sillas" }));
+    await user.click(screen.getByRole("button", { name: /Siguiente/ }));
+
+    const categorias = screen.getByRole("region", { name: "Categorías" });
+    await user.click(within(categorias).getByRole("button", { name: /Base/ }));
+    await user.click(within(categorias).getByRole("button", { name: /Ejecutiva/ }));
+    await user.click(within(screen.getByRole("region", { name: "Materiales" })).getByRole("button", { name: /Metal/ }));
+    const colores = screen.getByRole("region", { name: "Colores" });
+    expect(within(colores).queryByRole("button", { name: /Viejo/ })).not.toBeInTheDocument();
+    await user.click(within(colores).getByRole("button", { name: /Negro/ }));
+    await user.click(within(colores).getByRole("button", { name: /Azul/ }));
+
+    expect(screen.getByTestId("total-a-crear")).toHaveTextContent("4 productos");
+    await user.click(screen.getByRole("checkbox", { name: "Crear SILLA NOVA EJECUTIVA METAL AZUL" }));
+    expect(screen.getByTestId("total-a-crear")).toHaveTextContent("3 productos");
+
+    await user.click(screen.getByRole("button", { name: /Siguiente/ }));
+    expect(screen.getByText("Portada del modelo")).toBeInTheDocument();
+    expect(screen.getAllByText(/Arrastra imagenes aqui para/)).toHaveLength(3);
+    await user.click(screen.getByRole("button", { name: /Siguiente/ }));
+    expect(screen.getByText("Escolar › Sillas")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Crear 3 productos" }));
+
+    const solicitud = mocks.crearProductoCompleto.mock.calls[0][0];
+    expect(solicitud.modelo).toMatchObject({ nombre: "Silla nova", familiaId: 3 });
+    expect(solicitud.modelo.categorias.map((categoria) => categoria.categoriaId)).toEqual([7, 8]);
+    expect(solicitud.variantes).toHaveLength(3);
+    expect(await screen.findByText(/ficha \/modelos\/30 Se crearon 3 productos/)).toBeInTheDocument();
+  });
+
+  it("pide nombre y clasificación antes de seguir", async () => {
+    const user = userEvent.setup();
+    renderPagina();
+
+    await user.click(await screen.findByRole("button", { name: /Siguiente/ }));
+
+    expect(screen.getByText("Escribe el nombre del modelo.")).toBeInTheDocument();
+    expect(screen.getByText("Elige dónde se clasifica el modelo.")).toBeInTheDocument();
+  });
+
+  it("desde un modelo existente preselecciona lo que ya tiene y no repite productos", async () => {
+    const user = userEvent.setup();
+    mocks.obtenerModeloPorId.mockResolvedValue({
+      id: 12,
+      nombre: "Silla arpa",
+      lineaNombre: "Escolar",
+      familiaNombre: "Sillas",
+      categorias: [{ id: 40, categoria_id: 7, nombre: "Base" }],
+      materiales: [{ id: 1, nombre: "Metal" }],
+    });
+    mocks.obtenerProductosPorModelo.mockResolvedValue([{ id: 100, nivelId: 40, materialId: 1, colorId: 5 }]);
+    mocks.crearProductoCompleto.mockResolvedValue({ modelo: { id: 12 }, productos: [{}] });
+    renderPagina("/productos/nuevo?modeloId=12");
+
+    await screen.findByDisplayValue(/Silla arpa/);
+    await waitFor(() => expect(screen.queryByText(/Cargando el modelo/)).not.toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: /Siguiente/ }));
+
+    const colores = await screen.findByRole("region", { name: "Colores" });
+    await user.click(within(colores).getByRole("button", { name: /Negro/ }));
+    await user.click(within(colores).getByRole("button", { name: /Azul/ }));
+
+    expect(screen.getByText("Ya existe")).toBeInTheDocument();
+    expect(screen.getByTestId("total-a-crear")).toHaveTextContent("1 producto");
+
+    await user.click(screen.getByRole("button", { name: /Siguiente/ }));
+    await user.click(screen.getByRole("button", { name: /Siguiente/ }));
+    await user.click(screen.getByRole("button", { name: "Crear 1 producto" }));
+
+    const solicitud = mocks.crearProductoCompleto.mock.calls[0][0];
+    expect(solicitud.modelo).toBeUndefined();
+    expect(solicitud.variantes).toEqual([expect.objectContaining({ modeloId: 12, categoriaId: 40, materialId: 1, colorId: 6 })]);
+    expect(await screen.findByText(/ficha \/modelos\/12 Se creó 1 producto/)).toBeInTheDocument();
+  });
+});

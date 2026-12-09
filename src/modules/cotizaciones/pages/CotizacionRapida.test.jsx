@@ -49,6 +49,16 @@ describe("cotizar desde el catálogo visual", () => {
     expect(screen.getByText("Producto enviado: ESC-001-ROJO")).toBeInTheDocument();
   });
 
+  it("avisa sin bloquear cuando hay insumos sin compra reciente", async () => {
+    obtenerProductoCotizable.mockResolvedValue({ id: 9, sku: "ESC-001-ROJO", nombre: "Pupitre rojo", cotizable: true, costoTotal: 100,
+      avisos: ["2 insumos sin compra en los últimos 90 días; su costo puede estar desactualizado"] });
+    obtenerEstructuraCostos.mockResolvedValue({ costoTotal: 100, costoInsumosConDesperdicio: 40, costoOperaciones: 50, costoCif: 10 });
+    renderCatalogoCotizacion();
+
+    expect(await screen.findByRole("status")).toHaveTextContent(/2 insumos sin compra en los últimos 90 días.*Se puede cotizar/);
+    expect((await screen.findAllByRole("button", { name: "Agregar a borrador" }))[0]).toBeEnabled();
+  });
+
   it("explica por qué una variante aún no se puede cotizar", async () => {
     obtenerProductoCotizable.mockResolvedValue({ id: 9, nombre: "Pupitre rojo", cotizable: false, faltantes: ["No cotizable: falta operaciones"] });
     renderCatalogoCotizacion();

@@ -13,7 +13,9 @@ import {
   obtenerProductosPorModelo,
   reordenarOperaciones,
 } from "../../services/productos.js";
-import { actualizarCostoCotizacion, obtenerInsumosActivos } from "../../../insumos/services/insumos.js";
+import { obtenerInsumosActivos } from "../../../insumos/services/insumos.js";
+import { EXPLICACION_COSTO_COTIZACION } from "../../../insumos/utils/costosAlertas.js";
+import ComplementoDesglose from "../../../insumos/components/ComplementoDesglose.jsx";
 import { obtenerOperacionesActivas } from "../../../operaciones/services/operaciones.js";
 import { obtenerTiposInsumo } from "../../../insumos/services/tiposInsumo.js";
 import { obtenerConfiguracionSistema } from "../../../configuracion/services/configuracionSistema.js";
@@ -83,6 +85,7 @@ function SelectorVariantes({ producto, variantes, onCambiar }) {
 function Resumen({ hoja }) {
   const filas = [
     ["Mano de obra", moneda(hoja.manoObra)],
+    ...(hoja.manoObraComplementos > 0 ? [["  · dentro de complementos", `${moneda(hoja.manoObraComplementos)} · ${numero(hoja.minutosComplementos, 2)} min`]] : []),
     ["Materia prima", moneda(hoja.materiaPrima)],
     ["Costo primo", moneda(hoja.costoPrimo), "fuerte"],
     ["Indirectos por minuto (factor)", moneda(hoja.tasaCifMinuto)],
@@ -254,10 +257,6 @@ export default function HojaCostosPage() {
   const guardar = async () => {
     const errorValidacion = validarFilas(filas);
     if (errorValidacion) { setErrorAccion(errorValidacion); return; }
-    if (cambios.costos.length) {
-      const lista = cambios.costos.map((f) => `• ${f.nombre}: ${moneda(f.costoOriginal)} → ${moneda(f.costo)}`).join("\n");
-      if (!window.confirm(`Cambiará el costo de estos insumos en TODOS los productos que los usan:\n\n${lista}\n\n¿Continuar?`)) return;
-    }
     try {
       setGuardando(true);
       setErrorAccion("");
@@ -269,7 +268,6 @@ export default function HojaCostosPage() {
           desperdicioPorcentaje: Number(f.desperdicio || 0),
           observaciones: f.observaciones,
         })),
-        ...cambios.costos.map((f) => actualizarCostoCotizacion(f.insumoId, Number(f.costo))),
         ...cambios.operaciones.map((f) => actualizarOperacionDeProducto(id, f.operacionId, {
           operacionId: f.operacionId,
           cantidad: Number(f.cantidad),
@@ -429,6 +427,7 @@ export default function HojaCostosPage() {
           <h2>Materiales directos</h2>
           {puedeEditar && <button type="button" className="btn btn-sm btn-outline-secondary" disabled={guardando} onClick={() => abrirAgregar("insumo")}><Plus size={15} /> Agregar insumo</button>}
         </div>
+        <p className="text-muted small mb-2">Precio = costo de cotización del insumo. {EXPLICACION_COSTO_COTIZACION}</p>
         {agregando === "insumo" && (
           <div className="hc-agregar">
             <div className="hc-agregar-select">
@@ -455,7 +454,7 @@ export default function HojaCostosPage() {
             <thead>
               <tr>
                 <th>Descripción</th><th>Unidad</th><th className="text-end">Cantidad</th><th className="text-end">Desp. %</th>
-                <th className="text-end">Total</th><th className="text-end">Precio</th><th className="text-end">Importe</th>{puedeEditar && <th aria-label="Acciones" />}
+                <th className="text-end">Total</th><th className="text-end" title={`Costo de cotización del insumo. ${EXPLICACION_COSTO_COTIZACION}`}>Precio</th><th className="text-end">Importe</th>{puedeEditar && <th aria-label="Acciones" />}
               </tr>
             </thead>
             {hoja.gruposInsumos.map((grupo) => (
@@ -463,12 +462,14 @@ export default function HojaCostosPage() {
                 <tr className="hc-grupo"><th colSpan={puedeEditar ? 8 : 7}>{grupo.nombre}</th></tr>
                 {grupo.filas.map((f) => (
                   <tr key={f.insumoId}>
-                    <td>{f.nombre}{f.codigo && <div className="hc-codigo">{f.codigo}</div>}</td>
+                    <td>{f.nombre}{f.codigo && <div className="hc-codigo">{f.codigo}</div>}<ComplementoDesglose item={f.complemento} /></td>
                     <td>{f.unidad}</td>
                     <td className="hc-num"><CampoNumero value={f.cantidad} disabled={bloqueado} ariaLabel={`Cantidad de ${f.nombre}`} onChange={(v) => editarInsumo(f.insumoId, "cantidad", v)} /></td>
                     <td className="hc-num"><CampoNumero value={f.desperdicio} disabled={bloqueado} ariaLabel={`Desperdicio de ${f.nombre}`} onChange={(v) => editarInsumo(f.insumoId, "desperdicio", v)} /></td>
                     <td className="text-end">{numero(f.cantidadTotal)}</td>
-                    <td className="hc-num"><CampoNumero value={f.costo} disabled={bloqueado} ariaLabel={`Precio de ${f.nombre}`} onChange={(v) => editarInsumo(f.insumoId, "costo", v)} /></td>
+                    <td className="text-end" aria-label={`Precio de ${f.nombre}`}>
+                      {Number(f.costo) > 0 ? moneda(f.costo) : <span className="text-danger">Sin costo</span>}
+                    </td>
                     <td className="text-end fw-semibold">{moneda(f.importe)}</td>
                     {puedeEditar && (
                       <td className="hc-fila-acciones">

@@ -24,7 +24,8 @@ const getMaterialLabel = (item) => `${item?.codigo ? `[${item.codigo}] ` : ""}${
 const getUnidad = (item) => item?.unidadMedida?.simbolo ?? item?.unidadMedida ?? item?.unidad_medida ?? "";
 const getTipoInsumo = (item) => item?.tipoInsumo ?? item?.tipo_insumo ?? item?.tipo ?? "";
 const getDesperdicio = (item) => item?.desperdicioPorcentaje ?? item?.desperdicio_porcentaje ?? item?.desperdicio ?? 0;
-const getCostoCotizacion = (item) => item?.costoUnitarioInicial ?? item?.costoCotizacion ?? item?.costo_cotizacion ?? item?.costo_cotizar ?? item?.costo ?? 0;
+// Costo de cotizacion calculado por el back con las compras del insumo; no se captura.
+const getCostoCotizacion = (item) => item?.costoCotizacion ?? item?.costo_cotizacion ?? item?.costo_cotizar ?? item?.costo ?? 0;
 const getTiempoOperacion = (item) => item?.tiempoMinutosInicial ?? item?.tiempoOperacion ?? item?.tiempo_operacion ?? item?.minutos ?? 0;
 const getCostoMinutoOperacion = (item) => item?.costoMinutoInicial ?? item?.costoMinuto ?? item?.costo_minuto ?? 0;
 const INSUMOS_CLIPBOARD_KEY = "mobilesco:modelos:insumosClipboard";
@@ -146,9 +147,7 @@ const normalizarInsumoParaCopiar = (item) => ({
   cantidad: item?.cantidad ?? "",
   desperdicioPorcentaje: getDesperdicio(item),
   costoCotizacion: getCostoCotizacion(item),
-  costoUnitarioInicial: item?.costoUnitarioInicial ?? null,
   costoInicial: Boolean(item?.costoInicial),
-  costoCotizacionOriginal: item?.costoCotizacionOriginal ?? getCostoCotizacion(item),
   ...(item?.conjunto ? { conjunto: true, componentes: item.componentes || [] } : {})
 });
 
@@ -475,7 +474,6 @@ export default function ModeloPlantillaProductivaFields({ modeloId, categorias =
           cantidad: item.cantidad ?? "",
           desperdicioPorcentaje: getDesperdicio(item),
           costoCotizacion: getCostoCotizacion(item),
-          costoCotizacionOriginal: item.costoCotizacionOriginal ?? getCostoCotizacion(item),
           costoInicial: categoria.costoInicialGrupos?.[getMedidasKey(materialId)]?.insumos
             ?? actuales.some((item) => String(getInsumoMaterialId(item) ?? "") === String(materialId ?? "") && item.costoInicial)
         }));
@@ -592,8 +590,7 @@ export default function ModeloPlantillaProductivaFields({ modeloId, categorias =
           desperdicioPorcentaje: getDesperdicio(insumo),
           costoCotizacion: getCostoCotizacion(insumo),
           costoInicial: categoria.costoInicialGrupos?.[getMedidasKey(materialId)]?.insumos
-            ?? actuales.some((item) => String(getInsumoMaterialId(item) ?? "") === String(materialId ?? "") && item.costoInicial),
-          costoCotizacionOriginal: insumo.costoCotizacionOriginal ?? getCostoCotizacion(insumo)
+            ?? actuales.some((item) => String(getInsumoMaterialId(item) ?? "") === String(materialId ?? "") && item.costoInicial)
         }]
       };
     });
@@ -631,18 +628,6 @@ export default function ModeloPlantillaProductivaFields({ modeloId, categorias =
       ...categoria,
       insumos: (categoria.insumos || []).map((item) =>
         String(getId(item)) === String(insumoId) && String(getInsumoMaterialId(item) ?? "") === String(materialId ?? "") ? { ...item, desperdicioPorcentaje } : item
-      )
-    }));
-  };
-
-  const actualizarCostoInsumo = (categoriaIndex, insumoId, costoCotizacion, materialId = null) => {
-    actualizarCategoria(categoriaIndex, (categoria) => ({
-      ...categoria,
-      insumos: (categoria.insumos || []).map((item) =>
-        String(getId(item)) === String(insumoId) && String(getInsumoMaterialId(item) ?? "") === String(materialId ?? "")
-          ? (item.costoUnitarioInicial == null
-            ? { ...item, costoCotizacion }
-            : { ...item, costoUnitarioInicial: costoCotizacion }) : item
       )
     }));
   };
@@ -1195,8 +1180,7 @@ export default function ModeloPlantillaProductivaFields({ modeloId, categorias =
       return !Number.isFinite(cantidad) || cantidad <= 0
         || !Number.isFinite(desperdicio) || desperdicio < 0;
     });
-    const insumosConCostoPorMaterial = insumos.some((item) => item.costoUnitarioInicial != null);
-    const puedeSincronizar = Boolean(modeloId && categoria.id) && !insumosInvalidos && !insumosConCostoPorMaterial;
+    const puedeSincronizar = Boolean(modeloId && categoria.id) && !insumosInvalidos;
     const sincronizando = sincronizandoCategoria === sectionKey;
     const sincronizandoMedidasSeccionActual = sincronizandoMedidas === sectionKey;
     const totalInsumosId = `total-insumos-${sectionKey.replace(/[^a-zA-Z0-9_-]/g, "-")}`;
@@ -1409,7 +1393,7 @@ export default function ModeloPlantillaProductivaFields({ modeloId, categorias =
               className="btn btn-outline-success btn-sm"
               onClick={() => sincronizarVariantes(categoria, categoriaIndex, materialId, titulo)}
               disabled={!puedeSincronizar || sincronizando}
-              title={insumosConCostoPorMaterial ? "Los costos por material requieren costos propios en las variantes" : !modeloId || !categoria.id ? "Guarda el modelo antes de sincronizar variantes" : insumosInvalidos ? "Corrige cantidades antes de sincronizar" : "Sincronizar insumos heredados en variantes"}
+              title={!modeloId || !categoria.id ? "Guarda el modelo antes de sincronizar variantes" : insumosInvalidos ? "Corrige cantidades antes de sincronizar" : "Sincronizar insumos heredados en variantes"}
             >
               <i className="bi bi-arrow-repeat me-1"></i>{sincronizando ? "Sincronizando..." : "Sincronizar variantes"}
             </button>
@@ -1441,7 +1425,7 @@ export default function ModeloPlantillaProductivaFields({ modeloId, categorias =
                   <th>Insumo</th>
                   <th className="text-end" style={{ width: 150 }}>Cantidad</th>
                   <th className="text-end" style={{ width: 135 }}>% Desperdicio</th>
-                  <th className="text-end" style={{ width: 140 }}>Costo</th>
+                  <th className="text-end" style={{ width: 140 }} title="Costo de cotización del insumo: se calcula solo con sus compras recibidas (promedio ponderado de 12 meses, o la última compra si es mayor)">Costo</th>
                   <th className="text-end" style={{ width: 120 }}>Subtotal</th>
                   <th style={{ width: 52 }}></th>
                 </tr>
@@ -1524,22 +1508,15 @@ export default function ModeloPlantillaProductivaFields({ modeloId, categorias =
                         placeholder="% desperdicio"
                       />
                     </td>
-                    <td style={{ width: 140 }}>
-                      <input
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        className="form-control form-control-sm"
-                        value={getCostoCotizacion(item)}
-                        readOnly={item.conjunto}
-                        title={item.conjunto ? "Calculado desde el despiece" : undefined}
-                        data-modelo-categoria-index={categoriaIndex}
-                        data-modelo-insumo-id={getId(item)}
-                        data-modelo-material-id={materialId ?? ""}
-                        data-modelo-insumo-campo="costo"
-                        onChange={(event) => actualizarCostoInsumo(categoriaIndex, getId(item), event.target.value, materialId)}
-                        placeholder="Costo"
-                      />
+                    <td
+                      className="text-end"
+                      style={{ width: 140 }}
+                      aria-label={`Costo de ${item.nombre || getId(item)}`}
+                      title={item.conjunto ? "Calculado desde el despiece" : "Calculado con las compras del insumo"}
+                    >
+                      {Number(getCostoCotizacion(item) || 0) > 0
+                        ? Number(getCostoCotizacion(item)).toLocaleString("es-MX", { style: "currency", currency: "MXN" })
+                        : <span className="text-danger">Sin costo</span>}
                     </td>
                     <td className="text-end fw-semibold" style={{ width: 120 }}>
                       {subtotal.toLocaleString("es-MX", { style: "currency", currency: "MXN" })}

@@ -42,7 +42,8 @@ const getFamiliaNombre = (familia = {}) =>
 export default function ModelosPage() {
   const tamanoPagina = useFilasPorPantalla({ onCambio: (nuevo, anterior) => setPage((actual) => paginaEquivalente(actual, anterior, nuevo)) });
   const navigate = useNavigate();
-  const canCreate = hasPermission(getUser(), "ACTION_MODELS_CREATE");
+  // El modelo se crea junto con sus productos, así que también se necesita poder crear productos.
+  const canCreate = hasPermission(getUser(), "ACTION_MODELS_CREATE") && hasPermission(getUser(), "ACTION_PRODUCTS_CREATE");
   const canExport = hasPermission(getUser(), "ACTION_MODELS_EXPORT");
 
   const [toastMessage, setToastMessage] = useState("");
@@ -296,7 +297,7 @@ export default function ModelosPage() {
             </button>}
             {canCreate && <button
               className="btn modelos-brand-primary"
-              onClick={() => navigate("/modelos/nuevo")}
+              onClick={() => navigate("/productos/nuevo")}
             >
               Nuevo Modelo
             </button>}

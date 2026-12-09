@@ -15,7 +15,6 @@ import {
   puedeGestionarCostosInsumos
 } from "../utils/costosPermisos.js";
 import InsumosTable from "./InsumosTable.jsx";
-import ConjuntosDialog from "../components/ConjuntosDialog.jsx";
 import PageHeader from "../../../components/Sistema/PageHeader.jsx";
 import Toast from "../../../components/ui/Toast.jsx";
 import "./InsumosPage.css";
@@ -149,7 +148,6 @@ function FiltroDropdown({ icono, etiqueta, valor, opciones, alCambiar, placehold
 
 export default function InsumosPage() {
   const tamanoPagina = useFilasPorPantalla({ reservado: 420, altoFila: 62, onCambio: (nuevo, anterior) => setPage((actual) => paginaEquivalente(actual, anterior, nuevo)) });
-  const [mostrarConjuntos, setMostrarConjuntos] = useState(false);
   const [mostrarPanelFiltros, setMostrarPanelFiltros] = useState(false);
   const [tiposDisponibles, setTiposDisponibles] = useState([]);
   const [unidadesDisponibles, setUnidadesDisponibles] = useState([]);
@@ -160,8 +158,6 @@ export default function InsumosPage() {
   const puedeGestionarCostos = puedeGestionarCostosInsumos(user);
   const puedeAjustarStock = puedeAjustarStockManual(user);
   const puedeVerConjuntos = hasPermission(user, "VIEW_INPUT_SETS");
-  const puedeCrearConjuntos = hasPermission(user, "ACTION_INPUT_SETS_CREATE");
-  const puedeEditarConjuntos = hasPermission(user, "ACTION_INPUT_SETS_EDIT");
 
   const [toastMessage, setToastMessage] = useState("");
   const [toastType, setToastType] = useState("success");
@@ -463,20 +459,13 @@ export default function InsumosPage() {
         onClose={() => setToastMessage("")}
       />
 
-      {mostrarConjuntos && (
-        <ConjuntosDialog
-          onClose={() => setMostrarConjuntos(false)}
-          puedeCrear={puedeCrearConjuntos}
-          puedeEditar={puedeEditarConjuntos}
-        />
-      )}
       <PageHeader
         title="Insumos"
         subtitle="Catalogo paginado de insumos y materia prima"
         actions={
           <div className="insumos-header-actions">
-            {puedeVerConjuntos && <button type="button" className="btn btn-outline-primary" onClick={() => setMostrarConjuntos(true)}>
-              <i className="bi bi-collection me-2" aria-hidden="true" />Conjuntos de insumos
+            {puedeVerConjuntos && <button type="button" className="btn btn-outline-primary" onClick={() => navigate("/insumos/complementos")}>
+              <i className="bi bi-collection me-2" aria-hidden="true" />Complementos y conjuntos
             </button>}
             {puedeGestionarCostos && (
               <button

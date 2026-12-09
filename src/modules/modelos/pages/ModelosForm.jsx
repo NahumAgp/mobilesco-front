@@ -20,7 +20,6 @@ import { materialGateway } from "../../materiales/services/materialGateway.js";
 import MaterialModal from "../../materiales/pages/MaterialModal.jsx";
 import ModeloPlantillaProductivaFields from "../components/ModeloPlantillaProductivaFields.jsx";
 import { crearCategoriaGlobal, obtenerCategoriasGlobalesActivas } from "../services/categoriasGlobales.js";
-import { actualizarCostoCotizacion } from "../../insumos/services/insumos.js";
 import { API_BASE_URL } from "../../../config/apiConfig.js";
 import Toast from "../../../components/ui/Toast.jsx";
 import SearchableSelect from "../../../components/ui/SearchableSelect.jsx";
@@ -167,7 +166,8 @@ const getMaterialesDelModelo = (modelo = {}) => {
 const getItemId = (item) => item?.id ?? item?.insumoId ?? item?.operacionId ?? item?.insumo_id ?? item?.operacion_id ?? null;
 const getMaterialId = (item) => item?.materialId ?? item?.material_id ?? item?.id_material ?? item?.material?.id ?? null;
 const getDesperdicioInsumo = (item) => item?.desperdicioPorcentaje ?? item?.desperdicio_porcentaje ?? item?.desperdicio ?? 0;
-const getCostoCotizacionInsumo = (item) => item?.costoUnitarioInicial ?? item?.costoCotizacion ?? item?.costo_cotizacion ?? item?.costo_cotizar ?? item?.costo ?? 0;
+// El costo de cotizacion lo calcula el back con las compras del insumo; aqui solo se muestra.
+const getCostoCotizacionInsumo = (item) => item?.costoCotizacion ?? item?.costo_cotizacion ?? item?.costo_cotizar ?? item?.costo ?? 0;
 
 const getCategoriasDelModelo = (modelo = {}) => {
   const candidatos = [
@@ -198,8 +198,7 @@ const getCategoriasDelModelo = (modelo = {}) => {
               tipoInsumo: insumo?.tipoInsumo ?? insumo?.tipo_insumo ?? "",
               cantidad: insumo?.cantidad ?? "",
               desperdicioPorcentaje: getDesperdicioInsumo(insumo),
-              costoCotizacion: getCostoCotizacionInsumo(insumo),
-              costoCotizacionOriginal: insumo?.costoCotizacionOriginal ?? getCostoCotizacionInsumo(insumo)
+              costoCotizacion: getCostoCotizacionInsumo(insumo)
             }))
           : [],
         operaciones: Array.isArray(categoria?.operaciones)
@@ -874,8 +873,6 @@ export default function ModeloForm({
             conjunto: Boolean(insumo.conjunto),
             cantidad: Number(insumo.cantidad),
             desperdicioPorcentaje: Number(getDesperdicioInsumo(insumo) || 0),
-            costoCotizacion: Number(getCostoCotizacionInsumo(insumo) || 0),
-            costoUnitarioInicial: insumo.costoUnitarioInicial == null ? null : Number(insumo.costoUnitarioInicial),
             costoInicial: Boolean(insumo.costoInicial)
           }))
           .filter((insumo) => Number.isFinite(insumo.id)),
@@ -918,46 +915,6 @@ export default function ModeloForm({
         enfocarInsumoCategoria(insumoConDesperdicioInvalido.categoriaIndex, getItemId(insumoConDesperdicioInvalido.insumo), "desperdicio");
         return;
       }
-      const costosCapturados = categoriasSeleccionadas
-        .flatMap((categoria) => categoria.insumos || [])
-        .filter((insumo) => !insumo.conjunto && insumo.costoUnitarioInicial == null)
-        .map((insumo) => ({
-          id: Number(getItemId(insumo)),
-          nombre: insumo.nombre || `Insumo ${getItemId(insumo)}`,
-          costoCotizacion: Number(getCostoCotizacionInsumo(insumo) || 0),
-          costoOriginal: Number(insumo.costoCotizacionOriginal ?? getCostoCotizacionInsumo(insumo) ?? 0)
-        }))
-        .filter((insumo) => Number.isFinite(insumo.id));
-      const costosCapturadosPorInsumo = new Map();
-      const costoCapturadoDuplicadoDistinto = costosCapturados.find((insumo) => {
-        const key = String(insumo.id);
-        if (!costosCapturadosPorInsumo.has(key)) {
-          costosCapturadosPorInsumo.set(key, insumo);
-          return false;
-        }
-        return costosCapturadosPorInsumo.get(key).costoCotizacion !== insumo.costoCotizacion;
-      });
-      if (costoCapturadoDuplicadoDistinto) {
-        mostrarErrorCategorias(`El insumo ${costoCapturadoDuplicadoDistinto.nombre} tiene costos distintos en categorias diferentes`);
-        return;
-      }
-      const costosModificados = costosCapturados
-        .filter((insumo) => insumo.costoCotizacion !== insumo.costoOriginal);
-      const costosPorInsumo = new Map();
-      costosModificados.forEach((insumo) => costosPorInsumo.set(String(insumo.id), insumo));
-      const costoInvalido = costosModificados.find((insumo) =>
-        !Number.isFinite(insumo.costoCotizacion) || insumo.costoCotizacion <= 0
-      );
-      if (costoInvalido) {
-        mostrarErrorCategorias(`El costo de ${costoInvalido.nombre} debe ser mayor a cero`);
-        const ubicacionCosto = categoriasSeleccionadas
-          .flatMap((categoria, categoriaIndex) => (categoria.insumos || []).map((insumo) => ({ categoriaIndex, insumo })))
-          .find(({ insumo }) => String(getItemId(insumo)) === String(costoInvalido.id));
-        if (ubicacionCosto) {
-          enfocarInsumoCategoria(ubicacionCosto.categoriaIndex, getItemId(ubicacionCosto.insumo), "costo");
-        }
-        return;
-      }
       const operacionConCantidadInvalida = categoriasSeleccionadas
         .flatMap((categoria, categoriaIndex) => (categoria.operaciones || []).map((operacion) => ({ categoriaIndex, operacion })))
         .find(({ operacion }) => {
@@ -988,9 +945,6 @@ export default function ModeloForm({
       }
 
       let respuesta;
-      await Promise.all(Array.from(costosPorInsumo.values()).map((insumo) =>
-        actualizarCostoCotizacion(insumo.id, insumo.costoCotizacion)
-      ));
 
       if (esEdicion) {
         const id = modelo?.id || modeloId;

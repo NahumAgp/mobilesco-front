@@ -736,7 +736,7 @@ export default function ProductosCompletosPage({ iniciarCreacion = false }) {
               <i className="bi bi-upc-scan me-1"></i>
               Validar códigos
             </button>
-            <button className="btn productos-brand-primary" onClick={() => setModoCreacion(true)}>
+            <button className="btn productos-brand-primary" onClick={() => navigate("/productos/nuevo")}>
               <i className="bi bi-plus-circle me-2"></i>
               Nuevo Producto
             </button>

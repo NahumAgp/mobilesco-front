@@ -1,10 +1,9 @@
 // pages/TiposProducto/TipoProductoFormPage.jsx
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useLocation, useParams, useNavigate } from "react-router-dom";
 import ModelosForm from "./ModelosForm.jsx";
-import { obtenerProductos } from "../../productos/services/productos.js";
+import { obtenerAvanceModelo, obtenerProductos } from "../../productos/services/productos.js";
 import { API_BASE_URL } from "../../../config/apiConfig.js";
-import ProductoRapidoDrawer from "./ProductoRapidoDrawer.jsx";
 import "./ModelosPage.css";
 
 const extraerListaProductos = (respuesta) => {
@@ -97,6 +96,12 @@ const getProductoImagen = (producto) => {
   return imagenes.find((imagen) => imagen?.url) || null;
 };
 
+const textoFaltantes = (faltantes = []) =>
+  faltantes
+    .map((faltante) => String(faltante || "").replace(/^No cotizable:\s*(falta\s+)?/i, "").trim())
+    .filter(Boolean)
+    .join("; ");
+
 const toPreviewUrl = (url) => {
   if (!url || typeof url !== "string") return "";
   if (/^https?:\/\//i.test(url)) return url;
@@ -107,11 +112,13 @@ const toPreviewUrl = (url) => {
 export default function ModelosFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const mensajeCreacion = location.state?.mensaje || "";
   const esEdicion = Boolean(id);
   const [productos, setProductos] = useState([]);
   const [loadingProductos, setLoadingProductos] = useState(false);
   const [errorProductos, setErrorProductos] = useState("");
-  const [mostrarNuevoProducto, setMostrarNuevoProducto] = useState(false);
+  const [avance, setAvance] = useState(null);
 
   const cargarProductosDelModelo = useCallback(
     async (debeContinuar = () => true) => {
@@ -129,13 +136,20 @@ export default function ModelosFormPage() {
           setErrorProductos("");
         }
 
-        const respuesta = await obtenerProductos({
-          page: 0,
-          size: 100,
-          modeloId: id,
-          sortBy: "sku",
-          direction: "asc"
-        });
+        const [respuesta, avanceModelo] = await Promise.all([
+          obtenerProductos({
+            page: 0,
+            size: 100,
+            modeloId: id,
+            sortBy: "sku",
+            direction: "asc"
+          }),
+          // El avance es informativo: si falla, el listado se muestra igual.
+          obtenerAvanceModelo(id).catch((error) => {
+            console.error("Error cargando el avance del modelo:", error);
+            return null;
+          })
+        ]);
         const lista = extraerListaProductos(respuesta);
         const filtrados = lista.filter(
           (producto) => String(obtenerModeloRelacionadoId(producto) ?? "") === String(id)
@@ -143,11 +157,13 @@ export default function ModelosFormPage() {
 
         if (debeContinuar()) {
           setProductos(filtrados);
+          setAvance(avanceModelo);
         }
       } catch (error) {
         if (debeContinuar()) {
           setErrorProductos("No se pudieron cargar los productos de este modelo");
           setProductos([]);
+          setAvance(null);
           console.error("Error cargando productos del modelo:", error);
         }
       } finally {
@@ -170,6 +186,11 @@ export default function ModelosFormPage() {
 
   const totalProductos = useMemo(() => productos.length, [productos]);
 
+  const avancePorProducto = useMemo(
+    () => new Map((avance?.variantes || []).map((variante) => [String(variante.productoId), variante])),
+    [avance]
+  );
+
   return (
     <div className="container mt-4 modelos-page-shell">
       <div className="d-flex align-items-center justify-content-between mb-3">
@@ -178,6 +199,13 @@ export default function ModelosFormPage() {
           Volver
         </button>
       </div>
+
+      {mensajeCreacion && (
+        <div className="alert alert-success" role="status">
+          <i className="bi bi-check-circle me-2"></i>
+          {mensajeCreacion}
+        </div>
+      )}
 
       <div className="card mb-4 modelos-table-card">
         <div className="card-body">
@@ -191,14 +219,26 @@ export default function ModelosFormPage() {
             <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
               <h5 className="mb-0">Productos de este modelo</h5>
               <div className="d-flex align-items-center gap-2">
+                {avance && avance.totalVariantes > 0 && (
+                  <span
+                    className={`badge ${
+                      avance.listasParaCotizar === avance.totalVariantes
+                        ? "bg-success-subtle text-success border border-success-subtle"
+                        : "bg-warning-subtle text-warning-emphasis border border-warning-subtle"
+                    }`}
+                    data-testid="modelo-avance-resumen"
+                  >
+                    {avance.listasParaCotizar} de {avance.totalVariantes} listas para cotizar
+                  </span>
+                )}
                 <span className="badge bg-secondary">{totalProductos}</span>
                 <button
                   type="button"
                   className="btn btn-sm modelos-brand-primary px-3"
-                  onClick={() => setMostrarNuevoProducto(true)}
+                  onClick={() => navigate(`/productos/nuevo?modeloId=${id}`)}
                 >
                   <i className="bi bi-plus-lg me-1"></i>
-                  Nuevo producto
+                  Agregar productos
                 </button>
               </div>
             </div>
@@ -267,15 +307,39 @@ export default function ModelosFormPage() {
                           })()}
                         </td>
                         <td>
-                          <span
-                            className={`badge ${
-                              producto.activo
-                                ? "bg-success-subtle text-success border border-success-subtle"
-                                : "bg-secondary-subtle text-secondary border border-secondary-subtle"
-                            }`}
-                          >
-                            {producto.activo ? "Activo" : "Inactivo"}
-                          </span>
+                          {(() => {
+                            const variante = avancePorProducto.get(String(producto.id));
+                            if (!producto.activo) {
+                              return (
+                                <span className="badge bg-secondary-subtle text-secondary border border-secondary-subtle">
+                                  Inactivo
+                                </span>
+                              );
+                            }
+                            if (!variante) {
+                              return (
+                                <span className="badge bg-success-subtle text-success border border-success-subtle">
+                                  Activo
+                                </span>
+                              );
+                            }
+                            if (variante.cotizable) {
+                              return (
+                                <span className="badge bg-success-subtle text-success border border-success-subtle">
+                                  Lista para cotizar
+                                </span>
+                              );
+                            }
+                            const faltantes = textoFaltantes(variante.faltantes);
+                            return (
+                              <div>
+                                <span className="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">
+                                  Pendiente
+                                </span>
+                                {faltantes && <div className="small text-muted mt-1">Falta: {faltantes}</div>}
+                              </div>
+                            );
+                          })()}
                         </td>
                         <td className="text-end">
                           <div className="btn-group btn-group-sm" role="group">
@@ -304,16 +368,6 @@ export default function ModelosFormPage() {
           </div>
         </div>
       )}
-
-      <ProductoRapidoDrawer
-        show={mostrarNuevoProducto}
-        modeloId={id}
-        onClose={() => setMostrarNuevoProducto(false)}
-        onSaved={async () => {
-          setMostrarNuevoProducto(false);
-          await cargarProductosDelModelo();
-        }}
-      />
     </div>
   );
 }

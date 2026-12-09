@@ -82,13 +82,6 @@ export function actualizarInsumo(id, data) {
   });
 }
 
-export function actualizarCostoCotizacion(id, costoCotizacion) {
-  return request(`${API_PATHS.INSUMOS}/${id}/costo-cotizacion`, {
-    method: "PATCH",
-    body: JSON.stringify({ costoCotizacion })
-  });
-}
-
 export function actualizarEstadoInsumo(id, activo) {
   return request(`${API_PATHS.INSUMOS}/${id}/estado`, {
     method: "PATCH",

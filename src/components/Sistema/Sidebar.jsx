@@ -205,6 +205,7 @@ export default function Sidebar({ isOpen, toggleSidebar, closeSidebar }) {
     showAlmacen && { to: "/almacen", label: "Almacén", icon: "bi-archive", section: "Almacen" },
     can("VIEW_INVENTORY") && { to: "/insumos", label: "Insumos", icon: "bi-nut", section: "Almacen" },
     can("VIEW_WAREHOUSE_RECEIPTS") && { to: "/almacen/entradas", label: "Entradas", icon: "bi-box-arrow-in-down", section: "Almacen" },
+    can("VIEW_INPUT_SETS") && { to: "/insumos/complementos", label: "Complementos", shortLabel: "Complem.", icon: "bi-collection", section: "Almacen" },
     can("VIEW_INPUT_TYPES") && { to: "/insumos/tipos", label: "Tipos de insumo", shortLabel: "Tipos", icon: "bi-tags", section: "Almacen" },
     can("VIEW_INVENTORY_OUTPUTS") && { to: "/salidas-insumos", label: "Salidas", icon: "bi-box-arrow-right", section: "Almacen" },
     can("VIEW_WAREHOUSE_REQUISITIONS") && { to: "/almacen/requisiciones", label: "Requisiciones", shortLabel: "Req.", icon: "bi-clipboard-plus", section: "Almacen" },
@@ -479,6 +480,7 @@ export default function Sidebar({ isOpen, toggleSidebar, closeSidebar }) {
               <LinkItem to="/almacen" label="Inicio de Almacén" icon="bi-house-door" sub onClick={() => handleRouteNavigation("/almacen")} />
               {can("VIEW_INVENTORY") && <LinkItem to="/insumos" label="Insumos" icon="bi-nut" sub onClick={() => handleRouteNavigation("/insumos")} />}
               {can("VIEW_WAREHOUSE_RECEIPTS") && <LinkItem to="/almacen/entradas" label="Entradas" icon="bi-box-arrow-in-down" sub onClick={() => handleRouteNavigation("/almacen/entradas")} />}
+              {can("VIEW_INPUT_SETS") && <LinkItem to="/insumos/complementos" label="Complementos" icon="bi-collection" sub onClick={() => handleRouteNavigation("/insumos/complementos")} />}
               {can("VIEW_INPUT_TYPES") && <LinkItem to="/insumos/tipos" label="Tipos de insumo" icon="bi-tags" sub onClick={() => handleRouteNavigation("/insumos/tipos")} />}
               {can("VIEW_INVENTORY_OUTPUTS") && <LinkItem to="/salidas-insumos" label="Salidas" icon="bi-box-arrow-right" sub onClick={() => handleRouteNavigation("/salidas-insumos")} />}
               {can("VIEW_WAREHOUSE_REQUISITIONS") && <LinkItem to="/almacen/requisiciones" label="Requisiciones" icon="bi-clipboard-plus" sub onClick={() => handleRouteNavigation("/almacen/requisiciones")} />}

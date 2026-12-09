@@ -5,11 +5,8 @@ import usePersistedState from "../../../hooks/usePersistedState.js";
 import { useNavigate } from "react-router-dom";
 
 import PageHeader from "../../../components/Sistema/PageHeader.jsx";
-import Toast from "../../../components/ui/Toast.jsx";
-import { getUser } from "../../auth/services/authService.js";
-import { actualizarCostoCotizacion, obtenerCostosInsumos } from "../services/insumos.js";
-import { puedeGestionarCostosInsumos } from "../utils/costosPermisos.js";
-import { evaluarAlertasCosto } from "../utils/costosAlertas.js";
+import { obtenerCostosInsumos } from "../services/insumos.js";
+import { describirOrigenCosto, evaluarAlertasCosto, EXPLICACION_COSTO_COTIZACION } from "../utils/costosAlertas.js";
 import "./InsumosPage.css";
 import useFilasPorPantalla, { paginaEquivalente } from "../../../hooks/useFilasPorPantalla.js";
 
@@ -69,7 +66,6 @@ function renderHeaderLabel(label) {
 export default function InsumosCostosPage() {
   const tamanoPagina = useFilasPorPantalla({ onCambio: (nuevo, anterior) => setPage((actual) => paginaEquivalente(actual, anterior, nuevo)) });
   const navigate = useNavigate();
-  const puedeGestionarCostos = puedeGestionarCostosInsumos(getUser());
   const [costos, setCostos] = useState([]);
   const [pageInfo, setPageInfo] = useState({
     totalElements: 0,
@@ -84,11 +80,6 @@ export default function InsumosCostosPage() {
   const busqueda = useDebouncedValue(busquedaInput, 350);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [editingId, setEditingId] = useState(null);
-  const [draftValue, setDraftValue] = useState("");
-  const [savingId, setSavingId] = useState(null);
-  const [toastMessage, setToastMessage] = useState("");
-  const [toastType, setToastType] = useState("success");
 
   const cargarCostos = useCallback(async () => {
     try {
@@ -135,46 +126,6 @@ export default function InsumosCostosPage() {
     }
   }, [loading, page, pageInfo.totalPages]);
 
-  const iniciarEdicion = (item) => {
-    if (!puedeGestionarCostos) return;
-    setEditingId(item.id);
-    setDraftValue(item.costoCotizacion ? String(item.costoCotizacion) : "");
-  };
-
-  const cancelarEdicion = () => {
-    setEditingId(null);
-    setDraftValue("");
-  };
-
-  const guardarCosto = async (item) => {
-    if (!puedeGestionarCostos) {
-      setToastType("danger");
-      setToastMessage("No tienes permisos para modificar costos de cotizacion");
-      return;
-    }
-
-    const valor = Number(draftValue);
-    if (!Number.isFinite(valor) || valor <= 0) {
-      setToastType("danger");
-      setToastMessage("El costo de cotizacion debe ser mayor a 0");
-      return;
-    }
-
-    try {
-      setSavingId(item.id);
-      const actualizado = await actualizarCostoCotizacion(item.id, valor);
-      setCostos((prev) => prev.map((actual) => (actual.id === item.id ? actualizado : actual)));
-      setToastType("success");
-      setToastMessage("Costo de cotizacion actualizado");
-      cancelarEdicion();
-    } catch (err) {
-      setToastType("danger");
-      setToastMessage(err.message || "No se pudo actualizar el costo");
-    } finally {
-      setSavingId(null);
-    }
-  };
-
   const irAPagina = (nuevaPagina) => {
     if (nuevaPagina < 0) return;
     if (pageInfo.totalPages > 0 && nuevaPagina >= pageInfo.totalPages) return;
@@ -220,11 +171,9 @@ export default function InsumosCostosPage() {
 
   return (
     <>
-      <Toast message={toastMessage} type={toastType} onClose={() => setToastMessage("")} />
-
       <PageHeader
         title="Costos de insumos"
-        subtitle="Ultima compra, promedio y cotizacion por insumo"
+        subtitle="Costo de cotización calculado con las compras de cada insumo"
         actions={
           <div className="insumos-header-actions">
             <button className="btn btn-outline-secondary me-2" onClick={() => navigate("/insumos")}>
@@ -240,14 +189,9 @@ export default function InsumosCostosPage() {
       />
 
       {error && <div className="alert alert-danger">{error}</div>}
-      {!puedeGestionarCostos && (
-        <div className="alert alert-info">
-          Puedes consultar los costos, pero solo Dev/Admin y Subdireccion administrativa pueden modificarlos.
-        </div>
-      )}
       <div className="alert alert-info">
-        Revisa los costos sin fecha o con más de 90 días, y las diferencias de al menos 15% frente a la última compra
-        (o al promedio si no hay compras). Guardar el costo, incluso sin cambiar su importe, confirma la revisión.
+        <strong>Costo de cotización:</strong> {EXPLICACION_COSTO_COTIZACION} Los insumos sin compras conservan su
+        costo inicial hasta su primera compra. Si la última compra tiene más de 90 días solo se muestra un aviso.
       </div>
 
       <div className="insumos-page-shell">
@@ -294,18 +238,17 @@ export default function InsumosCostosPage() {
                   <th>{renderHeaderLabel("Codigo")}</th>
                   {renderSortableHeader("nombre", "Insumo")}
                   <th>{renderHeaderLabel("Unidad")}</th>
-                  <th className="text-end">{renderHeaderLabel("Ultimo costo compra")}</th>
-                  <th className="text-end">{renderHeaderLabel("Costo promedio")}</th>
-                  {renderSortableHeader("costoCotizacion", "Costo cotizacion", "text-end")}
+                  <th className="text-end">{renderHeaderLabel("Promedio 12 meses")}</th>
+                  <th className="text-end">{renderHeaderLabel("Última compra")}</th>
+                  {renderSortableHeader("costoCotizacion", "Costo cotización", "text-end")}
+                  <th>{renderHeaderLabel("De dónde sale")}</th>
                   <th>{renderHeaderLabel("Estado")}</th>
-                  <th className="text-end">{renderHeaderLabel("Actualizado")}</th>
-                  <th className="text-end">{renderHeaderLabel("Acciones")}</th>
+                  <th className="text-end">{renderHeaderLabel("Fecha última compra")}</th>
                 </tr>
               </thead>
               <tbody>
                 {costos.length > 0 ? (
                   costos.map((item) => {
-                    const estaEditando = editingId === item.id;
                     const cotizacionPendiente = !item.costoCotizacion || Number(item.costoCotizacion) <= 0;
                     const alertasCosto = evaluarAlertasCosto(item);
 
@@ -324,25 +267,18 @@ export default function InsumosCostosPage() {
                             {item.unidadMedidaSimbolo || item.unidadMedidaNombre || "-"}
                           </span>
                         </td>
-                        <td className="text-end">{formatCurrency(item.ultimoCostoCompra)}</td>
-                        <td className="text-end">{formatCurrency(item.costoPromedio)}</td>
-                        <td className="text-end insumos-cost-edit-cell">
-                          {estaEditando ? (
-                            <input
-                              type="number"
-                              min="0.01"
-                              step="0.01"
-                              className="form-control form-control-sm text-end"
-                              value={draftValue}
-                              onChange={(event) => setDraftValue(event.target.value)}
-                              autoFocus
-                            />
-                          ) : (
-                            <span className={cotizacionPendiente ? "text-danger fw-bold" : "text-success fw-bold"}>
-                              {formatCurrency(item.costoCotizacion)}
-                            </span>
-                          )}
+                        <td className="text-end">
+                          {item.origenCostoCotizacion === "COMPRAS" ? formatCurrency(item.costoPromedioCompras) : "-"}
                         </td>
+                        <td className="text-end">
+                          {item.origenCostoCotizacion === "COMPRAS" ? formatCurrency(item.costoUltimaCompra) : "-"}
+                        </td>
+                        <td className="text-end">
+                          <span className={cotizacionPendiente ? "text-danger fw-bold" : "text-success fw-bold"}>
+                            {formatCurrency(item.costoCotizacion)}
+                          </span>
+                        </td>
+                        <td className="small text-muted">{describirOrigenCosto(item)}</td>
                         <td>
                           <div className="d-flex flex-column gap-1">
                             <span
@@ -366,40 +302,8 @@ export default function InsumosCostosPage() {
                             ))}
                           </div>
                         </td>
-                        <td className="text-end text-muted small">{formatDate(item.fechaActualizacion)}</td>
-                        <td className="text-end insumos-actions">
-                          {estaEditando ? (
-                            <div className="btn-group btn-group-sm">
-                              <button
-                                className="btn insumos-brand-outline"
-                                onClick={() => guardarCosto(item)}
-                                disabled={savingId === item.id}
-                                title="Guardar"
-                              >
-                                <i className="bi bi-check-lg"></i>
-                              </button>
-                              <button
-                                className="btn btn-outline-secondary"
-                                onClick={cancelarEdicion}
-                                disabled={savingId === item.id}
-                                title="Cancelar"
-                              >
-                                <i className="bi bi-x-lg"></i>
-                              </button>
-                            </div>
-                          ) : (
-                            puedeGestionarCostos ? (
-                              <button
-                                className="btn btn-sm insumos-brand-outline"
-                                onClick={() => iniciarEdicion(item)}
-                                title="Editar costo"
-                              >
-                                <i className="bi bi-pencil"></i>
-                              </button>
-                            ) : (
-                              <span className="text-muted small">Solo lectura</span>
-                            )
-                          )}
+                        <td className="text-end text-muted small">
+                          {item.origenCostoCotizacion === "COMPRAS" ? formatDate(item.fechaCostoCotizacion) : "-"}
                         </td>
                       </tr>
                     );

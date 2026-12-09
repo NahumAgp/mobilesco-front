@@ -7,7 +7,8 @@ import {
   eliminarInsumoDeProducto,
   obtenerEstructuraCostos,
 } from "../../services/productos.js";
-import { actualizarCostoCotizacion } from "../../../insumos/services/insumos.js";
+import { EXPLICACION_COSTO_COTIZACION } from "../../../insumos/utils/costosAlertas.js";
+import ComplementoDesglose from "../../../insumos/components/ComplementoDesglose.jsx";
 import Card from "../../../../components/ui/Card.jsx";
 
 function formatCurrency(value) {
@@ -193,16 +194,6 @@ export default function ProductoCostosPanel({ productoId, embedded = false, summ
     Number(costosInsumos[item.insumoId] || 0) <= 0
   ), [costosInsumos, estructura?.insumos]);
 
-  const costosInsumosActualizados = useMemo(() => (estructura?.insumos || [])
-    .map((item) => ({
-      insumoId: item.insumoId,
-      insumoNombre: item.insumoNombre,
-      costoOriginal: Number(item.costoUnitario || 0),
-      costoCotizacion: Number(costosInsumos[item.insumoId] || 0),
-    }))
-    .filter((item) => item.costoCotizacion !== item.costoOriginal),
-  [costosInsumos, estructura?.insumos]);
-
   const insumosIds = useMemo(() => (estructura?.insumos || []).map((item) => String(item.insumoId)), [estructura?.insumos]);
   const todosInsumosSeleccionados = insumosIds.length > 0
     && insumosIds.every((insumoId) => insumosSeleccionados.includes(insumoId));
@@ -231,23 +222,11 @@ export default function ProductoCostosPanel({ productoId, embedded = false, summ
       setErrorInsumos("Captura una cantidad mayor a 0 para cada insumo.");
       return;
     }
-    const costoInvalido = costosInsumosActualizados.find((item) =>
-      !Number.isFinite(item.costoCotizacion) || item.costoCotizacion <= 0
-    );
-    if (costoInvalido) {
-      setErrorInsumos(`Captura un costo mayor a 0 para ${costoInvalido.insumoNombre}.`);
-      return;
-    }
     try {
       setGuardandoCantidades(true);
       setErrorInsumos("");
       setMensajeCantidades("");
-      await Promise.all([
-        ...insumosPayload.map((item) => actualizarInsumoDeProducto(productoId, item.insumoId, item)),
-        ...costosInsumosActualizados.map((item) =>
-          actualizarCostoCotizacion(item.insumoId, item.costoCotizacion)
-        ),
-      ]);
+      await Promise.all(insumosPayload.map((item) => actualizarInsumoDeProducto(productoId, item.insumoId, item)));
       setMensajeCantidades("Cambios de insumos guardados.");
       await cargar();
       notificarActualizacion();
@@ -408,7 +387,15 @@ export default function ProductoCostosPanel({ productoId, embedded = false, summ
           />
         </div>
         <div className="col-12 col-md-6 col-xl-4">
-          <CostCard title="Mano de obra" value={formatCurrency(estructura.costoOperaciones)} description="Costo de operaciones" icon="bi-gear-wide-connected" tone="success" />
+          <CostCard
+            title="Mano de obra"
+            value={formatCurrency(estructura.costoOperaciones)}
+            description={Number(estructura.costoManoObraComplementos || 0) > 0
+              ? `Operaciones del producto; ${formatCurrency(estructura.costoManoObraComplementos)} más va dentro de los complementos`
+              : "Costo de operaciones"}
+            icon="bi-gear-wide-connected"
+            tone="success"
+          />
         </div>
         <div className="col-12 col-md-6 col-xl-4">
           <CostCard title="Costo primo" value={formatCurrency(estructura.costoPrimo)} description="Insumos + operaciones" icon="bi-clipboard-data" tone="dark" />
@@ -417,7 +404,7 @@ export default function ProductoCostosPanel({ productoId, embedded = false, summ
           <CostCard
             title="CIF / SIF"
             value={formatCurrency(estructura.costoCif)}
-            description={`${Number(estructura.tiempoOperacionesMinutos || 0).toFixed(2)} min x ${formatCurrency(estructura.tasaCifMinuto)}/min`}
+            description={`${(Number(estructura.tiempoOperacionesMinutos || 0) + Number(estructura.tiempoComplementosMinutos || 0)).toFixed(2)} min x ${formatCurrency(estructura.tasaCifMinuto)}/min${Number(estructura.tiempoComplementosMinutos || 0) > 0 ? ` (incluye ${Number(estructura.tiempoComplementosMinutos).toFixed(2)} min de complementos)` : ""}`}
             icon="bi-diagram-3"
             tone="warning"
           />
@@ -471,9 +458,10 @@ export default function ProductoCostosPanel({ productoId, embedded = false, summ
             <i className="bi bi-exclamation-triangle me-2" />
             No hay costos en {insumosSinCosto.length} insumo{insumosSinCosto.length === 1 ? "" : "s"}:
             {" "}
-            {insumosSinCosto.map((item) => item.insumoNombre).join(", ")}.
+            {insumosSinCosto.map((item) => item.insumoNombre).join(", ")}. Se calculará con su primera compra.
           </div>
         )}
+        <p className="text-muted small mb-3">Costo = costo de cotización del insumo. {EXPLICACION_COSTO_COTIZACION}</p>
         {estructura.insumos?.length ? (
           <>
           <div className="producto-insumo-bulkbar">
@@ -530,6 +518,7 @@ export default function ProductoCostosPanel({ productoId, embedded = false, summ
                     <td>
                       <div className="fw-semibold">{item.insumoNombre}</div>
                       {item.observaciones && <div className="text-muted small">{item.observaciones}</div>}
+                      <ComplementoDesglose item={item} />
                     </td>
                     <td className="text-end">
                       <input
@@ -550,22 +539,10 @@ export default function ProductoCostosPanel({ productoId, embedded = false, summ
                     </td>
                     <td>{item.insumoUnidad}</td>
                     <td className="text-end">{Number(item.desperdicioPorcentaje || 0).toFixed(2)}%</td>
-                    <td className="text-end">
-                      <input
-                        className={`form-control form-control-sm producto-insumo-costo ${costoPendiente ? "is-invalid" : ""}`}
-                        type="number"
-                        inputMode="decimal"
-                        min="0.01"
-                        step="0.01"
-                        aria-label={`Costo de ${item.insumoNombre}`}
-                        value={costosInsumos[item.insumoId] ?? ""}
-                        placeholder="0.00"
-                        onChange={(event) => {
-                          setMensajeCantidades("");
-                          setErrorInsumos("");
-                          setCostosInsumos((actual) => ({ ...actual, [item.insumoId]: event.target.value }));
-                        }}
-                      />
+                    <td className="text-end" aria-label={`Costo de ${item.insumoNombre}`}>
+                      {costoPendiente
+                        ? <span className="text-danger">Sin costo</span>
+                        : formatCurrency(costosInsumos[item.insumoId])}
                     </td>
                     <td className="text-end fw-semibold">{formatCurrency(
                       Number(cantidades[item.insumoId] || 0)

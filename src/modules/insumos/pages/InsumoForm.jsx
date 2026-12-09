@@ -16,9 +16,9 @@ import { Ean13BarcodeSvg } from "../components/barcode/Ean13Barcode.jsx";
 import { obtenerBitsEan13 } from "../components/barcode/ean13Utils.js";
 import {
   puedeAjustarStockManual,
-  puedeGestionarCatalogoInsumos,
-  puedeGestionarCostosInsumos
+  puedeGestionarCatalogoInsumos
 } from "../utils/costosPermisos.js";
+import { describirOrigenCosto, EXPLICACION_COSTO_COTIZACION } from "../utils/costosAlertas.js";
 import "./InsumoForm.css";
 
 export default function InsumoForm({ 
@@ -52,10 +52,10 @@ export default function InsumoForm({
   const esModal = Boolean(onSave);
   const esEdicion = Boolean(insumoId) || Boolean(insumo);
   const usuarioActual = getUser();
-  const puedeGestionarCostos = puedeGestionarCostosInsumos(usuarioActual);
   const puedeGestionarInsumos = puedeGestionarCatalogoInsumos(usuarioActual);
   const puedeAjustarStock = puedeAjustarStockManual(usuarioActual);
 
+  const [costoActual, setCostoActual] = useState(null);
   const [formData, setFormData] = useState({
     codigoBarras: "",
     nombre: "",
@@ -67,7 +67,6 @@ export default function InsumoForm({
     unidadMedidaId: "",
     stockActual: 0,
     stockMinimo: 0,
-    costoCotizacion: "",
     puedeEliminar: false,
     activo: true
   });
@@ -117,10 +116,10 @@ export default function InsumoForm({
           unidadMedidaId: insumo.unidadMedida?.id || "",
           stockActual: insumo.stockActual || 0,
           stockMinimo: insumo.stockMinimo || 0,
-          costoCotizacion: insumo.costoCotizacion || "",
           puedeEliminar: insumo.puedeEliminar || false,
           activo: insumo.activo ?? true
         });
+        setCostoActual(insumo);
         return;
       }
 
@@ -138,10 +137,10 @@ export default function InsumoForm({
             unidadMedidaId: data.unidadMedida?.id || "",
             stockActual: data.stockActual || 0,
             stockMinimo: data.stockMinimo || 0,
-            costoCotizacion: data.costoCotizacion || "",
             puedeEliminar: data.puedeEliminar || false,
             activo: data.activo ?? true
           });
+          setCostoActual(data);
         } catch (error) {
           console.error("Error cargando:", error);
         }
@@ -247,11 +246,6 @@ export default function InsumoForm({
       payload.tipoInsumo = payload.tipoInsumo || null;
       if (esEdicion) {
         delete payload.stockActual;
-      }
-      if (!puedeGestionarCostos) {
-        delete payload.costoCotizacion;
-      } else if (payload.costoCotizacion === "") {
-        payload.costoCotizacion = null;
       }
 
       if (esEdicion) {
@@ -776,23 +770,20 @@ export default function InsumoForm({
                 </div>
 
                 <div className="col-md-6">
-                  <label className="form-label fw-semibold">Costo de cotizacion</label>
+                  <label className="form-label fw-semibold" htmlFor="insumoCostoCotizacion">Costo de cotización</label>
                   <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    name="costoCotizacion"
-                    className={inputClass("costoCotizacion")}
-                    value={formData.costoCotizacion}
-                    onChange={handleChange}
-                    disabled={!puedeGestionarCostos}
+                    id="insumoCostoCotizacion"
+                    type="text"
+                    className="form-control"
+                    value={Number(costoActual?.costoCotizacion || 0) > 0
+                      ? new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" }).format(Number(costoActual.costoCotizacion))
+                      : "Sin costo"}
+                    readOnly
+                    disabled
                   />
-                  <div className="invalid-feedback">{erroresBackend.costoCotizacion || erroresExternos.costoCotizacion}</div>
-                  {!puedeGestionarCostos && (
-                    <small className="text-muted d-block mt-1">
-                      Solo Dev/Admin y Subdireccion administrativa pueden modificar este costo.
-                    </small>
-                  )}
+                  <small className="text-muted d-block mt-1">
+                    {esEdicion ? `${describirOrigenCosto(costoActual)}. ` : ""}{EXPLICACION_COSTO_COTIZACION}
+                  </small>
                 </div>
 
                 <div className="col-12">

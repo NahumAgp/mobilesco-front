@@ -7,12 +7,12 @@ Cómo se clasifica el catálogo, cómo se da de alta un producto y cómo se calc
 
 Un producto sólo se puede cotizar cuando su costo está completo. Sigue este orden:
 
-1. Crea la [línea](#lineas-de-producto), la [familia](#familias) y, si aplica, la [subfamilia](#subfamilias).
-2. Registra los [materiales](#materiales) y [colores](#colores) que falten.
-3. Crea el [modelo](#modelos) con sus medidas, insumos y operaciones.
-4. Genera las variantes en [Productos](#productos).
-5. Revisa la [hoja de costos](#hoja-de-costos).
-6. Confirma en el [catálogo visual](#catalogo-visual) que la variante se puede cotizar.
+1. Pulsa **Nuevo Producto** y crea el modelo con sus productos en el asistente (ver [Crear productos](#productos)). Ahí mismo puedes crear la familia, subfamilia, categorías, materiales y colores que falten.
+2. En la ficha del [modelo](#modelos) captura medidas, insumos, operaciones e imágenes.
+3. Revisa la [hoja de costos](#hoja-de-costos).
+4. Cuando la ficha diga que el producto está **Lista para cotizar**, ya aparece en el [catálogo visual](#catalogo-visual).
+
+La [línea](#lineas-de-producto) sí debe existir antes: se crea pocas veces y desde su propia pantalla.
 
 ## Líneas de producto
 <!-- ruta: /lineas-producto | permiso: VIEW_PRODUCT_LINES | icono: bi-collection -->
@@ -62,11 +62,11 @@ Son los materiales que distinguen una variante de otra. No son existencias de al
 
 El modelo es la ficha base de un mueble. De él salen las variantes.
 
-1. Pulsa **Nuevo Modelo** y captura nombre, línea, familia y descripción.
-2. Agrega las categorías o niveles con **Nueva categoria** y los materiales con **Nuevo material**.
-3. En cada combinación captura medidas y pesos, insumos y operaciones. **Conjuntos** agrega varios insumos de una vez.
-4. Guarda y revisa el costo inicial que muestra la ficha.
-5. Con **Nuevo producto** puedes crear una variante desde el mismo modelo.
+1. **Nuevo Modelo** abre el mismo asistente que **Nuevo Producto**: el modelo se crea junto con sus productos.
+2. Abre el modelo desde el listado. En cada categoría y material captura medidas y pesos, insumos y operaciones. **Conjuntos** agrega varios insumos de una vez.
+3. Guarda y revisa el costo inicial que muestra la ficha.
+4. Con **Agregar productos** sumas colores, materiales o categorías al modelo; las combinaciones que ya existen no se repiten.
+5. En **Productos de este modelo** verás cuántas variantes están listas para cotizar y, en las pendientes, qué les falta.
 
 ## Productos
 <!-- ruta: /productos | permiso: VIEW_PRODUCTS | icono: bi-box-seam -->
@@ -76,10 +76,11 @@ Cada producto es una variante concreta: un modelo con su nivel, material y color
 ### Crear productos
 
 1. Pulsa **Nuevo Producto**.
-2. Elige el modelo o usa **Crear nuevo modelo**.
-3. Selecciona materiales, categorías y colores, y pulsa **Generar productos seleccionados**.
-4. Agrega la portada y las imágenes de cada variante.
-5. Revisa lo capturado y pulsa **Guardar Producto**.
+2. **Modelo**: elige **Modelo nuevo** (nombre y clasificación) o **Agregar a un modelo existente**.
+3. **Combinaciones**: marca categorías, materiales y colores. La lista muestra cada producto que se va a crear; quítale la marca a los que no existan.
+4. **Imágenes** (opcional): carga la portada del modelo y arrastra las fotos de cada producto. Marca cuál es la principal. Puedes saltarte este paso.
+5. **Revisar**: pulsa **Crear productos**. Los productos se guardan juntos, se suben las imágenes y te lleva a la ficha del modelo.
+6. En la ficha del modelo completa medidas, insumos y operaciones.
 
 ### Corregir un producto
 
@@ -95,7 +96,7 @@ Cada producto es una variante concreta: un modelo con su nivel, material y color
 Es la lista de materiales que lleva una pieza.
 
 1. Abre el producto y, en sus costos, pulsa **Agregar insumo**.
-2. Busca el insumo, captura cantidad y desperdicio, y pulsa **Guardar materiales**.
+2. Busca el insumo, captura cantidad y desperdicio, y pulsa **Guardar materiales**. El costo de cada insumo se muestra sólo para consulta: sale de sus compras.
 3. Si otro producto lleva casi lo mismo, elige el **Producto origen** y usa **Copiar insumos**.
 
 ## Operaciones del producto
@@ -114,7 +115,7 @@ Muestra cuánto cuesta fabricar una variante: materiales por tipo, mano de obra 
 
 1. Abre la hoja desde el producto o desde el catálogo visual.
 2. Usa el selector para pasar a otra variante del mismo modelo.
-3. Con permiso de edición puedes **Agregar insumo**, **Agregar operación** y ajustar cantidades, desperdicio, costo y repeticiones.
+3. Con permiso de edición puedes **Agregar insumo**, **Agregar operación** y ajustar cantidades, desperdicio y repeticiones. El **precio** de cada insumo es su costo de cotización, que se calcula con sus compras y no se edita aquí (ver [Costos de insumos](#costos-de-insumos)).
 4. Pulsa **Guardar cambios**. **Descartar** regresa a lo último guardado.
 5. **Copiar a variantes** lleva la estructura a otras variantes. Revisa cuáles marcaste antes de aceptar.
 6. **Imprimir** pide quién elaboró y quién autorizó, y abre el PDF.
@@ -135,7 +136,7 @@ Sirve para consultar los productos con fotos y elegir los que vas a cotizar.
 
 ### Si un producto no se puede cotizar
 
-Le falta algún dato de costo. Revisa insumos con cantidad y costo de cotización, operaciones con tiempo, costo del centro de trabajo y [CIF](#cif). El mensaje indica el motivo.
+Le falta algún dato de costo. Revisa insumos con cantidad y con costo de cotización (un insumo sin compras ni costo inicial no tiene costo hasta que se compra), operaciones con tiempo, costo del centro de trabajo y [CIF](#cif). El mensaje indica el motivo.
 
 ## Calidad de datos
 <!-- ruta: /productos/calidad | permiso: VIEW_PRODUCT_QUALITY | icono: bi-clipboard-data -->

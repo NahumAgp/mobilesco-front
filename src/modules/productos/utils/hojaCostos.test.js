@@ -59,7 +59,7 @@ describe("hoja de costos", () => {
     expect(moverOperacion(operaciones, 11, 1)).toBe(operaciones);
   });
 
-  it("detecta cambios de cantidad, costo y orden", () => {
+  it("detecta cambios de cantidad y orden, pero no de costo (se calcula con las compras)", () => {
     const original = filasDesdeEstructura(estructura);
     const actual = {
       insumos: original.insumos.map((f) => (f.insumoId === 1 ? { ...f, cantidad: "3.5" } : f.insumoId === 3 ? { ...f, costo: "2" } : f)),
@@ -67,15 +67,17 @@ describe("hoja de costos", () => {
     };
     const cambios = cambiosPendientes(original, actual);
     expect(cambios.insumos.map((f) => f.insumoId)).toEqual([1]);
-    expect(cambios.costos.map((f) => f.insumoId)).toEqual([3]);
+    expect(cambios.costos).toBeUndefined();
+    expect(cambios.insumos.map((f) => f.insumoId)).not.toContain(3);
     expect(cambios.orden).toBe(true);
     expect(cambios.hayCambios).toBe(true);
     expect(cambiosPendientes(original, original).hayCambios).toBe(false);
   });
 
-  it("valida cantidades y costos", () => {
+  it("valida cantidades sin exigir capturar costos", () => {
     const filas = filasDesdeEstructura(estructura);
     expect(validarFilas(filas)).toBe("");
+    expect(validarFilas({ ...filas, insumos: [{ ...filas.insumos[0], costo: "0" }] })).toBe("");
     expect(validarFilas({ ...filas, insumos: [{ ...filas.insumos[0], cantidad: "0" }] })).toMatch(/cantidad mayor a 0/);
     expect(validarFilas({ ...filas, operaciones: [{ ...filas.operaciones[0], cantidad: "1.5" }] })).toMatch(/entero/);
   });
@@ -88,6 +90,23 @@ describe("hoja de costos", () => {
     ]);
     expect(grupos.map((g) => g.nombre)).toEqual(["POLIPROPILENO · ESTÁNDAR", "TRIPLAY · ESTÁNDAR"]);
     expect(grupos[0].variantes.map((v) => v.id)).toEqual([1, 2]);
+  });
+
+  it("pasa la mano de obra de los complementos a mano de obra y suma sus minutos al CIF", () => {
+    const hoja = calcularHoja(filasDesdeEstructura({ insumos: [
+      { insumoId: 1, insumoNombre: "ASIENTO PREESCOLAR NATURAL", tipoInsumo: "CARPINTERIA", conjunto: true,
+        cantidad: 2, desperdicioPorcentaje: 0, costoUnitario: 28, costoMaterialesUnitario: 20,
+        costoManoObraUnitario: 8, minutosManoObraUnitario: 10 },
+    ], operaciones: [
+      { operacionId: 5, operacionNombre: "Ensamble", cantidad: 1, tiempoOperacion: 4, costoMinutoOperacion: 1, orden: 1 },
+    ] }), 1);
+    expect(hoja.manoObraComplementos).toBeCloseTo(16, 6);
+    expect(hoja.minutosComplementos).toBeCloseTo(20, 6);
+    expect(hoja.materiaPrima).toBeCloseTo(40, 6);
+    expect(hoja.manoObra).toBeCloseTo(20, 6);
+    expect(hoja.minutos).toBeCloseTo(24, 6);
+    // Igual que el backend: 56 de insumos + 4 de operaciones + 24 min de CIF
+    expect(hoja.costoFabricacion).toBeCloseTo(84, 6);
   });
 
   it("normaliza los campos snake_case del API de productos", () => {

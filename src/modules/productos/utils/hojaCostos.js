@@ -6,6 +6,8 @@
  *   minutos        = Σ cantidad · tiempo (min)
  *   indirectos     = minutos · tasa CIF por minuto
  *   costo de fabricación = materia prima + mano de obra + indirectos
+ * Los complementos fabricados (asiento, respaldo, paleta...) traen su propia mano de obra dentro
+ * del precio del insumo: se pasa de materia prima a mano de obra y sus minutos también reciben CIF.
  */
 
 export const SIN_TIPO = "SIN TIPO";
@@ -73,6 +75,9 @@ export function filasDesdeEstructura(estructura) {
     desperdicio: texto(item.desperdicioPorcentaje ?? 0),
     costo: texto(item.costoUnitario ?? 0),
     costoOriginal: num(item.costoUnitario),
+    manoObraUnitaria: item.conjunto ? num(item.costoManoObraUnitario) : 0,
+    minutosUnitarios: item.conjunto ? num(item.minutosManoObraUnitario) : 0,
+    complemento: item.conjunto ? item : null,
   }));
   const operaciones = [...(estructura?.operaciones || [])]
     .sort((a, b) => num(a.orden) - num(b.orden))
@@ -107,7 +112,12 @@ export function calcularInsumo(fila) {
   const cantidad = num(fila.cantidad);
   const desperdicio = num(fila.desperdicio);
   const cantidadTotal = redondear6(cantidad * (1 + desperdicio / 100));
-  return { cantidadTotal, importe: redondear6(cantidadTotal * num(fila.costo)) };
+  return {
+    cantidadTotal,
+    importe: redondear6(cantidadTotal * num(fila.costo)),
+    manoObraComplemento: redondear6(cantidadTotal * num(fila.manoObraUnitaria)),
+    minutosComplemento: redondear6(cantidadTotal * num(fila.minutosUnitarios)),
+  };
 }
 
 export function calcularOperacion(fila) {
@@ -136,9 +146,11 @@ export function calcularHoja({ insumos = [], operaciones = [] }, tasaCifMinuto =
     minutos: redondear6(g.filas.reduce((t, f) => t + f.minutos, 0)),
   }));
 
-  const materiaPrima = redondear6(insumosCalculados.reduce((t, f) => t + f.importe, 0));
-  const manoObra = redondear6(operacionesCalculadas.reduce((t, f) => t + f.importe, 0));
-  const minutos = redondear6(operacionesCalculadas.reduce((t, f) => t + f.minutos, 0));
+  const manoObraComplementos = redondear6(insumosCalculados.reduce((t, f) => t + f.manoObraComplemento, 0));
+  const minutosComplementos = redondear6(insumosCalculados.reduce((t, f) => t + f.minutosComplemento, 0));
+  const materiaPrima = redondear6(insumosCalculados.reduce((t, f) => t + f.importe, 0) - manoObraComplementos);
+  const manoObra = redondear6(operacionesCalculadas.reduce((t, f) => t + f.importe, 0) + manoObraComplementos);
+  const minutos = redondear6(operacionesCalculadas.reduce((t, f) => t + f.minutos, 0) + minutosComplementos);
   const costoPrimo = redondear6(materiaPrima + manoObra);
   const indirectos = redondear6(minutos * num(tasaCifMinuto));
 
@@ -147,6 +159,8 @@ export function calcularHoja({ insumos = [], operaciones = [] }, tasaCifMinuto =
     gruposOperaciones,
     materiaPrima,
     manoObra,
+    manoObraComplementos,
+    minutosComplementos,
     costoPrimo,
     minutos,
     tasaCifMinuto: num(tasaCifMinuto),
@@ -171,12 +185,14 @@ export function moverOperacion(operaciones, operacionId, direccion) {
   return copia;
 }
 
-/** Valida lo capturado antes de guardar. Devuelve el primer error o "". */
+/**
+ * Valida lo capturado antes de guardar. Devuelve el primer error o "".
+ * El costo del insumo no se captura aquí: es su costo de cotización calculado con las compras.
+ */
 export function validarFilas({ insumos = [], operaciones = [] }) {
   for (const fila of insumos) {
     if (!(num(fila.cantidad) > 0)) return `Captura una cantidad mayor a 0 para ${fila.nombre}.`;
     if (num(fila.desperdicio) < 0) return `El desperdicio de ${fila.nombre} no puede ser negativo.`;
-    if (!(num(fila.costo) > 0)) return `Captura un costo mayor a 0 para ${fila.nombre}.`;
   }
   for (const fila of operaciones) {
     const cantidad = Number(fila.cantidad);
@@ -197,7 +213,6 @@ export function cambiosPendientes(original, actual) {
     const o = insumosOriginales.get(f.insumoId);
     return o && (num(o.cantidad) !== num(f.cantidad) || num(o.desperdicio) !== num(f.desperdicio));
   });
-  const costos = actual.insumos.filter((f) => num(f.costo) !== num(f.costoOriginal));
   const operaciones = actual.operaciones.filter((f) => {
     const o = operacionesOriginales.get(f.operacionId);
     return o && num(o.cantidad) !== num(f.cantidad);
@@ -208,10 +223,9 @@ export function cambiosPendientes(original, actual) {
 
   return {
     insumos,
-    costos,
     operaciones,
     orden,
-    hayCambios: insumos.length > 0 || costos.length > 0 || operaciones.length > 0 || orden,
+    hayCambios: insumos.length > 0 || operaciones.length > 0 || orden,
   };
 }
 
