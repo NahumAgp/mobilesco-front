@@ -4,7 +4,7 @@ import { Link, useParams } from "react-router-dom";
 import BarraProgresoQa from "../components/BarraProgresoQa";
 import CasoQa from "../components/CasoQa";
 import { ESTADOS_QA } from "../estadosQa";
-import { obtenerModuloQa, registrarResultado } from "../services/qaService";
+import { obtenerModuloQa, registrarResultado, urlArchivoQa } from "../services/qaService";
 import "./QaPage.css";
 
 const FILTROS = [
@@ -95,6 +95,20 @@ export default function QaModuloPage() {
         <div className="alert alert-light border mb-3 qa-datos-prueba">
           <div className="fw-semibold mb-1"><i className="bi bi-key me-2"></i>Datos para probar</div>
           <ul className="mb-0">{modulo.datosPrueba.map((d) => <li key={d}>{d}</li>)}</ul>
+        </div>
+      )}
+
+      {modulo.archivos?.length > 0 && (
+        <div className="alert alert-light border mb-3 qa-archivos">
+          <div className="fw-semibold mb-1"><i className="bi bi-paperclip me-2"></i>Archivos de prueba</div>
+          <ul className="mb-0">
+            {modulo.archivos.map((a) => (
+              <li key={a.nombre}>
+                <a href={urlArchivoQa(a.nombre)} download={a.nombre}>{a.nombre}</a>
+                {a.descripcion && <span className="text-muted"> — {a.descripcion}</span>}
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 

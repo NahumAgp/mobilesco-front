@@ -44,3 +44,7 @@ export async function descargarResultadosCsv() {
   enlace.click();
   URL.revokeObjectURL(enlace.href);
 }
+
+export function urlArchivoQa(nombre) {
+  return `${API_BASE_URL}${BASE}/archivos/${encodeURIComponent(nombre)}`;
+}
