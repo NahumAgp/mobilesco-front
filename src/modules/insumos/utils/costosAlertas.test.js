@@ -28,6 +28,12 @@ describe("costo de cotización calculado", () => {
     }, ahora)).toEqual([]);
   });
 
+  it("trata el costo capturado como última compra, sin marcarlo como insumo sin compras", () => {
+    const manual = { costoCotizacion: 90, origenCostoCotizacion: "MANUAL", fechaCostoCotizacion: "2026-11-20T12:00:00" };
+    expect(describirOrigenCosto(manual)).toContain("próxima compra");
+    expect(evaluarAlertasCosto(manual, ahora)).toEqual([]);
+  });
+
   it("marca los insumos sin costo y los que aún no tienen compras", () => {
     expect(evaluarAlertasCosto({ costoCotizacion: 0 }, ahora)).toEqual(["Sin costo de cotización"]);
     expect(evaluarAlertasCosto({ costoCotizacion: 40, origenCostoCotizacion: "INICIAL" }, ahora))

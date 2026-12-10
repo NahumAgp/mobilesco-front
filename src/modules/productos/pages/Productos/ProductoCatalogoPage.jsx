@@ -453,6 +453,8 @@ function CatalogoAgregarModal({ modelo, initialProduct, onClose, onAdd, validand
   const [agregando, setAgregando] = useState(false);
   const navigate = useNavigate();
   const puedeVerCostos = hasPermission(getUser(), "VIEW_PRODUCTS");
+  // Misma regla que la ruta /productos/:id, para no mandar al usuario a una pantalla sin acceso.
+  const puedeEditarProducto = puedeVerCostos && hasPermission(getUser(), "ACTION_PRODUCTS_EDIT");
   const productos = useMemo(() => modelo?.productos || [], [modelo?.productos]);
   const productoId = getProductoId(productoSeleccionado);
   // El costo pertenece al producto que lo pidio; mientras no coincida, se esta validando.
@@ -543,13 +545,13 @@ function CatalogoAgregarModal({ modelo, initialProduct, onClose, onAdd, validand
               <small>{getTexto(productoSeleccionado?.sku, "MODELO MOBILESCO")}</small>
               <div className="catalogo-add-product-title">
                 <h3>{getTexto(productoSeleccionado?.nombre, modelo.modelo)}</h3>
-                {puedeVerCostos && productoId && (
+                {puedeEditarProducto && productoId && (
                   <button
                     type="button"
                     className="catalogo-add-edit"
-                    aria-label="Editar en la hoja de costos"
-                    title="Editar en la hoja de costos"
-                    onClick={() => navigate(`/productos/${productoId}/hoja-costos`)}
+                    aria-label="Abrir la ficha del producto"
+                    title="Abrir la ficha del producto"
+                    onClick={() => navigate(`/productos/${productoId}`)}
                   >
                     <i className="bi bi-pencil" aria-hidden="true"></i>
                   </button>

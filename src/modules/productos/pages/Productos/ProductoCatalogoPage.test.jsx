@@ -66,6 +66,37 @@ describe("catálogo visual", () => {
     expect(within(selector).getByText("SILLA-ROJA")).toBeInTheDocument();
   });
 
+  it("el lápiz del selector abre la ficha del producto, no la hoja de costos", async () => {
+    localStorage.setItem("user", JSON.stringify({
+      permisos: ["VIEW_PRODUCT_CATALOG", "VIEW_QUOTES", "ACTION_QUOTES_CREATE", "VIEW_PRODUCTS", "ACTION_PRODUCTS_EDIT"],
+    }));
+    obtenerFamiliasActivasCatalogo.mockResolvedValue([{ id: 2, nombre: "Escolares", lineaNombre: "Sillas" }]);
+    obtenerProductos.mockResolvedValue({
+      content: [{
+        id: 41, sku: "SILLA-ROJA", nombre: "Silla roja", activo: true,
+        lineaNombre: "Sillas", familiaId: 2, familiaNombre: "Escolares",
+        modeloId: 4, modeloNombre: "Silla escolar",
+        materialId: 5, materialNombre: "Madera", nivelId: 6, nivelNombre: "Primaria", colorId: 7, colorNombre: "Rojo",
+      }],
+      totalPages: 1,
+    });
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={["/productos/catalogo/41"]}>
+        <Routes>
+          <Route path="/productos/catalogo/:id" element={<ProductoCatalogoPage />} />
+          <Route path="/productos/:id" element={<div>Ficha del producto</div>} />
+          <Route path="/productos/:id/hoja-costos" element={<div>Hoja de costos</div>} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Agregar a mi cotización" }, { timeout: 5000 }));
+    const selector = await screen.findByRole("dialog");
+    await user.click(within(selector).getByRole("button", { name: "Abrir la ficha del producto" }));
+    expect(await screen.findByText("Ficha del producto")).toBeInTheDocument();
+  }, 15000);
+
   it("abre la familia activa y permite navegar a otra página", async () => {
     obtenerFamiliasActivasCatalogo.mockResolvedValue([
       { id: 2, nombre: "SILLAS", lineaNombre: "ESCOLAR" },

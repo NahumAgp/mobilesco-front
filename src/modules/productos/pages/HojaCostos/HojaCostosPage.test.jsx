@@ -20,12 +20,28 @@ const servicios = vi.hoisted(() => ({
   pegarOperaciones: vi.fn(),
 }));
 vi.mock("../../services/productos.js", () => servicios);
-const insumos = vi.hoisted(() => ({ obtenerInsumosActivos: vi.fn() }));
+const insumos = vi.hoisted(() => ({ obtenerInsumosActivos: vi.fn(), actualizarCostoCotizacionInsumo: vi.fn() }));
 vi.mock("../../../insumos/services/insumos.js", () => insumos);
 vi.mock("../../../operaciones/services/operaciones.js", () => ({ obtenerOperacionesActivas: vi.fn(async () => []) }));
 vi.mock("../../../insumos/services/tiposInsumo.js", () => ({ obtenerTiposInsumo: vi.fn(async () => [{ codigo: "H", nombre: "Herreria" }, { codigo: "PL", nombre: "Plasticos" }]) }));
 vi.mock("../../../configuracion/services/configuracionSistema.js", () => ({ obtenerConfiguracionSistema: vi.fn(async () => ({})) }));
 vi.mock("../../utils/hojaCostosPdf.js", () => ({ imprimirPdfHojaCostos: vi.fn(async () => {}) }));
+// Los formularios de catálogo tienen sus propias pruebas; aquí basta con que devuelvan el registro creado.
+vi.mock("../../../insumos/pages/InsumoForm.jsx", () => ({
+  default: ({ onSave }) => (
+    <button type="button" onClick={() => onSave({ id: 99, nombre: "Tornillo nuevo", unidadMedida: { simbolo: "pza" } })}>Guardar insumo</button>
+  ),
+}));
+vi.mock("../../../insumos/components/ConjuntosDialog.jsx", () => ({
+  default: ({ onSelect }) => (
+    <button type="button" onClick={() => onSelect({ id: 55, nombre: "ASIENTO PREESCOLAR", costoCotizacion: 40, componentes: [] })}>Asignar complemento guardado</button>
+  ),
+}));
+vi.mock("../../../operaciones/pages/OperacionModal.jsx", () => ({
+  default: ({ show, onSave }) => show
+    ? <button type="button" onClick={() => onSave({ id: 77, nombre: "Pulido", tiempoOperacion: 3 })}>Guardar operación</button>
+    : null,
+}));
 
 import HojaCostosPage from "./HojaCostosPage.jsx";
 
@@ -105,14 +121,83 @@ describe("hoja de costos", () => {
     expect(servicios.reordenarOperaciones).not.toHaveBeenCalled();
   });
 
-  it("muestra el precio del insumo calculado y no permite editarlo", async () => {
+  it("sin permiso de costos muestra el precio calculado sin poder editarlo", async () => {
     renderizar();
     const precio = await screen.findByLabelText("Precio de Tubo redondo");
     expect(precio.tagName).toBe("TD");
     expect(precio).toHaveTextContent("$28.00");
-    expect(within(precio).queryByRole("textbox")).not.toBeInTheDocument();
     expect(within(precio).queryByRole("spinbutton")).not.toBeInTheDocument();
-    expect(screen.getAllByText(/Se calcula solo con las compras recibidas/).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: "Editar costo de Tubo redondo" })).not.toBeInTheDocument();
+    expect(screen.getAllByText(/Se calcula con las compras recibidas/).length).toBeGreaterThan(0);
+  });
+
+  it("captura el precio de la última compra y recalcula el importe sin perder cambios pendientes", async () => {
+    localStorage.setItem("user", JSON.stringify({ permisos: ["VIEW_PRODUCTS", "ACTION_PRODUCTS_BOM", "ACTION_INSUMOS_COSTS"] }));
+    insumos.actualizarCostoCotizacionInsumo.mockResolvedValue({ id: 10, costoCotizacion: 30, origenCostoCotizacion: "MANUAL" });
+    const user = userEvent.setup();
+    renderizar();
+    const cantidad = await screen.findByLabelText("Cantidad de Concha mediana negra");
+    await user.clear(cantidad);
+    await user.type(cantidad, "2");
+    await user.click(screen.getByRole("button", { name: "Editar costo de Tubo redondo" }));
+    const nuevo = screen.getByLabelText("Nuevo costo de Tubo redondo");
+    await user.clear(nuevo);
+    await user.type(nuevo, "30");
+    await user.click(within(screen.getByLabelText("Precio de Tubo redondo")).getByRole("button", { name: "Guardar" }));
+    expect(insumos.actualizarCostoCotizacionInsumo).toHaveBeenCalledWith(10, 30);
+    expect(await screen.findByText(/guardado como última compra/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Precio de Tubo redondo")).toHaveTextContent("$30.00");
+    expect(screen.getByLabelText("Cantidad de Concha mediana negra")).toHaveValue(2);
+    expect(servicios.obtenerEstructuraCostos).toHaveBeenCalledTimes(1);
+  });
+
+  it("da de alta un insumo que no existe y lo agrega a la variante", async () => {
+    localStorage.setItem("user", JSON.stringify({ permisos: ["VIEW_PRODUCTS", "ACTION_PRODUCTS_BOM", "ACTION_INVENTORY_CREATE"] }));
+    insumos.obtenerInsumosActivos.mockResolvedValue([]);
+    servicios.agregarInsumoAProducto.mockResolvedValue({});
+    const user = userEvent.setup();
+    renderizar();
+    await user.click(await screen.findByRole("button", { name: /Agregar insumo/ }));
+    await user.click(screen.getByRole("button", { name: /^Nuevo$/ }));
+    await user.click(screen.getByRole("button", { name: "Guardar insumo" }));
+    expect(screen.getByDisplayValue("Tornillo nuevo (pza)")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Agregar" }));
+    expect(servicios.agregarInsumoAProducto).toHaveBeenCalledWith("1", { insumoId: 99, cantidad: 1, desperdicioPorcentaje: 0 });
+  });
+
+  it("da de alta una operación que no existe y la deja seleccionada", async () => {
+    localStorage.setItem("user", JSON.stringify({ permisos: ["VIEW_PRODUCTS", "ACTION_PRODUCTS_BOM", "ACTION_OPERATIONS_CREATE"] }));
+    servicios.agregarOperacionesMasivo.mockResolvedValue({});
+    const user = userEvent.setup();
+    renderizar();
+    await user.click(await screen.findByRole("button", { name: /Agregar operación/ }));
+    await user.click(screen.getByRole("button", { name: /^Nueva$/ }));
+    await user.click(screen.getByRole("button", { name: "Guardar operación" }));
+    expect(screen.getByDisplayValue("Pulido · 3 min")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Agregar" }));
+    expect(servicios.agregarOperacionesMasivo).toHaveBeenCalledWith("1", [{ operacionId: 77, cantidad: 1, orden: 2 }]);
+  });
+
+  it("crea o elige un complemento sin salir de la hoja y lo agrega a la variante", async () => {
+    localStorage.setItem("user", JSON.stringify({ permisos: ["VIEW_PRODUCTS", "ACTION_PRODUCTS_BOM", "VIEW_INPUT_SETS", "ACTION_INPUT_SETS_CREATE"] }));
+    insumos.obtenerInsumosActivos.mockResolvedValue([]);
+    servicios.agregarInsumoAProducto.mockResolvedValue({});
+    const user = userEvent.setup();
+    renderizar();
+    await user.click(await screen.findByRole("button", { name: /Agregar insumo/ }));
+    await user.click(screen.getByRole("button", { name: /Complemento/ }));
+    await user.click(screen.getByRole("button", { name: "Asignar complemento guardado" }));
+    expect(screen.getByDisplayValue("ASIENTO PREESCOLAR")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Agregar" }));
+    expect(servicios.agregarInsumoAProducto).toHaveBeenCalledWith("1", { insumoId: 55, cantidad: 1, desperdicioPorcentaje: 0 });
+  });
+
+  it("no ofrece dar de alta insumos ni operaciones sin permiso de catálogo", async () => {
+    insumos.obtenerInsumosActivos.mockResolvedValue([]);
+    const user = userEvent.setup();
+    renderizar();
+    await user.click(await screen.findByRole("button", { name: /Agregar insumo/ }));
+    expect(screen.queryByRole("button", { name: /^Nuevo$/ })).not.toBeInTheDocument();
   });
 
   it("solo lectura sin permiso de estructura", async () => {

@@ -5,7 +5,8 @@ export default function OperacionModal({
   operacion,
   onClose,
   onSave,
-  errores = {}
+  errores = {},
+  zIndex
 }) {
 
   if (!show) return null;
@@ -13,7 +14,7 @@ export default function OperacionModal({
   return (
     <div
       className="modal fade show"
-      style={{ display: "block", backgroundColor: "rgba(0,0,0,0.5)" }}
+      style={{ display: "block", backgroundColor: "rgba(0,0,0,0.5)", ...(zIndex ? { zIndex } : {}) }}
     >
       <div className="modal-dialog modal-lg modal-dialog-centered">
         <div className="modal-content">
@@ -21,7 +22,7 @@ export default function OperacionModal({
             <h5 className="modal-title">
               {operacion ? "Editar Operación" : "Nueva Operación"}
             </h5>
-            <button type="button" className="btn-close" onClick={onClose}></button>
+            <button type="button" className="btn-close" aria-label="Cerrar" onClick={onClose}></button>
           </div>
           <div className="modal-body">
             <OperacionForm

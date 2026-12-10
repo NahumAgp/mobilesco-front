@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { ArrowDown, ArrowLeft, ArrowUp, ChevronDown, ClipboardCopy, ClipboardPaste, Copy, Layers, Plus, Printer, RotateCcw, Save, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, ChevronDown, ClipboardCopy, ClipboardPaste, Copy, Layers, Pencil, Plus, Printer, RotateCcw, Save, Trash2 } from "lucide-react";
 import {
   actualizarInsumoDeProducto,
   actualizarOperacionDeProducto,
@@ -15,8 +15,13 @@ import {
   obtenerProductosPorModelo,
   reordenarOperaciones,
 } from "../../services/productos.js";
-import { obtenerInsumosActivos } from "../../../insumos/services/insumos.js";
-import { EXPLICACION_COSTO_COTIZACION } from "../../../insumos/utils/costosAlertas.js";
+import { actualizarCostoCotizacionInsumo, obtenerInsumosActivos } from "../../../insumos/services/insumos.js";
+import InsumoForm from "../../../insumos/pages/InsumoForm.jsx";
+import ConjuntosDialog from "../../../insumos/components/ConjuntosDialog.jsx";
+import { conjuntoComoInsumo } from "../../../insumos/services/conjuntos.js";
+import { puedeGestionarCatalogoInsumos, puedeGestionarCostosInsumos } from "../../../insumos/utils/costosPermisos.js";
+import OperacionModal from "../../../operaciones/pages/OperacionModal.jsx";
+import { EXPLICACION_COSTO_COTIZACION, EXPLICACION_COSTO_MANUAL } from "../../../insumos/utils/costosAlertas.js";
 import ComplementoDesglose from "../../../insumos/components/ComplementoDesglose.jsx";
 import { obtenerOperacionesActivas } from "../../../operaciones/services/operaciones.js";
 import { obtenerTiposInsumo } from "../../../insumos/services/tiposInsumo.js";
@@ -177,6 +182,12 @@ export default function HojaCostosPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const puedeEditar = hasPermission(getUser(), "ACTION_PRODUCTS_BOM");
+  const puedeCrearInsumo = puedeGestionarCatalogoInsumos(getUser());
+  const puedeCrearOperacion = hasPermission(getUser(), "ACTION_OPERATIONS_CREATE");
+  const puedeEditarCosto = puedeGestionarCostosInsumos(getUser());
+  const puedeVerComplementos = hasPermission(getUser(), "VIEW_INPUT_SETS");
+  const puedeCrearComplemento = hasPermission(getUser(), "ACTION_INPUT_SETS_CREATE");
+  const puedeEditarComplemento = hasPermission(getUser(), "ACTION_INPUT_SETS_EDIT");
 
   const [producto, setProducto] = useState(null);
   const [variantes, setVariantes] = useState([]);
@@ -196,6 +207,7 @@ export default function HojaCostosPage() {
   const [nuevoInsumo, setNuevoInsumo] = useState({ insumoId: "", cantidad: "1" });
   const [nuevaOperacion, setNuevaOperacion] = useState({ operacionId: "", cantidad: "1" });
   const [agregando, setAgregando] = useState(null);
+  const [editandoCosto, setEditandoCosto] = useState(null);
   const [portapapeles, setPortapapeles] = useState(() => leerPortapapeles());
   const [menuCopiar, setMenuCopiar] = useState(false);
 
@@ -396,6 +408,64 @@ export default function HojaCostosPage() {
     }, "Operación agregada.");
   };
 
+  // El costo es del insumo: se guarda al momento y solo se actualiza el precio en pantalla,
+  // sin tocar cantidades o desperdicios que aún no se guardan.
+  const guardarCosto = async () => {
+    const costo = Number(editandoCosto?.valor);
+    if (!(costo > 0)) { setErrorAccion("Escribe un costo mayor a 0."); return; }
+    const { insumoId, nombre } = editandoCosto;
+    try {
+      setGuardando(true);
+      setErrorAccion("");
+      setMensaje("");
+      await actualizarCostoCotizacionInsumo(insumoId, costo);
+      const aplicar = (lista) => lista.map((f) => (
+        String(f.insumoId) === String(insumoId) ? { ...f, costo: String(costo), costoOriginal: costo } : f
+      ));
+      setFilas((prev) => ({ ...prev, insumos: aplicar(prev.insumos) }));
+      setOriginal((prev) => ({ ...prev, insumos: aplicar(prev.insumos) }));
+      setEditandoCosto(null);
+      notificar();
+      setMensaje(`Costo de ${nombre} guardado como última compra. Aplica en todos los productos que lo usan.`);
+    } catch (e) {
+      setErrorAccion(e.message || "No fue posible guardar el costo.");
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const insumoCreado = (creado) => {
+    setModal(null);
+    if (!creado?.id) return;
+    setCatalogoInsumos((prev) => [creado, ...(prev || []).filter((i) => String(i.id) !== String(creado.id))]);
+    setNuevoInsumo((prev) => ({ ...prev, insumoId: String(creado.id) }));
+    setErrorAccion("");
+    setMensaje(`Insumo ${creado.nombre} creado. Captura la cantidad y presiona «Agregar».`);
+  };
+  // Un complemento guardado se refleja en el catálogo; al asignarlo queda seleccionado para «Agregar».
+  const complementoGuardado = (saved) => {
+    if (!saved?.id) return;
+    const item = conjuntoComoInsumo(saved);
+    setCatalogoInsumos((prev) => [item, ...(prev || []).filter((i) => String(i.id) !== String(saved.id))]);
+  };
+  const complementoAsignado = (saved) => {
+    setModal(null);
+    if (!saved?.id) return;
+    complementoGuardado(saved);
+    setNuevoInsumo((prev) => ({ ...prev, insumoId: String(saved.id) }));
+    setErrorAccion("");
+    setMensaje(`Complemento ${saved.nombre} seleccionado. Captura la cantidad y presiona «Agregar».`);
+  };
+
+  const operacionCreada = (creada) => {
+    setModal(null);
+    if (!creada?.id) return;
+    setCatalogoOperaciones((prev) => [creada, ...(prev || []).filter((o) => String(o.id) !== String(creada.id))]);
+    setNuevaOperacion((prev) => ({ ...prev, operacionId: String(creada.id) }));
+    setErrorAccion("");
+    setMensaje(`Operación ${creada.nombre} creada. Captura la cantidad y presiona «Agregar».`);
+  };
+
   const insumosDisponibles = useMemo(() => {
     const usados = new Set(filas.insumos.map((f) => String(f.insumoId)));
     return (catalogoInsumos || []).filter((i) => !usados.has(String(i.id)));
@@ -521,7 +591,7 @@ export default function HojaCostosPage() {
           <h2>Materiales directos</h2>
           {puedeEditar && <button type="button" className="btn btn-sm btn-outline-secondary" disabled={guardando} onClick={() => abrirAgregar("insumo")}><Plus size={15} /> Agregar insumo</button>}
         </div>
-        <p className="text-muted small mb-2">Precio = costo de cotización del insumo. {EXPLICACION_COSTO_COTIZACION}</p>
+        <p className="text-muted small mb-2">Precio = costo de cotización del insumo. {EXPLICACION_COSTO_COTIZACION}{puedeEditarCosto && puedeEditar ? ` ${EXPLICACION_COSTO_MANUAL}` : ""}</p>
         {agregando === "insumo" && (
           <div className="hc-agregar">
             <div className="hc-agregar-select">
@@ -533,6 +603,22 @@ export default function HojaCostosPage() {
                 onChange={(valor) => setNuevoInsumo({ ...nuevoInsumo, insumoId: valor })}
                 getOptionLabel={(i) => `${i.nombre}${i.unidadMedida?.simbolo ? ` (${i.unidadMedida.simbolo})` : ""}`}
                 placeholder="Buscar insumo…"
+                emptyText="No existe. Usa «Nuevo» para un insumo o «Complemento» para uno fabricado."
+                actionNode={(puedeCrearInsumo || puedeVerComplementos) && (
+                  <>
+                    {puedeCrearInsumo && (
+                      <button type="button" className="btn btn-sm btn-outline-secondary text-nowrap" onClick={() => setModal("nuevoInsumo")}>
+                        <Plus size={15} /> Nuevo
+                      </button>
+                    )}
+                    {puedeVerComplementos && (
+                      <button type="button" className="btn btn-sm btn-outline-secondary text-nowrap" title="Crear o elegir un complemento (asiento, respaldo, paleta…)"
+                        onClick={() => setModal("complementos")}>
+                        <Layers size={15} /> Complemento
+                      </button>
+                    )}
+                  </>
+                )}
               />
             </div>
             <label className="hc-agregar-cantidad">
@@ -562,7 +648,25 @@ export default function HojaCostosPage() {
                     <td className="hc-num"><CampoNumero value={f.desperdicio} disabled={bloqueado} ariaLabel={`Desperdicio de ${f.nombre}`} onChange={(v) => editarInsumo(f.insumoId, "desperdicio", v)} /></td>
                     <td className="text-end">{numero(f.cantidadTotal)}</td>
                     <td className="text-end" aria-label={`Precio de ${f.nombre}`}>
-                      {Number(f.costo) > 0 ? moneda(f.costo) : <span className="text-danger">Sin costo</span>}
+                      {editandoCosto && String(editandoCosto.insumoId) === String(f.insumoId) ? (
+                        <div className="hc-costo-edicion">
+                          <CampoNumero value={editandoCosto.valor} disabled={guardando} ariaLabel={`Nuevo costo de ${f.nombre}`}
+                            onChange={(v) => setEditandoCosto({ ...editandoCosto, valor: v })} />
+                          <button type="button" className="btn btn-sm hc-btn-primario" disabled={guardando} onClick={guardarCosto}>Guardar</button>
+                          <button type="button" className="btn btn-sm btn-link" disabled={guardando} onClick={() => setEditandoCosto(null)}>Cancelar</button>
+                        </div>
+                      ) : (
+                        <>
+                          {Number(f.costo) > 0 ? moneda(f.costo) : <span className="text-danger">Sin costo</span>}
+                          {puedeEditar && puedeEditarCosto && !f.complemento && (
+                            <button type="button" className="btn btn-sm btn-link px-1" disabled={guardando}
+                              aria-label={`Editar costo de ${f.nombre}`} title="Capturar el precio de la última compra"
+                              onClick={() => setEditandoCosto({ insumoId: f.insumoId, nombre: f.nombre, valor: Number(f.costo) > 0 ? String(f.costo) : "" })}>
+                              <Pencil size={14} />
+                            </button>
+                          )}
+                        </>
+                      )}
                     </td>
                     <td className="text-end fw-semibold">{moneda(f.importe)}</td>
                     {puedeEditar && (
@@ -599,6 +703,12 @@ export default function HojaCostosPage() {
                 onChange={(valor) => setNuevaOperacion({ ...nuevaOperacion, operacionId: valor })}
                 getOptionLabel={(o) => `${o.nombre}${o.tiempoOperacion ? ` · ${o.tiempoOperacion} min` : ""}`}
                 placeholder="Buscar operación…"
+                emptyText="No existe esa operación. Usa «Nueva» para darla de alta."
+                actionNode={puedeCrearOperacion && (
+                  <button type="button" className="btn btn-sm btn-outline-secondary text-nowrap" onClick={() => setModal("nuevaOperacion")}>
+                    <Plus size={15} /> Nueva
+                  </button>
+                )}
               />
             </div>
             <label className="hc-agregar-cantidad">
@@ -696,6 +806,37 @@ export default function HojaCostosPage() {
         />
       )}
       {modal === "imprimir" && <ImprimirModal onClose={() => setModal(null)} onImprimir={imprimir} />}
+      {modal === "nuevoInsumo" && (
+        <>
+          <div className="modal-backdrop fade show"></div>
+          <div className="modal fade show d-block" tabIndex="-1" role="dialog" aria-modal="true" aria-label="Nuevo insumo">
+            <div className="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+              <div className="modal-content border-0 shadow-lg">
+                <div className="modal-header bg-white">
+                  <div>
+                    <h5 className="modal-title mb-0">Nuevo insumo</h5>
+                    <small className="text-muted">Se da de alta en el catálogo y queda seleccionado para esta hoja de costos.</small>
+                  </div>
+                  <button type="button" className="btn-close" aria-label="Cerrar" onClick={() => setModal(null)}></button>
+                </div>
+                <div className="modal-body">
+                  <InsumoForm onSave={insumoCreado} onCancel={() => setModal(null)} />
+                </div>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+      {modal === "complementos" && (
+        <ConjuntosDialog
+          onClose={() => setModal(null)}
+          onSaved={complementoGuardado}
+          onSelect={complementoAsignado}
+          puedeCrear={puedeCrearComplemento}
+          puedeEditar={puedeEditarComplemento}
+        />
+      )}
+      <OperacionModal show={modal === "nuevaOperacion"} onClose={() => setModal(null)} onSave={operacionCreada} />
     </div>
   );
 }
