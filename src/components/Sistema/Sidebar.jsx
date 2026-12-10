@@ -8,6 +8,7 @@ import { escucharCambios } from "../../services/eventos";
 import ProtectedImage from "../ui/ProtectedImage";
 import { obtenerIdentidadPublica } from "../../modules/configuracion/services/configuracionSistema.js";
 import { calculateCompactVisibleItems } from "./sidebarSizing";
+import { QA_MODE } from "../../modules/qa/qaMode";
 
 const NAV_USAGE_PREFIX = "mobilesco:navigationUsage";
 const NAV_PINNED_PREFIX = "mobilesco:navigationPinned";
@@ -223,7 +224,8 @@ export default function Sidebar({ isOpen, toggleSidebar, closeSidebar }) {
     can("VIEW_CUSTOMERS") && { to: "/clientes", label: "Clientes", icon: "bi-person-vcard", section: "Comercial" },
     can("VIEW_QUOTES") && { to: "/cotizaciones", label: "Cotizaciones", shortLabel: "Cotiza.", icon: "bi-file-earmark-text", section: "Comercial" },
     can("VIEW_SALES_ORDERS") && { to: "/ventas", label: "Ventas", icon: "bi-bag-check", section: "Comercial" },
-    { to: "/ayuda", label: "Ayuda", icon: "bi-question-circle", section: "General" }
+    { to: "/ayuda", label: "Ayuda", icon: "bi-question-circle", section: "General" },
+    QA_MODE && { to: "/qa", label: "QA · Pruebas", shortLabel: "QA", icon: "bi-clipboard2-check-fill", section: "Inicio" }
   ].filter(Boolean);
   const pinnedItems = pinnedRoutes
     .map((route) => navItems.find((item) => item.to === route))
@@ -440,6 +442,7 @@ export default function Sidebar({ isOpen, toggleSidebar, closeSidebar }) {
       ) : (
       <nav className="sidebar-menu-list">
         {can("VIEW_DASHBOARD") && <LinkItem to="/tablero" label="Tablero" icon="bi-speedometer2" onClick={() => handleRouteNavigation("/tablero")} />}
+        {QA_MODE && <LinkItem to="/qa" label="QA · Pruebas" icon="bi-clipboard2-check-fill" onClick={() => handleRouteNavigation("/qa")} />}
 
         {puedeGestionarUsuarios && <LinkItem to="/usuarios/accesos" label="Usuarios y accesos" icon="bi-shield-check" onClick={() => handleRouteNavigation("/usuarios/accesos")} />}
         {can("VIEW_EMPLOYEES") && <LinkItem to="/empleados" label="Empleados" icon="bi-people" onClick={() => handleRouteNavigation("/empleados")} />}

@@ -4,6 +4,7 @@ import { Navigate, Route, Routes, useLocation, useParams } from "react-router-do
 import AppLayout from "./layout/AppLayout";
 import ProtectedRoute from "./components/auth/ProtectedRoute";
 import RoleRoute from "./components/auth/RoleRoute";
+import { QA_MODE } from "./modules/qa/qaMode";
 
 const Login = lazy(() => import("./modules/auth/pages/Login.jsx"));
 const Register = lazy(() => import("./modules/auth/pages/Register.jsx"));
@@ -87,6 +88,9 @@ const ProductoFormPage = lazy(() => import("./modules/productos/pages/Productos/
 const ProductoInsumosBOMPage = lazy(() => import("./modules/productos/pages/Productos/ProductoInsumosBOMPage.jsx"));
 const ProductoOperacionesBOMPage = lazy(() => import("./modules/productos/pages/Productos/ProductoOperacionesBOMPage.jsx"));
 const HojaCostosPage = lazy(() => import("./modules/productos/pages/HojaCostos/HojaCostosPage.jsx"));
+// Solo en el laboratorio: con QA_MODE=false Vite descarta estos imports del bundle.
+const QaPage = QA_MODE ? lazy(() => import("./modules/qa/pages/QaPage.jsx")) : null;
+const QaModuloPage = QA_MODE ? lazy(() => import("./modules/qa/pages/QaModuloPage.jsx")) : null;
 
 function RouteFallback() {
   return (
@@ -141,6 +145,8 @@ export default function App() {
         <Route path="/ayuda" element={<AyudaPage />} />
         <Route path="/ayuda/manual" element={<ManualPage />} />
         <Route path="/ayuda/:slug" element={<AyudaTemaPage />} />
+        {QA_MODE && <Route path="/qa" element={<QaPage />} />}
+        {QA_MODE && <Route path="/qa/:moduloId" element={<QaModuloPage />} />}
 
 
         <Route path="/unidadMedida" element={withPermission(<UnidadMedida />, "VIEW_INVENTORY")} />
