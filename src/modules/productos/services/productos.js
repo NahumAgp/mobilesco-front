@@ -231,6 +231,22 @@ export function aplicarOperacionesAVariantes(productoId, { productosDestinoIds, 
   });
 }
 
+/** Pega insumos copiados de otra hoja de costos (de cualquier producto): agrega, actualiza y opcionalmente reemplaza. */
+export function pegarInsumos(productoId, { insumos, reemplazar = false }) {
+  return request(`${API_PATHS.PRODUCTOS}/${productoId}/insumos/pegar`, {
+    method: "PUT",
+    body: JSON.stringify({ insumos, reemplazar }),
+  });
+}
+
+/** Pega operaciones copiadas de otra hoja de costos (de cualquier producto), en el orden copiado. */
+export function pegarOperaciones(productoId, { operaciones, reemplazar = false }) {
+  return request(`${API_PATHS.PRODUCTOS}/${productoId}/operaciones/pegar`, {
+    method: "PUT",
+    body: JSON.stringify({ operaciones, reemplazar }),
+  });
+}
+
 export function obtenerEstructuraCostos(productoId) {
   return request(`${API_PATHS.PRODUCTOS}/${productoId}/estructura-costos`);
 }

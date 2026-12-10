@@ -80,6 +80,10 @@ export default function CopiarVariantesModal({ producto, variantes, filas, onClo
               <strong>Variantes destino ({destinos.size})</strong>
               <div className="d-flex gap-2">
                 <button type="button" className="btn btn-link btn-sm p-0" onClick={() => marcarGrupo(otras, true)}>Todas</button>
+                <button type="button" className="btn btn-link btn-sm p-0" title="Todas las variantes del mismo material (cualquier color y nivel)"
+                  onClick={() => setDestinos(new Set(otras.filter((v) => String(v.materialId ?? "") === String(producto.materialId ?? "")).map((v) => v.id)))}>
+                  Mismo material
+                </button>
                 <button type="button" className="btn btn-link btn-sm p-0" onClick={() => setDestinos(new Set())}>Ninguna</button>
               </div>
             </div>

@@ -16,6 +16,8 @@ const servicios = vi.hoisted(() => ({
   reordenarOperaciones: vi.fn(),
   aplicarInsumosAVariantes: vi.fn(),
   aplicarOperacionesAVariantes: vi.fn(),
+  pegarInsumos: vi.fn(),
+  pegarOperaciones: vi.fn(),
 }));
 vi.mock("../../services/productos.js", () => servicios);
 const insumos = vi.hoisted(() => ({ obtenerInsumosActivos: vi.fn() }));
@@ -33,6 +35,8 @@ const negro = {
   id_material: 5, nombre_material: "POLIPROPILENO", id_nivel: 9, nombre_nivel: "ESTÁNDAR", nombre_color: "NEGRO", colorHex: "#000", activo: true,
 };
 const amarillo = { ...negro, id: 2, sku: "BC-AM", nombre: "Banco concha amarillo", nombre_color: "AMARILLO", colorHex: "#ff0" };
+const amarilloPrimaria = { ...amarillo, id: 3, sku: "BC-AM-P", id_nivel: 10, nombre_nivel: "PRIMARIA" };
+const madera = { ...negro, id: 4, sku: "BC-MD", id_material: 6, nombre_material: "MADERA", nombre_color: "NATURAL" };
 
 const estructura = {
   tasaCifMinuto: 1,
@@ -67,6 +71,7 @@ describe("hoja de costos", () => {
     Object.values(insumos).forEach((fn) => fn.mockReset());
     servicios.obtenerProductoPorId.mockResolvedValue(negro);
     servicios.obtenerProductosPorModelo.mockResolvedValue([negro, amarillo]);
+    localStorage.removeItem("hojaCostos.portapapeles");
     servicios.obtenerEstructuraCostos.mockResolvedValue(estructura);
     servicios.actualizarInsumoDeProducto.mockResolvedValue({});
     localStorage.setItem("user", JSON.stringify({ permisos: ["VIEW_PRODUCTS", "ACTION_PRODUCTS_BOM"] }));
@@ -116,5 +121,63 @@ describe("hoja de costos", () => {
     expect(await screen.findByLabelText("Cantidad de Tubo redondo")).toBeDisabled();
     expect(screen.queryByRole("button", { name: /Agregar insumo/ })).not.toBeInTheDocument();
     expect(screen.getByText(/Solo lectura/)).toBeInTheDocument();
+  });
+
+  it("copia solo los insumos al portapapeles del navegador", async () => {
+    const user = userEvent.setup();
+    renderizar();
+    await user.click(await screen.findByRole("button", { name: "Copiar" }));
+    await user.click(screen.getByRole("menuitem", { name: /Solo insumos/ }));
+
+    const copia = JSON.parse(localStorage.getItem("hojaCostos.portapapeles"));
+    expect(copia.origen.sku).toBe("BC-NE");
+    expect(copia.insumos.map((f) => f.insumoId)).toEqual([10, 11]);
+    expect(copia.operaciones).toEqual([]);
+    expect(screen.getByText(/En el portapapeles/)).toHaveTextContent("2 insumos");
+    expect(screen.queryByRole("button", { name: /^Pegar/ })).not.toBeInTheDocument();
+  });
+
+  it("pega en este producto lo copiado de otro producto", async () => {
+    const user = userEvent.setup();
+    localStorage.setItem("hojaCostos.portapapeles", JSON.stringify({
+      origen: { id: 99, sku: "MESA-01", nombre: "Mesa" },
+      insumos: [{ insumoId: 10, nombre: "Tubo redondo", unidad: "m", cantidad: 6, desperdicio: 5 }],
+      operaciones: [{ operacionId: 20, nombre: "Corte", cantidad: 3 }],
+    }));
+    servicios.pegarInsumos.mockResolvedValue({ renglonesActualizados: 1, renglonesAgregados: 0, renglonesQuitados: 0 });
+    servicios.pegarOperaciones.mockResolvedValue({ renglonesActualizados: 1, renglonesAgregados: 0, renglonesQuitados: 0 });
+    renderizar();
+
+    await user.click(await screen.findByRole("button", { name: /^Pegar/ }));
+    const dialogo = screen.getByRole("dialog");
+    await user.click(within(dialogo).getByLabelText(/Operaciones/));
+    await user.click(within(dialogo).getByRole("button", { name: "Pegar" }));
+
+    expect(servicios.pegarInsumos).toHaveBeenCalledWith(1, {
+      insumos: [{ insumoId: 10, cantidad: 6, desperdicioPorcentaje: 5 }],
+      reemplazar: false,
+    });
+    expect(servicios.pegarOperaciones).not.toHaveBeenCalled();
+    expect(await screen.findByText(/Pegado desde MESA-01/)).toBeInTheDocument();
+  });
+
+  it("guarda y aplica los cambios a las variantes del mismo material, sin importar color o nivel", async () => {
+    const user = userEvent.setup();
+    servicios.obtenerProductosPorModelo.mockResolvedValue([negro, amarillo, amarilloPrimaria, madera]);
+    servicios.aplicarInsumosAVariantes.mockResolvedValue({ renglonesOmitidos: 0 });
+    renderizar();
+    const cantidad = await screen.findByLabelText("Cantidad de Tubo redondo");
+    await user.clear(cantidad);
+    await user.type(cantidad, "5");
+
+    await user.click(screen.getByRole("button", { name: /Guardar y aplicar a 2 variantes de POLIPROPILENO/ }));
+
+    expect(servicios.actualizarInsumoDeProducto).toHaveBeenCalledTimes(1);
+    expect(servicios.aplicarInsumosAVariantes).toHaveBeenCalledWith("1", {
+      productosDestinoIds: [2, 3],
+      insumos: [{ insumoId: 10, cantidad: 5, desperdicioPorcentaje: 0 }],
+    });
+    expect(servicios.aplicarOperacionesAVariantes).not.toHaveBeenCalled();
+    expect(await screen.findByText(/También se aplicaron a 2 variantes de POLIPROPILENO/)).toBeInTheDocument();
   });
 });

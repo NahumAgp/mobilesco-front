@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { ArrowDown, ArrowLeft, ArrowUp, Copy, Plus, Printer, RotateCcw, Save, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, ChevronDown, ClipboardCopy, ClipboardPaste, Copy, Layers, Plus, Printer, RotateCcw, Save, Trash2 } from "lucide-react";
 import {
   actualizarInsumoDeProducto,
   actualizarOperacionDeProducto,
   agregarInsumoAProducto,
   agregarOperacionesMasivo,
+  aplicarInsumosAVariantes,
+  aplicarOperacionesAVariantes,
   eliminarInsumoDeProducto,
   eliminarOperacionDeProducto,
   obtenerEstructuraCostos,
@@ -32,7 +34,17 @@ import {
   validarFilas,
 } from "../../utils/hojaCostos.js";
 import { imprimirPdfHojaCostos } from "../../utils/hojaCostosPdf.js";
+import {
+  crearCopia,
+  describirCopia,
+  EVENTO_PORTAPAPELES,
+  guardarPortapapeles,
+  leerPortapapeles,
+  limpiarPortapapeles,
+  variantesMismoMaterial,
+} from "../../utils/portapapelesCostos.js";
 import CopiarVariantesModal from "./CopiarVariantesModal.jsx";
+import PegarEstructuraModal from "./PegarEstructuraModal.jsx";
 import "./HojaCostosPage.css";
 
 const VACIO = { insumos: [], operaciones: [] };
@@ -184,6 +196,18 @@ export default function HojaCostosPage() {
   const [nuevoInsumo, setNuevoInsumo] = useState({ insumoId: "", cantidad: "1" });
   const [nuevaOperacion, setNuevaOperacion] = useState({ operacionId: "", cantidad: "1" });
   const [agregando, setAgregando] = useState(null);
+  const [portapapeles, setPortapapeles] = useState(() => leerPortapapeles());
+  const [menuCopiar, setMenuCopiar] = useState(false);
+
+  useEffect(() => {
+    const refrescar = () => setPortapapeles(leerPortapapeles());
+    window.addEventListener(EVENTO_PORTAPAPELES, refrescar);
+    window.addEventListener("storage", refrescar);
+    return () => {
+      window.removeEventListener(EVENTO_PORTAPAPELES, refrescar);
+      window.removeEventListener("storage", refrescar);
+    };
+  }, []);
 
   const cargarEstructura = useCallback(async () => {
     const data = await obtenerEstructuraCostos(id);
@@ -254,7 +278,27 @@ export default function HojaCostosPage() {
 
   const notificar = () => window.dispatchEvent(new CustomEvent("producto-costos-actualizados", { detail: { productoId: id } }));
 
-  const guardar = async () => {
+  const mismoMaterial = useMemo(() => variantesMismoMaterial(producto, variantes), [producto, variantes]);
+
+  /** Copia a las variantes del mismo material solo los renglones que cambiaron (no agrega renglones). */
+  const aplicarCambiosAMismoMaterial = async () => {
+    const productosDestinoIds = mismoMaterial.map((v) => v.id);
+    const insumos = cambios.insumos.map((f) => ({ insumoId: f.insumoId, cantidad: Number(f.cantidad), desperdicioPorcentaje: Number(f.desperdicio || 0) }));
+    const operacionesCambiadas = cambios.orden ? filas.operaciones : cambios.operaciones;
+    const operaciones = operacionesCambiadas.map((f) => ({
+      operacionId: f.operacionId,
+      cantidad: Number(f.cantidad),
+      orden: filas.operaciones.findIndex((op) => op.operacionId === f.operacionId) + 1,
+    }));
+    let omitidos = 0;
+    if (insumos.length) omitidos += (await aplicarInsumosAVariantes(id, { productosDestinoIds, insumos })).renglonesOmitidos || 0;
+    if (operaciones.length) omitidos += (await aplicarOperacionesAVariantes(id, { productosDestinoIds, operaciones })).renglonesOmitidos || 0;
+    const total = productosDestinoIds.length;
+    return ` También se aplicaron a ${total} variante${total === 1 ? "" : "s"} de ${producto?.materialNombre || "este material"}.`
+      + (omitidos ? ` ${omitidos} renglón(es) no se aplicaron porque esa variante no los tiene.` : "");
+  };
+
+  const guardar = async (aplicarAVariantes = false) => {
     const errorValidacion = validarFilas(filas);
     if (errorValidacion) { setErrorAccion(errorValidacion); return; }
     try {
@@ -276,9 +320,17 @@ export default function HojaCostosPage() {
         })),
       ]);
       if (cambios.orden) await reordenarOperaciones(id, filas.operaciones.map((f) => f.operacionId));
+      let extra = "";
+      if (aplicarAVariantes && mismoMaterial.length) {
+        try {
+          extra = await aplicarCambiosAMismoMaterial();
+        } catch (e) {
+          extra = ` Pero no se pudieron aplicar a las variantes: ${e.message || "error desconocido"}.`;
+        }
+      }
       await cargarEstructura();
       notificar();
-      setMensaje("Cambios guardados.");
+      setMensaje(`Cambios guardados.${extra}`);
     } catch (e) {
       setErrorAccion(e.message || "No fue posible guardar los cambios.");
     } finally {
@@ -353,6 +405,16 @@ export default function HojaCostosPage() {
     return (catalogoOperaciones || []).filter((o) => !usadas.has(String(o.id)));
   }, [catalogoOperaciones, filas.operaciones]);
 
+  const copiar = (tipo) => {
+    const copia = crearCopia(producto, original, tipo);
+    setMenuCopiar(false);
+    if (!copia.insumos.length && !copia.operaciones.length) { setErrorAccion("No hay renglones guardados para copiar."); return; }
+    guardarPortapapeles(copia);
+    setErrorAccion("");
+    setMensaje(`Copiado: ${describirCopia(copia)} de ${producto?.sku}. Abre la hoja de costos de otro producto y usa «Pegar».`);
+  };
+  const puedePegar = puedeEditar && portapapeles && String(portapapeles.origen?.id) !== String(id);
+
   const imprimir = (firmas) => imprimirPdfHojaCostos({
     producto,
     hoja: calcularHoja(original, estructura?.tasaCifMinuto, nombresTipo),
@@ -391,6 +453,27 @@ export default function HojaCostosPage() {
         </div>
         <div className="hc-acciones">
           <button type="button" className="btn btn-outline-secondary" onClick={() => navigate(`/productos/${id}`)}>Ficha del producto</button>
+          <div className="hc-menu-contenedor">
+            <button type="button" className="btn btn-outline-secondary" aria-haspopup="menu" aria-expanded={menuCopiar}
+              disabled={cambios.hayCambios} title={cambios.hayCambios ? "Guarda los cambios antes de copiar" : "Copiar para pegar en otro producto"}
+              onClick={() => setMenuCopiar((v) => !v)}>
+              <ClipboardCopy size={16} /> Copiar <ChevronDown size={14} />
+            </button>
+            {menuCopiar && (
+              <div className="hc-menu" role="menu" onMouseLeave={() => setMenuCopiar(false)}>
+                <button type="button" role="menuitem" onClick={() => copiar("ambos")}>Insumos y operaciones</button>
+                <button type="button" role="menuitem" onClick={() => copiar("insumos")}>Solo insumos ({original.insumos.length})</button>
+                <button type="button" role="menuitem" onClick={() => copiar("operaciones")}>Solo operaciones ({original.operaciones.length})</button>
+              </div>
+            )}
+          </div>
+          {puedePegar && (
+            <button type="button" className="btn btn-outline-secondary" disabled={cambios.hayCambios || guardando}
+              title={cambios.hayCambios ? "Guarda los cambios antes de pegar" : `Pegar ${describirCopia(portapapeles)} de ${portapapeles.origen.sku}`}
+              onClick={() => setModal("pegar")}>
+              <ClipboardPaste size={16} /> Pegar
+            </button>
+          )}
           {puedeEditar && variantes.length > 1 && (
             <button type="button" className="btn btn-outline-secondary" disabled={cambios.hayCambios || guardando}
               title={cambios.hayCambios ? "Guarda los cambios antes de copiar" : ""} onClick={() => setModal("copiar")}>
@@ -405,6 +488,17 @@ export default function HojaCostosPage() {
       </header>
 
       <SelectorVariantes producto={producto} variantes={variantes} onCambiar={cambiarVariante} />
+
+      {portapapeles && (
+        <div className="hc-portapapeles" role="status">
+          <ClipboardCopy size={15} />
+          <span>
+            En el portapapeles: {describirCopia(portapapeles)} de <strong>{portapapeles.origen.sku}</strong>
+            {String(portapapeles.origen?.id) === String(id) ? " (esta variante). Abre otro producto para pegar." : "."}
+          </span>
+          <button type="button" className="btn btn-link btn-sm p-0" onClick={limpiarPortapapeles}>Vaciar</button>
+        </div>
+      )}
 
       <section className="hc-card hc-cabecera">
         <dl className="hc-datos">
@@ -561,7 +655,13 @@ export default function HojaCostosPage() {
             <button type="button" className="btn btn-outline-light" disabled={guardando} onClick={() => { setFilas(original); setErrorAccion(""); }}>
               <RotateCcw size={16} /> Descartar
             </button>
-            <button type="button" className="btn btn-light" disabled={guardando} onClick={guardar}>
+            {mismoMaterial.length > 0 && (
+              <button type="button" className="btn btn-outline-light" disabled={guardando} onClick={() => guardar(true)}
+                title={`Guarda y copia estos cambios a todas las variantes de ${producto?.materialNombre || "este material"} (cualquier color y nivel). Solo actualiza renglones que esas variantes ya tienen.`}>
+                <Layers size={16} /> Guardar y aplicar a {mismoMaterial.length} variante{mismoMaterial.length === 1 ? "" : "s"} de {producto?.materialNombre || "este material"}
+              </button>
+            )}
+            <button type="button" className="btn btn-light" disabled={guardando} onClick={() => guardar()}>
               <Save size={16} /> {guardando ? "Guardando…" : "Guardar cambios"}
             </button>
           </div>
@@ -575,6 +675,24 @@ export default function HojaCostosPage() {
           filas={original}
           onClose={() => setModal(null)}
           onCopiado={(texto) => { setModal(null); setMensaje(texto); }}
+        />
+      )}
+      {modal === "pegar" && portapapeles && (
+        <PegarEstructuraModal
+          producto={producto}
+          copia={portapapeles}
+          onClose={() => setModal(null)}
+          onPegado={async (texto) => {
+            setModal(null);
+            setErrorAccion("");
+            try {
+              await cargarEstructura();
+              notificar();
+              setMensaje(texto);
+            } catch (e) {
+              setErrorAccion(e.message || "Se pegó, pero no fue posible recargar la hoja.");
+            }
+          }}
         />
       )}
       {modal === "imprimir" && <ImprimirModal onClose={() => setModal(null)} onImprimir={imprimir} />}
