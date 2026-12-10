@@ -14,6 +14,9 @@ import {
 const lista = (data) => Array.isArray(data) ? data : data?.content || [];
 const moneda = (valor) => Number(valor).toLocaleString("es-MX", { style: "currency", currency: "MXN" });
 const decimal = (valor, max = 4) => Number(valor).toLocaleString("es-MX", { maximumFractionDigits: max });
+// La búsqueda de insumos trae unidadMedidaSimbolo; lo guardado trae unidadMedida como texto.
+const unidadDeInsumo = (item) => item?.unidadMedidaSimbolo || item?.unidadMedida?.simbolo
+  || (typeof item?.unidadMedida === "string" ? item.unidadMedida : "") || item?.unidadMedidaNombre || "";
 
 /**
  * Formulario de un complemento: materiales por pieza y mano de obra propia.
@@ -84,23 +87,23 @@ export default function ComplementoEditor({
       Consumo en la unidad del insumo y cuántas piezas rinde. Ej. triplay: 2 capas de hoja que rinden 32 asientos; barniz: 0.05 cubeta (1 L) para 32 asientos. Sin rendimiento, el consumo es lo que lleva cada pieza.
     </p>
     <SearchableSelect label="Agregar material" value="" closeOnSelect={false} options={insumos.filter((i) => !i.conjunto && !form.componentes.some((c) => c.insumoId === i.id))}
-      onSearchChange={setBusquedaInsumo} loading={buscando} placeholder="Buscar insumo..." getOptionValue={(i) => i.id} getOptionLabel={(i) => `${i.codigo || ""} ${i.nombre}`}
-      onChange={(_id, item) => { if (item) setForm({ ...form, componentes: [...form.componentes, { insumoId: item.id, nombre: item.nombre, unidadMedida: item.unidadMedida?.simbolo, costoCotizacion: item.costoCotizacion, consumo: 1, rendimiento: "", mermaPorcentaje: "" }] }); }} />
+      onSearchChange={setBusquedaInsumo} loading={buscando} placeholder="Buscar insumo..." getOptionValue={(i) => i.id} getOptionLabel={(i) => `${i.codigo || ""} ${i.nombre}${unidadDeInsumo(i) ? ` (${unidadDeInsumo(i)})` : ""}`}
+      onChange={(_id, item) => { if (item) setForm({ ...form, componentes: [...form.componentes, { insumoId: item.id, nombre: item.nombre, unidadMedida: unidadDeInsumo(item), costoCotizacion: item.costoCotizacion, consumo: 1, rendimiento: "", mermaPorcentaje: "" }] }); }} />
     <div className="table-responsive mt-2"><table className="table table-sm align-middle" style={{ minWidth: 820 }}>
       <thead><tr>
-        <th>Insumo</th><th style={{ width: 105 }}>Consumo</th><th style={{ width: 105 }} title="Piezas que salen de ese consumo">Rinde (pzas)</th>
+        <th>Insumo</th><th style={{ width: 140 }}>Consumo</th><th style={{ width: 105 }} title="Piezas que salen de ese consumo">Rinde (pzas)</th>
         <th style={{ width: 90 }}>Merma %</th><th className="text-end text-nowrap">Cant. por pieza</th>
         <th className="text-end text-nowrap">Costo unitario</th><th className="text-end">Subtotal</th><th style={{ width: 44 }} />
       </tr></thead>
       <tbody>{form.componentes.map((c) => {
         const cantidad = cantidadEfectiva(c);
         return <tr key={c.insumoId}>
-          <td className="text-break">{c.nombre}</td>
-          <td><input type="number" className="form-control form-control-sm" aria-label={`Consumo de ${c.nombre}`} min="0.0001" step="0.0001" value={c.consumo ?? ""} onChange={(e) => cambiarComponente(c.insumoId, "consumo", e.target.value)} /></td>
+          <td className="text-break">{c.nombre}<div className="small text-muted">Unidad: {c.unidadMedida || "sin unidad"}</div></td>
+          <td><div className="input-group input-group-sm"><input type="number" className="form-control" aria-label={`Consumo de ${c.nombre}${c.unidadMedida ? ` en ${c.unidadMedida}` : ""}`} min="0.0001" step="0.0001" value={c.consumo ?? ""} onChange={(e) => cambiarComponente(c.insumoId, "consumo", e.target.value)} />{c.unidadMedida && <span className="input-group-text">{c.unidadMedida}</span>}</div></td>
           <td><input type="number" className="form-control form-control-sm" aria-label={`Rendimiento de ${c.nombre}`} min="0.0001" step="1" placeholder="1" value={c.rendimiento ?? ""} onChange={(e) => cambiarComponente(c.insumoId, "rendimiento", e.target.value)} /></td>
           <td><input type="number" className="form-control form-control-sm" aria-label={`Merma de ${c.nombre}`} min="0" max="99.99" step="0.5" placeholder="0" value={c.mermaPorcentaje ?? ""} onChange={(e) => cambiarComponente(c.insumoId, "mermaPorcentaje", e.target.value)} /></td>
           <td className="text-end text-nowrap">{cantidad == null ? "—" : `${decimal(cantidad, 6)} ${c.unidadMedida || ""}`}</td>
-          <td className="text-end text-nowrap">{c.costoCotizacion > 0 ? moneda(c.costoCotizacion) : <span className="text-muted">Sin costo</span>}</td>
+          <td className="text-end text-nowrap">{c.costoCotizacion > 0 ? `${moneda(c.costoCotizacion)}${c.unidadMedida ? ` / ${c.unidadMedida}` : ""}` : <span className="text-muted">Sin costo</span>}</td>
           <td className="text-end text-nowrap fw-semibold">{c.costoCotizacion > 0 && cantidad != null ? moneda(cantidad * c.costoCotizacion) : <span className="text-muted fw-normal">Pendiente</span>}</td>
           <td><button type="button" className="btn btn-sm btn-outline-danger" title={`Quitar ${c.nombre}`} aria-label={`Quitar ${c.nombre}`} onClick={() => setForm({ ...form, componentes: form.componentes.filter((item) => item.insumoId !== c.insumoId) })}><i className="bi bi-trash" /></button></td>
         </tr>;
