@@ -167,13 +167,25 @@ export const construirSolicitud = ({
     || (borradores.subfamilias || []).some((sub) => sub.ref === subfamiliaId && sub.familiaRef === item.ref)
   );
   const subfamiliaBorradores = (borradores.subfamilias || []).filter((item) => item.ref === subfamiliaId);
+  const lineaBorradores = (borradores.lineas || []).filter((linea) =>
+    familiaBorradores.some((familia) => familia.lineaRef === linea.ref)
+  );
 
   const modeloNombre = esNuevo ? texto(modeloNuevo.nombre) : modelo.nombre;
 
   return {
-    lineas: [],
+    lineas: esNuevo
+      ? lineaBorradores.map((item) => ({ ref: item.ref, codigo: item.codigo, nombre: item.nombre, descripcion: item.descripcion }))
+      : [],
     familias: esNuevo
-      ? familiaBorradores.map((item) => ({ ref: item.ref, codigo: item.codigo, nombre: item.nombre, descripcion: item.descripcion, lineaId: item.lineaId }))
+      ? familiaBorradores.map((item) => ({
+          ref: item.ref,
+          codigo: item.codigo,
+          nombre: item.nombre,
+          descripcion: item.descripcion,
+          lineaId: item.lineaId || undefined,
+          lineaRef: item.lineaRef || undefined
+        }))
       : [],
     subfamilias: esNuevo
       ? subfamiliaBorradores.map((item) => ({

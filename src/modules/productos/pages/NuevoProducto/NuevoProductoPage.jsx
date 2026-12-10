@@ -32,7 +32,7 @@ const PASO_IMAGENES = 2;
 const PASO_REVISAR = 3;
 
 const SELECCION_VACIA = { categorias: [], materiales: [], colores: [] };
-const BORRADORES_VACIOS = { familias: [], subfamilias: [], categorias: [], materiales: [], colores: [] };
+const BORRADORES_VACIOS = { lineas: [], familias: [], subfamilias: [], categorias: [], materiales: [], colores: [] };
 const MODELO_NUEVO_VACIO = { nombre: "", clasificacion: "", descripcionCorta: "" };
 const IMAGENES_VACIAS = { modelo: null, variantes: {} };
 
@@ -67,6 +67,8 @@ export default function NuevoProductoPage() {
   const [seleccion, setSeleccion] = useState(SELECCION_VACIA);
   const [excluidas, setExcluidas] = useState(() => new Set());
   const [modal, setModal] = useState("");
+  const [modalLinea, setModalLinea] = useState(false);
+  const [lineaParaFamilia, setLineaParaFamilia] = useState("");
   const [imagenes, setImagenes] = useState(IMAGENES_VACIAS);
 
   useEffect(() => {
@@ -280,6 +282,19 @@ export default function NuevoProductoPage() {
       setSeleccion((prev) => ({ ...prev, [seccion]: [...prev[seccion], borrador.ref] }));
     }
     setModal("");
+    setLineaParaFamilia("");
+  };
+
+  const cerrarModal = () => {
+    setModal("");
+    setModalLinea(false);
+    setLineaParaFamilia("");
+  };
+
+  const guardarLineaBorrador = (borrador) => {
+    agregarBorrador("lineas", borrador);
+    setLineaParaFamilia(borrador.ref);
+    setModalLinea(false);
   };
 
   const catalogosNuevos = useMemo(() => {
@@ -287,6 +302,11 @@ export default function NuevoProductoPage() {
     const nombres = [];
     if (modo === "nuevo") {
       const { familiaId, subfamiliaId } = leerClasificacion(modeloNuevo.clasificacion);
+      const familiasNuevas = borradores.familias.filter((item) => item.ref === familiaId
+        || borradores.subfamilias.some((sub) => sub.ref === subfamiliaId && sub.familiaRef === item.ref));
+      borradores.lineas
+        .filter((linea) => familiasNuevas.some((familia) => familia.lineaRef === linea.ref))
+        .forEach((item) => nombres.push(`línea ${item.nombre}`));
       borradores.familias.filter((item) => item.ref === familiaId).forEach((item) => nombres.push(`familia ${item.nombre}`));
       borradores.subfamilias.filter((item) => item.ref === subfamiliaId).forEach((item) => nombres.push(`subfamilia ${item.nombre}`));
     }
@@ -303,7 +323,12 @@ export default function NuevoProductoPage() {
     const { familiaId } = leerClasificacion(modeloNuevo.clasificacion);
     switch (modal) {
       case "familia":
-        return { lineas: catalogos.lineas, existingItems: [...catalogos.familias, ...borradores.familias] };
+        return {
+          lineas: [...catalogos.lineas, ...borradores.lineas],
+          existingItems: [...catalogos.familias, ...borradores.familias],
+          forcedLineaId: lineaParaFamilia,
+          onCreateLinea: () => setModalLinea(true)
+        };
       case "subfamilia":
         return {
           familias: [...catalogos.familias, ...borradores.familias],
@@ -442,9 +467,17 @@ export default function NuevoProductoPage() {
       <SimpleDraftModal
         show={Boolean(modal)}
         tipo={modal || "material"}
-        onClose={() => setModal("")}
+        onClose={cerrarModal}
         onSave={guardarBorrador}
         {...propsModal}
+      />
+      <SimpleDraftModal
+        show={modal === "familia" && modalLinea}
+        tipo="linea"
+        depth={1}
+        existingItems={[...catalogos.lineas, ...borradores.lineas]}
+        onClose={() => setModalLinea(false)}
+        onSave={guardarLineaBorrador}
       />
     </div>
   );

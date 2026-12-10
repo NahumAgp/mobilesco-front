@@ -117,5 +117,26 @@ describe("asistente de nuevo producto", () => {
     });
     expect(solicitud.familias).toEqual([{ ref: "draft-familia-1", codigo: "BA", nombre: "Bancas", descripcion: undefined, lineaId: 2 }]);
     expect(solicitud.modelo).toMatchObject({ familiaId: undefined, familiaRef: "draft-familia-1", subfamiliaId: undefined });
+    expect(solicitud.lineas).toEqual([]);
+  });
+
+  it("manda la línea nueva que usa la familia nueva", () => {
+    const categorias = construirOpcionesCategoria({ categoriasGlobales: [{ id: 7, nombre: "Base" }] });
+    const combinaciones = construirCombinaciones({ categorias, materiales: materiales.slice(0, 1), colores: colores.slice(0, 1) });
+    const solicitud = construirSolicitud({
+      modo: "nuevo",
+      modeloNuevo: { nombre: "Banca", clasificacion: "draft-familia-1::" },
+      combinaciones,
+      borradores: {
+        lineas: [
+          { ref: "draft-linea-1", nombre: "Escolar", codigo: "ES" },
+          { ref: "draft-linea-2", nombre: "Sin usar", codigo: "SU" }
+        ],
+        familias: [{ ref: "draft-familia-1", nombre: "Bancas", codigo: "BA", lineaRef: "draft-linea-1" }],
+        subfamilias: []
+      }
+    });
+    expect(solicitud.lineas).toEqual([{ ref: "draft-linea-1", codigo: "ES", nombre: "Escolar", descripcion: undefined }]);
+    expect(solicitud.familias[0]).toMatchObject({ ref: "draft-familia-1", lineaId: undefined, lineaRef: "draft-linea-1" });
   });
 });
