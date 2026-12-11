@@ -28,7 +28,7 @@ export default function PasoModelo({
     <div>
       <h4 className="mb-1">¿De qué modelo son los productos?</h4>
       <p className="text-muted mb-4">
-        El modelo es la ficha base del mueble. Sus productos son las combinaciones de categoría, material y color.
+        El modelo es la ficha base del mueble. Sus productos son las combinaciones de nivel/tamaño, material y color.
       </p>
 
       <div className="btn-group mb-4" role="group" aria-label="Tipo de modelo">

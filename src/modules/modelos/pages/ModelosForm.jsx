@@ -19,7 +19,7 @@ import { obtenerProductos } from "../../productos/services/productos.js";
 import { materialGateway } from "../../materiales/services/materialGateway.js";
 import MaterialModal from "../../materiales/pages/MaterialModal.jsx";
 import ModeloPlantillaProductivaFields from "../components/ModeloPlantillaProductivaFields.jsx";
-import { crearCategoriaGlobal, obtenerCategoriasGlobalesActivas } from "../services/categoriasGlobales.js";
+import NivelesModeloEditor from "../components/NivelesModeloEditor.jsx";
 import { API_BASE_URL } from "../../../config/apiConfig.js";
 import Toast from "../../../components/ui/Toast.jsx";
 import SearchableSelect from "../../../components/ui/SearchableSelect.jsx";
@@ -300,27 +300,16 @@ export default function ModeloForm({
   const [materialesCatalogo, setMaterialesCatalogo] = useState([]);
   const [materialesSeleccionados, setMaterialesSeleccionados] = useState([]);
   const [materialSeleccionadoId, setMaterialSeleccionadoId] = useState("");
-  const [categoriasCatalogo, setCategoriasCatalogo] = useState([]);
   const [categoriasSeleccionadas, setCategoriasSeleccionadas] = useState([]);
-  const [categoriaSeleccionadaId, setCategoriaSeleccionadaId] = useState("");
   const [variantesModelo, setVariantesModelo] = useState([]);
   const [imagenPrincipal, setImagenPrincipal] = useState(null);
   const [cargandoImagen, setCargandoImagen] = useState(false);
   const [cargandoMateriales, setCargandoMateriales] = useState(false);
-  const [cargandoCategorias, setCargandoCategorias] = useState(false);
   const [mostrarSelectorMaterial, setMostrarSelectorMaterial] = useState(false);
-  const [mostrarSelectorCategoria, setMostrarSelectorCategoria] = useState(false);
   const [mostrarModalMaterial, setMostrarModalMaterial] = useState(false);
-  const [mostrarModalCategoria, setMostrarModalCategoria] = useState(false);
   const [mostrarModalSubfamilia, setMostrarModalSubfamilia] = useState(false);
-  const [guardandoCategoria, setGuardandoCategoria] = useState(false);
   const [guardandoSubfamilia, setGuardandoSubfamilia] = useState(false);
-  const [erroresCategoriaModal, setErroresCategoriaModal] = useState({});
   const [erroresSubfamiliaModal, setErroresSubfamiliaModal] = useState({});
-  const [categoriaModalData, setCategoriaModalData] = useState({
-    nombre: "",
-    descripcion: ""
-  });
   const [subfamiliaModalData, setSubfamiliaModalData] = useState({
     nombre: "",
     codigo: "",
@@ -388,25 +377,6 @@ export default function ModeloForm({
     cargarMateriales();
   }, [cargarMateriales]);
 
-  const cargarCategorias = useCallback(async () => {
-    try {
-      setCargandoCategorias(true);
-      const categoriasResp = await obtenerCategoriasGlobalesActivas();
-      const lista = getLista(categoriasResp);
-      setCategoriasCatalogo(lista);
-      return lista;
-    } catch (error) {
-      console.error("Error cargando categorias globales:", error);
-      setCategoriasCatalogo([]);
-      return [];
-    } finally {
-      setCargandoCategorias(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    cargarCategorias();
-  }, [cargarCategorias]);
 
   const cargarImagenPrincipalModelo = async (modeloFuente) => {
     const idModelo = typeof modeloFuente === "object" ? getModeloId(modeloFuente) : modeloFuente;
@@ -628,126 +598,6 @@ export default function ModeloForm({
     }
   };
 
-  const categoriasDisponibles = useMemo(
-    () =>
-      categoriasCatalogo.filter(
-        (categoria) =>
-          !categoriasSeleccionadas.some(
-            (seleccionada) => String(seleccionada.categoriaId ?? seleccionada.id ?? "") === String(categoria.id)
-          )
-      ),
-    [categoriasCatalogo, categoriasSeleccionadas]
-  );
-
-  const agregarCategoria = (categoriaId, categoria) => {
-    const idNormalizado = Number(categoriaId);
-    if (!Number.isFinite(idNormalizado)) return;
-
-    setCategoriasSeleccionadas((prev) => {
-      if (prev.some((item) => String(item.categoriaId ?? item.id) === String(idNormalizado))) {
-        return prev;
-      }
-
-      const categoriaCompleta =
-        categoria || categoriasCatalogo.find((item) => String(item.id) === String(idNormalizado));
-
-      if (!categoriaCompleta) {
-        return prev;
-      }
-
-      return [
-        ...prev,
-        {
-          categoriaId: categoriaCompleta.id,
-          id: null,
-          codigo: "",
-          nombre: categoriaCompleta.nombre || "",
-          descripcion: categoriaCompleta.descripcion || "",
-          activo: categoriaCompleta.activo ?? true,
-          costoInicialPendiente: false,
-          insumos: [],
-          operaciones: []
-        }
-      ];
-    });
-
-    setCategoriaSeleccionadaId("");
-  };
-
-  const quitarCategoria = (categoriaId) => {
-    setCategoriasSeleccionadas((prev) =>
-      prev.filter((categoria) => String(categoria.categoriaId ?? categoria.id) !== String(categoriaId))
-    );
-  };
-
-  const abrirModalCategoria = () => {
-    setCategoriaModalData({ nombre: "", descripcion: "" });
-    setErroresCategoriaModal({});
-    setMostrarModalCategoria(true);
-  };
-
-  const cerrarModalCategoria = () => {
-    if (guardandoCategoria) return;
-    setMostrarModalCategoria(false);
-    setCategoriaModalData({ nombre: "", descripcion: "" });
-    setErroresCategoriaModal({});
-  };
-
-  const manejarCambioCategoriaModal = (event) => {
-    const { name, value } = event.target;
-    setCategoriaModalData((prev) => ({
-      ...prev,
-      [name]: value
-    }));
-
-    if (erroresCategoriaModal[name]) {
-      setErroresCategoriaModal((prev) => {
-        const copia = { ...prev };
-        delete copia[name];
-        return copia;
-      });
-    }
-  };
-
-  const guardarCategoriaGlobal = async (event) => {
-    event.preventDefault();
-
-    try {
-      setGuardandoCategoria(true);
-      setErroresCategoriaModal({});
-
-      const payload = {
-        nombre: categoriaModalData.nombre?.trim() || "",
-        descripcion: categoriaModalData.descripcion?.trim() || null
-      };
-
-      const categoriaCreada = await crearCategoriaGlobal(payload);
-      setMostrarModalCategoria(false);
-      setCategoriaModalData({ nombre: "", descripcion: "" });
-
-      const listaActualizada = await cargarCategorias();
-      const idCreado = categoriaCreada?.id ?? categoriaCreada?.categoriaId;
-      const categoriaCompleta =
-        listaActualizada.find((item) => String(item.id ?? item.categoriaId) === String(idCreado)) || categoriaCreada;
-
-      if (idCreado) {
-        agregarCategoria(idCreado, categoriaCompleta);
-      }
-
-      setToastType("success");
-      setToastMessage("Categoria global creada y asociada al modelo.");
-    } catch (error) {
-      if (error.errors) {
-        setErroresCategoriaModal(error.errors);
-      } else {
-        setToastType("danger");
-        setToastMessage(error.message || "No se pudo crear la categoria global.");
-      }
-    } finally {
-      setGuardandoCategoria(false);
-    }
-  };
-
   const abrirModalSubfamilia = async () => {
     if (!formData.familiaId) {
       setErroresBackend((prev) => ({
@@ -858,7 +708,7 @@ export default function ModeloForm({
 
       const categorias = categoriasSeleccionadas.map((categoria, index) => ({
         id: categoria.id || null,
-        categoria_id: categoria.categoriaId || categoria.id || null,
+        categoria_id: null,
         codigo: categoria.codigo?.trim().toUpperCase() || null,
         nombre: categoria.nombre?.trim() || "",
         descripcion: categoria.descripcion?.trim() || "",
@@ -888,8 +738,11 @@ export default function ModeloForm({
           }))
           .filter((operacion) => Number.isFinite(operacion.id))
       }));
-      if (!categorias.length || categorias.some((categoria) => !categoria.categoria_id)) {
-        mostrarErrorCategorias("El modelo debe tener al menos una categoria seleccionada");
+      const nombresNivel = categorias.map((categoria) => categoria.nombre.toLowerCase());
+      if (!categorias.length || nombresNivel.some((nombre) => !nombre) || new Set(nombresNivel).size !== nombresNivel.length) {
+        mostrarErrorCategorias(categorias.length
+          ? "Cada nivel o tamaño necesita un nombre y no se pueden repetir"
+          : "El modelo debe tener al menos un nivel o tamaño");
         enfocarBuscadorCategorias();
         return;
       }
@@ -900,7 +753,7 @@ export default function ModeloForm({
           return !Number.isFinite(cantidad) || cantidad <= 0;
         });
       if (insumoConCantidadInvalida) {
-        mostrarErrorCategorias("Cada insumo agregado a una categoria debe tener cantidad mayor a cero");
+        mostrarErrorCategorias("Cada insumo agregado a un nivel/tamaño debe tener cantidad mayor a cero");
         enfocarInsumoCategoria(insumoConCantidadInvalida.categoriaIndex, getItemId(insumoConCantidadInvalida.insumo), "cantidad");
         return;
       }
@@ -911,7 +764,7 @@ export default function ModeloForm({
           return !Number.isFinite(desperdicio) || desperdicio < 0;
         });
       if (insumoConDesperdicioInvalido) {
-        mostrarErrorCategorias("Cada insumo agregado a una categoria debe tener desperdicio mayor o igual a cero");
+        mostrarErrorCategorias("Cada insumo agregado a un nivel/tamaño debe tener desperdicio mayor o igual a cero");
         enfocarInsumoCategoria(insumoConDesperdicioInvalido.categoriaIndex, getItemId(insumoConDesperdicioInvalido.insumo), "desperdicio");
         return;
       }
@@ -922,7 +775,7 @@ export default function ModeloForm({
           return !Number.isFinite(cantidad) || cantidad < 1;
         });
       if (operacionConCantidadInvalida) {
-        mostrarErrorCategorias("Cada operacion agregada a una categoria debe tener cantidad minima de 1");
+        mostrarErrorCategorias("Cada operacion agregada a un nivel/tamaño debe tener cantidad minima de 1");
         enfocarOperacionCategoria(operacionConCantidadInvalida.categoriaIndex, getItemId(operacionConCantidadInvalida.operacion));
         return;
       }
@@ -1094,11 +947,6 @@ export default function ModeloForm({
   const cerrarSelectorMaterial = () => {
     setMostrarSelectorMaterial(false);
     setMaterialSeleccionadoId("");
-  };
-
-  const cerrarSelectorCategoria = () => {
-    setMostrarSelectorCategoria(false);
-    setCategoriaSeleccionadaId("");
   };
 
   const mostrarErrorCategorias = (mensaje) => {
@@ -1367,59 +1215,11 @@ export default function ModeloForm({
           <div className="col-12">
             <div className="card shadow-sm border-0 mb-4 modelos-table-card">
               <div className="card-body">
-                <div className="d-flex justify-content-between align-items-center border-bottom pb-3 mb-3">
-                  <div>
-                    <div className="fw-semibold">Categorias</div>
-                    <small className="text-muted">Categorias del producto dentro del modelo.</small>
-                  </div>
-                  <button
-                    type="button"
-                    className="btn btn-outline-primary btn-sm"
-                    onClick={() => setMostrarSelectorCategoria(true)}
-                  >
-                    <i className="bi bi-plus-lg me-1"></i>Nueva categoria
-                  </button>
+                <div className="border-bottom pb-3 mb-3">
+                  <div className="fw-semibold">Nivel/Tamaño</div>
+                  <small className="text-muted">Propios de este modelo; no se comparten con otros modelos.</small>
                 </div>
-
-                {categoriasSeleccionadas.length > 0 ? (
-                  <div className="d-flex flex-wrap gap-2 mb-3">
-                    {categoriasSeleccionadas.map((categoria, index) => (
-                      <span
-                        key={categoria.id || categoria.categoriaId || index}
-                        className="badge rounded-pill text-bg-light border d-inline-flex align-items-center gap-2"
-                      >
-                        <span className="fw-semibold">
-                          {categoria.codigo ? `[${categoria.codigo}] ` : `[${String(index + 1).padStart(2, "0")}] `}
-                          {categoria.nombre || "-"}
-                        </span>
-                        <label className="d-inline-flex align-items-center gap-1 text-dark fw-normal">
-                          <input
-                            type="checkbox"
-                            className="form-check-input m-0"
-                            checked={Boolean(categoria.costoInicialPendiente)}
-                            onChange={(event) => setCategoriasSeleccionadas((prev) => prev.map((item, itemIndex) =>
-                              itemIndex === index ? { ...item, costoInicialPendiente: event.target.checked } : item
-                            ))}
-                          />
-                          Costo inicial pendiente
-                        </label>
-                        <button
-                          type="button"
-                          className="btn btn-sm p-0 border-0 bg-transparent text-danger"
-                          onClick={() => quitarCategoria(categoria.categoriaId ?? categoria.id)}
-                          aria-label={`Quitar categoria ${categoria.nombre || categoria.id || categoria.categoriaId}`}
-                          title="Quitar categoria"
-                        >
-                          <i className="bi bi-x-lg"></i>
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="form-text text-muted">
-                    Aun no se ha asociado ninguna categoria a este modelo.
-                  </div>
-                )}
+                <NivelesModeloEditor niveles={categoriasSeleccionadas} onChange={setCategoriasSeleccionadas} />
                 <div className="form-check form-switch mt-3">
                   <input
                     className="form-check-input"
@@ -1493,7 +1293,7 @@ export default function ModeloForm({
                   <div>
                     <div className="fw-semibold">Estructura de costos del modelo</div>
                     <small className="text-muted">
-                      Configura materiales, medidas, insumos y operaciones por categoria.
+                      Configura materiales, medidas, insumos y operaciones por nivel/tamaño.
                     </small>
                   </div>
                 </div>
@@ -1541,94 +1341,6 @@ export default function ModeloForm({
           </div>
         </div>
       </form>
-
-      {mostrarSelectorCategoria && (
-        <div
-          className="modal fade show"
-          style={{ display: "block", backgroundColor: "rgba(0,0,0,0.5)" }}
-          tabIndex="-1"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="modal-dialog modal-lg modal-dialog-centered">
-            <div className="modal-content">
-              <div className="modal-header">
-                <h5 className="modal-title">Nueva categoria del modelo</h5>
-                <button
-                  type="button"
-                  className="btn-close"
-                  onClick={cerrarSelectorCategoria}
-                  aria-label="Cerrar"
-                ></button>
-              </div>
-              <div className="modal-body">
-                <div data-modelo-categorias-search>
-                  <SearchableSelect
-                    label="Categoria"
-                    value={categoriaSeleccionadaId}
-                    options={categoriasDisponibles}
-                    onChange={agregarCategoria}
-                    placeholder={cargandoCategorias ? "Cargando categorias..." : "Buscar categoria existente..."}
-                    searchPlaceholder="Escribe codigo, nombre o descripcion..."
-                    loading={cargandoCategorias}
-                    emptyText="No hay categorias globales disponibles"
-                    getOptionValue={(categoria) => categoria.id}
-                    getOptionLabel={(categoria) => `${categoria.codigo ? `[${categoria.codigo}] ` : ""}${categoria.nombre || "-"}`}
-                    getOptionSearchText={(categoria) =>
-                      [categoria.codigo, categoria.nombre, categoria.descripcion].filter(Boolean).join(" ").toLowerCase()
-                    }
-                    renderOptionLabel={(categoria) =>
-                      `${categoria.codigo ? `[${categoria.codigo}] ` : ""}${categoria.nombre || "-"}`
-                    }
-                    keepOpenOnSelect
-                    actionNode={
-                      <button
-                        type="button"
-                        className="btn btn-outline-primary px-3"
-                        onClick={abrirModalCategoria}
-                        title="Crear categoria global"
-                        aria-label="Crear categoria global"
-                      >
-                        <i className="bi bi-plus-lg"></i>
-                      </button>
-                    }
-                  />
-                </div>
-
-                {categoriasSeleccionadas.length > 0 && (
-                  <div className="d-flex flex-wrap gap-2 mt-3">
-                    {categoriasSeleccionadas.map((categoria, index) => (
-                      <span
-                        key={categoria.id || categoria.categoriaId || index}
-                        className="badge rounded-pill text-bg-light border d-inline-flex align-items-center gap-2"
-                      >
-                        <span className="fw-semibold">
-                          {categoria.codigo ? `[${categoria.codigo}] ` : `[${String(index + 1).padStart(2, "0")}] `}
-                          {categoria.nombre || "-"}
-                        </span>
-                        <button
-                          type="button"
-                          className="btn btn-sm p-0 border-0 bg-transparent text-danger"
-                          onClick={() => quitarCategoria(categoria.categoriaId ?? categoria.id)}
-                          aria-label={`Quitar categoria ${categoria.nombre || categoria.id || categoria.categoriaId}`}
-                          title="Quitar categoria"
-                        >
-                          <i className="bi bi-x-lg"></i>
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-              <div className="modal-footer">
-                <button type="button" className="btn btn-light" onClick={cerrarSelectorCategoria}>
-                  Listo
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
 
       {mostrarSelectorMaterial && (
         <div
@@ -1715,79 +1427,6 @@ export default function ModeloForm({
         />
       )}
 
-      {mostrarModalCategoria && (
-        <div
-          className="modal fade show"
-          style={{ display: "block", backgroundColor: "rgba(0,0,0,0.5)" }}
-          tabIndex="-1"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="modal-dialog modal-lg modal-dialog-centered">
-            <div className="modal-content">
-              <div className="modal-header">
-                <h5 className="modal-title">Nueva categoria global</h5>
-                <button
-                  type="button"
-                  className="btn-close"
-                  onClick={cerrarModalCategoria}
-                  disabled={guardandoCategoria}
-                  aria-label="Cerrar"
-                ></button>
-              </div>
-
-              <form onSubmit={guardarCategoriaGlobal} noValidate>
-                <div className="modal-body">
-                  <div className="row g-3">
-                    <div className="col-md-12">
-                      <label className="form-label fw-semibold">
-                        Nombre <span className="text-danger">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        name="nombre"
-                        className={`form-control ${erroresCategoriaModal.nombre ? "is-invalid" : "border-soft"}`}
-                        value={categoriaModalData.nombre}
-                        onChange={manejarCambioCategoriaModal}
-                        placeholder="Ej: Sillas, Mesas, Archiveros"
-                        autoFocus
-                      />
-                      <div className="invalid-feedback">{erroresCategoriaModal.nombre}</div>
-                    </div>
-
-                    <div className="col-md-12">
-                      <label className="form-label fw-semibold">Descripcion</label>
-                      <textarea
-                        name="descripcion"
-                        className={`form-control ${erroresCategoriaModal.descripcion ? "is-invalid" : "border-soft"}`}
-                        value={categoriaModalData.descripcion}
-                        onChange={manejarCambioCategoriaModal}
-                        rows="3"
-                        placeholder="Descripcion opcional para identificar la categoria global"
-                      />
-                      <div className="invalid-feedback">{erroresCategoriaModal.descripcion}</div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="modal-footer">
-                  <button
-                    type="button"
-                    className="btn btn-light"
-                    onClick={cerrarModalCategoria}
-                    disabled={guardandoCategoria}
-                  >
-                    Cancelar
-                  </button>
-                  <button type="submit" className="btn modelos-brand-primary" disabled={guardandoCategoria}>
-                    {guardandoCategoria ? "Guardando..." : "Guardar y usar"}
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        </div>
-      )}
 
       {mostrarModalSubfamilia && (
         <div

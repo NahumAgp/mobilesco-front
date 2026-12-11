@@ -10,7 +10,7 @@ const COLUMNAS_ORDENABLES = {
   familiaNombre: "Familia",
   subfamiliaNombre: "Subfamilia",
   modeloNombre: "Modelo",
-  nivelNombre: "Nivel",
+  nivelNombre: "Nivel/Tamaño",
   materialNombre: "Material",
   colorNombre: "Color",
   activo: "Estado"
@@ -234,7 +234,7 @@ export default function ProductosListadoTable({
               {renderHeader("familiaNombre", "Familia")}
               {renderHeader("subfamiliaNombre", "Subfamilia")}
               {renderHeader("modeloNombre", "Modelo")}
-              {renderHeader("nivelNombre", "Nivel")}
+              {renderHeader("nivelNombre", "Nivel/Tamaño")}
               {renderHeader("materialNombre", "Material")}
               {renderHeader("colorNombre", "Color")}
               {renderHeader("activo", "Estado")}

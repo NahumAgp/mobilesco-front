@@ -1482,7 +1482,7 @@ function ProductoCatalogoDetalle() {
                   <strong>{materialActual.nombre || "-"}</strong>
                 </div>
                 <div>
-                  <span>Nivel</span>
+                  <span>Nivel/Tamaño</span>
                   <strong>{nivelActual.nombre || "-"}</strong>
                 </div>
               </div>

@@ -31,7 +31,22 @@ vi.mock("../../services/productos", () => ({
   crearProductoCompleto: mocks.crearProductoCompleto,
   obtenerProductosPorModelo: mocks.obtenerProductosPorModelo,
 }));
-vi.mock("../ProductosCompletos/components/WizardDraftModal.jsx", () => ({ SimpleDraftModal: () => null }));
+vi.mock("../ProductosCompletos/components/WizardDraftModal.jsx", async () => {
+  const { useState } = await import("react");
+  function SimpleDraftModal({ show, tipo, onSave }) {
+    const [nombre, setNombre] = useState("");
+    if (!show) return null;
+    return (
+      <div>
+        <input autoFocus aria-label="Nombre del borrador" value={nombre} onChange={(e) => setNombre(e.target.value)} />
+        <button type="button" onClick={() => { onSave({ ref: `${tipo}-tmp-${nombre}`, nombre: nombre.toUpperCase(), codigo: "", _pending: true }); setNombre(""); }}>
+          Guardar borrador
+        </button>
+      </div>
+    );
+  }
+  return { SimpleDraftModal };
+});
 
 import NuevoProductoPage from "./NuevoProductoPage.jsx";
 
@@ -72,9 +87,14 @@ describe("asistente de nuevo producto", () => {
     await user.click(screen.getByRole("button", { name: "Escolar › Sillas" }));
     await user.click(screen.getByRole("button", { name: /Siguiente/ }));
 
-    const categorias = screen.getByRole("region", { name: "Categorías" });
-    await user.click(within(categorias).getByRole("button", { name: /Base/ }));
-    await user.click(within(categorias).getByRole("button", { name: /Ejecutiva/ }));
+    // Los niveles/tamaños son propios del modelo: no se ofrecen los del catálogo global.
+    const categorias = screen.getByRole("region", { name: "Nivel/Tamaño" });
+    expect(within(categorias).queryByRole("button", { name: /Base/ })).not.toBeInTheDocument();
+    for (const nombre of ["Base", "Ejecutiva"]) {
+      await user.click(within(categorias).getByRole("button", { name: /Nuevo nivel\/tamaño/ }));
+      await user.keyboard(nombre);
+      await user.click(screen.getByRole("button", { name: "Guardar borrador" }));
+    }
     await user.click(within(screen.getByRole("region", { name: "Materiales" })).getByRole("button", { name: /Metal/ }));
     const colores = screen.getByRole("region", { name: "Colores" });
     expect(within(colores).queryByRole("button", { name: /Viejo/ })).not.toBeInTheDocument();
@@ -94,7 +114,7 @@ describe("asistente de nuevo producto", () => {
 
     const solicitud = mocks.crearProductoCompleto.mock.calls[0][0];
     expect(solicitud.modelo).toMatchObject({ nombre: "Silla nova", familiaId: 3 });
-    expect(solicitud.modelo.categorias.map((categoria) => categoria.categoriaId)).toEqual([7, 8]);
+    expect(solicitud.modelo.categorias.map((categoria) => categoria.nombre)).toEqual(["BASE", "EJECUTIVA"]);
     expect(solicitud.variantes).toHaveLength(3);
     expect(await screen.findByText(/ficha \/modelos\/30 Se crearon 3 productos/)).toBeInTheDocument();
   });

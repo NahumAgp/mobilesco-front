@@ -21,7 +21,7 @@ export default function ProductosTable({
               <th>Línea</th>
               <th>Familia</th>
               <th>Subfamilia</th>
-              <th>Nivel</th>
+              <th>Nivel/Tamaño</th>
               <th>Material</th>
               <th>Peso volumetrico (kg)</th>
               <th>Estado</th>

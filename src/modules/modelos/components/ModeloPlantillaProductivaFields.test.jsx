@@ -119,7 +119,7 @@ describe("ModeloPlantillaProductivaFields", () => {
   });
 
   const abrirCategoria = async (user, nombre = "Primaria") => {
-    const categoria = screen.getByRole("region", { name: `Categoria ${nombre}` });
+    const categoria = screen.getByRole("region", { name: `Nivel/Tamaño ${nombre}` });
     await user.click(categoria.querySelector("summary"));
     return categoria;
   };
@@ -332,7 +332,7 @@ describe("ModeloPlantillaProductivaFields", () => {
       }
     ], { modeloId: 55 });
 
-    const categoria = screen.getByRole("region", { name: "Categoria Primaria" });
+    const categoria = screen.getByRole("region", { name: "Nivel/Tamaño Primaria" });
     const botonesSincronizar = within(categoria).getAllByRole("button", { name: /Sincronizar variantes/i });
     await user.click(botonesSincronizar[botonesSincronizar.length - 1]);
 
@@ -362,8 +362,8 @@ describe("ModeloPlantillaProductivaFields", () => {
   it("selecciona insumos, los copia y los pega en otra categoria con sus cantidades", async () => {
     const { user } = renderConEstado();
 
-    const primaria = screen.getByRole("region", { name: "Categoria Primaria" });
-    const secundaria = screen.getByRole("region", { name: "Categoria Secundaria" });
+    const primaria = screen.getByRole("region", { name: "Nivel/Tamaño Primaria" });
+    const secundaria = screen.getByRole("region", { name: "Nivel/Tamaño Secundaria" });
 
     await user.click(within(primaria).getByRole("checkbox", { name: "Seleccionar insumo Tornillo" }));
 
@@ -392,8 +392,8 @@ describe("ModeloPlantillaProductivaFields", () => {
       }
     ]);
 
-    const primaria = screen.getByRole("region", { name: "Categoria Primaria" });
-    const secundaria = screen.getByRole("region", { name: "Categoria Secundaria" });
+    const primaria = screen.getByRole("region", { name: "Nivel/Tamaño Primaria" });
+    const secundaria = screen.getByRole("region", { name: "Nivel/Tamaño Secundaria" });
 
     await user.click(within(primaria).getByRole("checkbox", { name: "Seleccionar todos los insumos de Insumos comunes" }));
     expect(within(primaria).getByText("2 seleccionados")).toBeInTheDocument();

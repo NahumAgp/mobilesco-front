@@ -757,7 +757,7 @@ export default function ProductosCompletosPage({ iniciarCreacion = false }) {
       <FiltrosBarra hayFiltros={Boolean(busquedaInput || filtroModelo || filtroNivel || filtroColor || filtroEstatus !== "TODOS")} onLimpiar={() => actualizarFiltros(FILTROS_DEFAULT)}>
         <FiltroBusqueda etiqueta="Buscar producto" placeholder="SKU, producto, modelo, nivel o color" value={busquedaInput} onChange={(v) => actualizarFiltros({ busqueda: v })} />
         <FiltroOpciones etiqueta="Modelo" icono={Boxes} value={filtroModelo} opciones={modelosDisponibles.map((m) => ({ value: String(m.id), label: m.nombre }))} onChange={(v) => actualizarFiltros({ filtroModelo: v })} />
-        <FiltroOpciones etiqueta="Nivel" icono={Layers} value={filtroNivel} opciones={nivelesDisponibles.map((n) => ({ value: String(n.id), label: n.nombre }))} onChange={(v) => actualizarFiltros({ filtroNivel: v })} />
+        <FiltroOpciones etiqueta="Nivel/Tamaño" icono={Layers} value={filtroNivel} opciones={nivelesDisponibles.map((n) => ({ value: String(n.id), label: n.nombre }))} onChange={(v) => actualizarFiltros({ filtroNivel: v })} />
         <FiltroOpciones etiqueta="Color" icono={Palette} value={filtroColor} opciones={coloresDisponibles.map((c) => ({ value: String(c.id), label: c.nombre }))} onChange={(v) => actualizarFiltros({ filtroColor: v })} />
         <FiltroOpciones etiqueta="Estado" icono={CircleDot} value={filtroEstatus} vacio="TODOS" opciones={[{ value: "ACTIVO", label: "Activos" }, { value: "INACTIVO", label: "Inactivos" }]} onChange={(v) => actualizarFiltros({ filtroEstatus: v })} />
       </FiltrosBarra>

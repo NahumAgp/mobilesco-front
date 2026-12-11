@@ -3,7 +3,6 @@ import { useEffect, useMemo, useState } from "react";
 import SearchableSelect from "../../../../../components/ui/SearchableSelect.jsx";
 import { obtenerFamiliasActivas } from "../../../../familias/services/familias.js";
 import { obtenerLineasActivas } from "../../../../lineas-producto/services/lineaProducto.js";
-import { obtenerCategoriasGlobalesActivas } from "../../../../modelos/services/categoriasGlobales.js";
 import { materialGateway } from "../../../../materiales/services/materialGateway.js";
 import { obtenerSubfamiliasActivas } from "../../../../subfamilias/services/subfamilias.js";
 import ModeloPlantillaProductivaFields from "../../../../modelos/components/ModeloPlantillaProductivaFields.jsx";
@@ -194,7 +193,7 @@ const MODAL_CONFIG = {
   linea: { titulo: "Nueva linea", icono: "bi-diagram-3", descripcion: true },
   familia: { titulo: "Nueva familia", icono: "bi-collection", descripcion: true },
   subfamilia: { titulo: "Nueva subfamilia", icono: "bi-diagram-2", descripcion: true },
-  categoria: { titulo: "Nueva categoria", icono: "bi-folder", descripcion: true },
+  categoria: { titulo: "Nuevo nivel/tamaño", icono: "bi-folder", descripcion: true },
   material: { titulo: "Nuevo material", icono: "bi-box-seam", descripcion: true },
   color: { titulo: "Nuevo color", icono: "bi-palette", descripcion: true }
 };
@@ -500,7 +499,8 @@ export function ModeloDraftModal({
       obtenerFamiliasActivas(),
       obtenerSubfamiliasActivas(),
       obtenerLineasActivas(),
-      obtenerCategoriasGlobalesActivas(),
+      // Los niveles/tamaños son propios de cada modelo: no se ofrecen los de otros modelos.
+      Promise.resolve([]),
       materialGateway.obtenerMaterialesActivos()
     ])
       .then(([familias, subfamilias, lineas, categorias, materiales]) => {
@@ -753,9 +753,9 @@ export function ModeloDraftModal({
     if (modeloConflictoCodigo) siguientesErrores.codigo = `El codigo ${form.codigo} ya esta ocupado`;
     if (!form.familiaId) siguientesErrores.familiaId = "La familia es obligatoria";
     if (!form.categorias?.length || form.categorias.some((item) => !item.nombre?.trim())) {
-      siguientesErrores.categorias = "Agrega al menos una categoria con nombre";
+      siguientesErrores.categorias = "Agrega al menos un nivel/tamaño con nombre";
     }
-    if (categoriaRepetidaActual) siguientesErrores.categorias = `La categoria ${categoriaRepetidaActual.nombre || categoriaRepetidaActual.codigo} esta repetida`;
+    if (categoriaRepetidaActual) siguientesErrores.categorias = `El nivel/tamaño ${categoriaRepetidaActual.nombre || categoriaRepetidaActual.codigo} esta repetida`;
     if (Object.keys(siguientesErrores).length) {
       setErrores(siguientesErrores);
       return;
@@ -958,7 +958,7 @@ export function ModeloDraftModal({
                   <div className="col-12">
                     <div className="d-flex justify-content-between align-items-center border-top pt-3">
                       <div>
-                        <div className="fw-semibold">Categorias propias del modelo *</div>
+                        <div className="fw-semibold">Niveles/tamaños propios del modelo *</div>
                         <small className="text-muted">Se toman del catalogo global, pero aqui defines cuales usa el modelo.</small>
                       </div>
                       <button
@@ -970,7 +970,7 @@ export function ModeloDraftModal({
                         }}
                       >
                         <i className="bi bi-plus-lg me-1"></i>
-                        Nueva categoria
+                        Nuevo nivel/tamaño
                       </button>
                     </div>
 
@@ -980,14 +980,14 @@ export function ModeloDraftModal({
                         value={categoriaSeleccionadaId}
                         options={categoriasDisponibles}
                         onChange={agregarCategoria}
-                        placeholder="Buscar y agregar categoria..."
+                        placeholder="Buscar y agregar nivel/tamaño..."
                         searchPlaceholder="Busca por codigo, nombre o descripcion..."
                         emptyText="No hay categorias disponibles"
                         getOptionValue={(item) => item.id}
                         getOptionLabel={(item) => `${item.codigo ? `[${item.codigo}] ` : ""}${item.nombre || "-"}`}
                         getOptionSearchText={(item) => [item.codigo, item.nombre, item.descripcion].filter(Boolean).join(" ").toLowerCase()}
                         renderOptionLabel={(item) => `${item.codigo ? `[${item.codigo}] ` : ""}${item.nombre || "-"}`}
-                        helperText="Puedes asociar varias categorias al modelo sin duplicarlas."
+                        helperText="Puedes asociar varios niveles/tamaños al modelo sin duplicarlas."
                         keepOpenOnSelect
                       />
                     </div>
@@ -1029,8 +1029,8 @@ export function ModeloDraftModal({
                               type="button"
                               className="btn btn-sm p-0 border-0 bg-transparent text-danger"
                               onClick={() => quitarCategoria(categoria.id || categoria.ref)}
-                              title="Quitar categoria"
-                              aria-label={`Quitar categoria ${categoria.nombre || categoria.codigo || categoria.id}`}
+                              title="Quitar nivel/tamaño"
+                              aria-label={`Quitar nivel/tamaño ${categoria.nombre || categoria.codigo || categoria.id}`}
                             >
                               <i className="bi bi-x-lg"></i>
                             </button>
@@ -1042,8 +1042,8 @@ export function ModeloDraftModal({
                                   setCategoriaEditando(categoria);
                                   setMostrarCategoria(true);
                                 }}
-                                title="Editar categoria"
-                                aria-label={`Editar categoria ${categoria.nombre || categoria.codigo || categoria.id}`}
+                                title="Editar nivel/tamaño"
+                                aria-label={`Editar nivel/tamaño ${categoria.nombre || categoria.codigo || categoria.id}`}
                               >
                                 <i className="bi bi-pencil"></i>
                               </button>
@@ -1063,7 +1063,7 @@ export function ModeloDraftModal({
                           ? "Ya existe un modelo con este nombre."
                           : modeloConflictoCodigo
                             ? `El codigo de modelo ${form.codigo} ya esta ocupado.`
-                            : `La categoria ${categoriaRepetidaActual.nombre || categoriaRepetidaActual.codigo} esta repetida.`}
+                            : `El nivel/tamaño ${categoriaRepetidaActual.nombre || categoriaRepetidaActual.codigo} esta repetida.`}
                       </div>
                     </div>
                   )}

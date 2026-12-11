@@ -5,7 +5,6 @@ import { obtenerFamiliasActivas } from "../../../familias/services/familias.js";
 import { obtenerSubfamiliasActivas } from "../../../subfamilias/services/subfamilias.js";
 import { obtenerLineasActivas } from "../../../lineas-producto/services/lineaProducto.js";
 import { obtenerModeloPorId, obtenerModelosActivos } from "../../../modelos/services/modelos.js";
-import { obtenerCategoriasGlobalesActivas } from "../../../modelos/services/categoriasGlobales.js";
 import { obtenerMaterialesActivos } from "../../../materiales/services/materiales.js";
 import { obtenerColores } from "../../../colores/services/color.js";
 import { crearProductoCompleto, obtenerProductosPorModelo } from "../../services/productos";
@@ -78,17 +77,15 @@ export default function NuevoProductoPage() {
       cargarLista(obtenerFamiliasActivas()),
       cargarLista(obtenerSubfamiliasActivas()),
       cargarLista(obtenerModelosActivos()),
-      cargarLista(obtenerCategoriasGlobalesActivas()),
       cargarLista(obtenerMaterialesActivos()),
       cargarLista(obtenerColores())
-    ]).then(([lineas, familias, subfamilias, modelos, categorias, materiales, colores]) => {
+    ]).then(([lineas, familias, subfamilias, modelos, materiales, colores]) => {
       if (!activo) return;
       setCatalogos({
         lineas,
         familias,
         subfamilias,
         modelos,
-        categorias,
         materiales,
         colores: colores.filter((color) => color.activo !== false)
       });
@@ -148,10 +145,10 @@ export default function NuevoProductoPage() {
   const opcionesCategoria = useMemo(
     () => construirOpcionesCategoria({
       categoriasModelo: modo === "existente" ? modelo?.categorias || [] : [],
-      categoriasGlobales: catalogos.categorias,
+      // Cada modelo tiene sus propios niveles/tamaños: no se ofrecen los de otros modelos.
       borradores: borradores.categorias
     }),
-    [modo, modelo, catalogos.categorias, borradores.categorias]
+    [modo, modelo, borradores.categorias]
   );
   const opcionesMaterial = useMemo(
     () => construirOpcionesCatalogo("mat", catalogos.materiales, borradores.materiales),
@@ -218,7 +215,7 @@ export default function NuevoProductoPage() {
       return Object.keys(siguientes).length === 0;
     }
     if (paso === 1 && aCrear.length === 0) {
-      setError("Elige al menos una categoría, un material y un color que formen un producto nuevo.");
+      setError("Elige al menos un nivel/tamaño, un material y un color que formen un producto nuevo.");
       return false;
     }
     return true;
@@ -313,7 +310,7 @@ export default function NuevoProductoPage() {
     const categorias = usados("categoria");
     const materiales = usados("material");
     const colores = usados("color");
-    borradores.categorias.filter((item) => categorias.has(item.ref)).forEach((item) => nombres.push(`categoría ${item.nombre}`));
+    borradores.categorias.filter((item) => categorias.has(item.ref)).forEach((item) => nombres.push(`nivel/tamaño ${item.nombre}`));
     borradores.materiales.filter((item) => materiales.has(item.ref)).forEach((item) => nombres.push(`material ${item.nombre}`));
     borradores.colores.filter((item) => colores.has(item.ref)).forEach((item) => nombres.push(`color ${item.nombre}`));
     return nombres;

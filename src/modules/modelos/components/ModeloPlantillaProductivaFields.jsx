@@ -43,7 +43,7 @@ const mergePorId = (...listas) => {
 };
 
 const getCategoriaKey = (categoria, index) =>
-  String(categoria?.categoriaId ?? categoria?.categoria_id ?? categoria?.id ?? `categoria-${index}`);
+  String(categoria?.clave ?? categoria?.id ?? categoria?.categoriaId ?? categoria?.categoria_id ?? `categoria-${index}`);
 
 const getInsumoMaterialId = (item) => item?.materialId ?? item?.material_id ?? item?.id_material ?? item?.material?.id ?? null;
 const getInsumoScopeKey = (item) => `${getInsumoMaterialId(item) ?? "comun"}::${getId(item) ?? ""}`;
@@ -492,7 +492,7 @@ export default function ModeloPlantillaProductivaFields({ modeloId, categorias =
       ...prev,
       [sectionKey]: agregados
         ? `${agregados} insumo${agregados === 1 ? "" : "s"} pegado${agregados === 1 ? "" : "s"}.`
-        : "No se pego ningun insumo porque ya estaban en esta categoria."
+        : "No se pego ningun insumo porque ya estaban en este nivel/tamaño."
     }));
 
     if (agregados) {
@@ -562,7 +562,7 @@ export default function ModeloPlantillaProductivaFields({ modeloId, categorias =
       ...prev,
       [categoriaIndex]: agregadas
         ? `${agregadas} operacion${agregadas === 1 ? "" : "es"} pegada${agregadas === 1 ? "" : "s"}.`
-        : "No se pego ninguna operacion porque ya estaba en esta categoria."
+        : "No se pego ninguna operacion porque ya estaba en este nivel/tamaño."
     }));
 
     if (agregadas) {
@@ -777,7 +777,7 @@ export default function ModeloPlantillaProductivaFields({ modeloId, categorias =
       return;
     }
 
-    const alcance = materialId ? `las variantes de ${titulo}` : "todas las variantes de esta categoria";
+    const alcance = materialId ? `las variantes de ${titulo}` : "todas las variantes de este nivel/tamaño";
     if (!window.confirm(`Se reemplazaran los insumos de ${alcance} con la plantilla actual. Se eliminaran los que ya no esten y se actualizaran cantidades. Deseas continuar?`)) {
       return;
     }
@@ -876,7 +876,7 @@ export default function ModeloPlantillaProductivaFields({ modeloId, categorias =
       return;
     }
 
-    if (!window.confirm("Se reemplazaran las operaciones de todas las variantes de esta categoria con la plantilla actual. Se eliminaran las que ya no esten y se actualizaran cantidades. Deseas continuar?")) {
+    if (!window.confirm("Se reemplazaran las operaciones de todas las variantes de este nivel/tamaño con la plantilla actual. Se eliminaran las que ya no esten y se actualizaran cantidades. Deseas continuar?")) {
       return;
     }
 
@@ -1145,7 +1145,7 @@ export default function ModeloPlantillaProductivaFields({ modeloId, categorias =
                 </tfoot>
               )}
             </table>
-            {!operaciones.length && <div className="form-text text-muted">Sin operaciones capturadas para esta categoria.</div>}
+            {!operaciones.length && <div className="form-text text-muted">Sin operaciones capturadas para este nivel/tamaño.</div>}
           </div>
         </div>
       </details>
@@ -1558,7 +1558,7 @@ export default function ModeloPlantillaProductivaFields({ modeloId, categorias =
   };
 
   if (!categorias.length) {
-    return <div className="form-text text-muted">Aun no se ha asociado ninguna categoria al modelo.</div>;
+    return <div className="form-text text-muted">Aun no se ha asociado ningún nivel/tamaño al modelo.</div>;
   }
 
   return (
@@ -1583,13 +1583,13 @@ export default function ModeloPlantillaProductivaFields({ modeloId, categorias =
       <div className="d-flex flex-column gap-3">
         {categorias.map((categoria, categoriaIndex) => {
           const categoriaTone = getTone(TONES_CATEGORIA, categoriaIndex);
-          const categoriaPanelKey = `categoria-${categoria.id || categoria.categoriaId || categoriaIndex}`;
+          const categoriaPanelKey = `categoria-${categoria.clave || categoria.id || categoria.categoriaId || categoriaIndex}`;
           return (
             <details
-              key={categoria.id || categoria.categoriaId || categoriaIndex}
+              key={categoria.clave || categoria.id || categoria.categoriaId || categoriaIndex}
               className="modelo-categoria-panel"
               role="region"
-              aria-label={`Categoria ${categoria.nombre || categoriaIndex + 1}`}
+              aria-label={`Nivel/Tamaño ${categoria.nombre || categoriaIndex + 1}`}
               open={Boolean(panelesAbiertos[categoriaPanelKey])}
               style={{
                 "--categoria-bg": categoriaTone.bg,
@@ -1603,7 +1603,7 @@ export default function ModeloPlantillaProductivaFields({ modeloId, categorias =
                 <div>
                   <div className="fw-semibold">
                     {categoria.codigo ? `[${categoria.codigo}] ` : `[${String(categoriaIndex + 1).padStart(2, "0")}] `}
-                    {categoria.nombre || "Categoria"}
+                    {categoria.nombre || "Nivel/Tamaño"}
                   </div>
                   {categoria.descripcion && <small className="text-muted">{categoria.descripcion}</small>}
                 </div>

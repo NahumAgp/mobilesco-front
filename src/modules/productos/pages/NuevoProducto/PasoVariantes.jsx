@@ -96,17 +96,17 @@ export default function PasoVariantes({
     <div>
       <h4 className="mb-1">¿Qué combinaciones vas a vender?</h4>
       <p className="text-muted mb-4">
-        Marca categorías, materiales y colores. Se crea un producto por cada combinación; si alguna no existe, quítale la marca en la lista.
+        Marca niveles/tamaños, materiales y colores. Se crea un producto por cada combinación; si alguna no existe, quítale la marca en la lista.
       </p>
 
       <GrupoOpciones
-        titulo="Categorías"
+        titulo="Nivel/Tamaño"
         ayuda="Versiones o niveles del modelo (por ejemplo, con o sin coderas)."
         opciones={opcionesCategoria}
         seleccion={seleccion.categorias}
         onCambiar={(valor) => onCambiarSeleccion({ categorias: valor })}
         onNuevo={() => onNuevo("categoria")}
-        textoNuevo="Nueva categoría"
+        textoNuevo="Nuevo nivel/tamaño"
         marcarFueraDelModelo={modeloExistente}
       />
       <GrupoOpciones
@@ -141,7 +141,7 @@ export default function PasoVariantes({
 
       {combinaciones.length === 0 ? (
         <div className="text-muted border rounded p-3 bg-light">
-          Elige al menos una categoría, un material y un color para ver los productos.
+          Elige al menos un nivel/tamaño, un material y un color para ver los productos.
         </div>
       ) : (
         <div className="table-responsive border rounded" style={{ maxHeight: "420px" }}>
@@ -149,7 +149,7 @@ export default function PasoVariantes({
             <thead className="table-light" style={{ position: "sticky", top: 0 }}>
               <tr>
                 <th style={{ width: "48px" }}></th>
-                <th>Categoría</th>
+                <th>Nivel/Tamaño</th>
                 <th>Material</th>
                 <th>Color</th>
                 <th>Nombre del producto</th>

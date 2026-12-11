@@ -254,7 +254,7 @@ export default function ModelosFormPage() {
                     <tr>
                       <th>SKU</th>
                       <th>Nombre</th>
-                      <th>Nivel/Categoría</th>
+                      <th>Nivel/Tamaño</th>
                       <th>Color</th>
                       <th>Imagen</th>
                       <th>Estado</th>

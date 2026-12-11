@@ -5,7 +5,6 @@ import { obtenerColores } from "../../../../../colores/services/color.js";
 import { obtenerMaterialesActivos } from "../../../../../materiales/services/materiales.js";
 import { obtenerFamiliaPorId } from "../../../../../familias/services/familias.js";
 import { obtenerLineaProductoPorId } from "../../../../../lineas-producto/services/lineaProducto.js";
-import { obtenerCategoriasGlobalesActivas } from "../../../../../modelos/services/categoriasGlobales.js";
 import SearchableSelect from "../../../../../../components/ui/SearchableSelect.jsx";
 import { SimpleDraftModal, crearRefBorrador } from "../WizardDraftModal.jsx";
 
@@ -225,7 +224,7 @@ function CategoriaBatchModal({
     if (!categoriaCompleta) return;
 
     if (existeCategoriaEnLista(categoriaCompleta, [...categoriasActuales, ...seleccionadas])) {
-      setError("Esa categoria ya esta asignada al modelo.");
+      setError("Ese nivel/tamaño ya está asignado al modelo.");
       return;
     }
 
@@ -250,7 +249,7 @@ function CategoriaBatchModal({
   const agregarManual = () => {
     const nombre = manual.nombre.trim();
     if (!nombre) {
-      setError("Escribe el nombre de la categoria.");
+      setError("Escribe el nombre del nivel/tamaño.");
       return;
     }
 
@@ -261,7 +260,7 @@ function CategoriaBatchModal({
     };
 
     if (existeCategoriaEnLista(categoriaManual, [...categoriasActuales, ...seleccionadas])) {
-      setError("Esa categoria ya existe o ya fue agregada.");
+      setError("Ese nivel/tamaño ya existe o ya fue agregado.");
       return;
     }
 
@@ -297,7 +296,7 @@ function CategoriaBatchModal({
 
   const guardar = () => {
     if (seleccionadas.length === 0) {
-      setError("Agrega al menos una categoria.");
+      setError("Agrega al menos un nivel/tamaño.");
       return;
     }
 
@@ -319,19 +318,19 @@ function CategoriaBatchModal({
           <div className="modal-header">
             <h5 className="modal-title">
               <i className="bi bi-folder-plus me-2"></i>
-              Agregar categorias al modelo
+              Agregar niveles/tamaños al modelo
             </h5>
             <button type="button" className="btn-close" onClick={onClose}></button>
           </div>
 
           <div className="modal-body">
             <div className="alert alert-info py-2">
-              Las categorias existentes conservan su codigo. Las nuevas se ordenan despues de {formatoCodigoCategoria(codigoBase || 0)} para cuidar los SKUs.
+              Los niveles/tamaños existentes conservan su codigo. Las nuevas se ordenan despues de {formatoCodigoCategoria(codigoBase || 0)} para cuidar los SKUs.
             </div>
 
             {categoriasFijas.length > 0 && (
               <div className="border rounded p-3 mb-3 bg-light">
-                <div className="fw-semibold mb-2">Categorias ya creadas, no se reordenan</div>
+                <div className="fw-semibold mb-2">Niveles/tamaños ya creados, no se reordenan</div>
                 <div className="d-flex flex-wrap gap-2">
                   {categoriasFijas.map((categoria) => (
                     <span key={categoria.id || categoria.ref} className="badge rounded-pill text-bg-secondary">
@@ -351,7 +350,7 @@ function CategoriaBatchModal({
                     value={categoriaSeleccionadaId}
                     options={categoriasDisponibles}
                     onChange={agregarCategoriaGlobal}
-                    placeholder="Buscar categoria existente..."
+                    placeholder="Buscar nivel/tamaño existente..."
                     searchPlaceholder="Busca por nombre o descripcion..."
                     emptyText="No hay categorias disponibles"
                     getOptionValue={(item) => item.id}
@@ -365,7 +364,7 @@ function CategoriaBatchModal({
 
               <div className="col-lg-6">
                 <div className="border rounded p-3 h-100">
-                  <div className="fw-semibold mb-2">Crear categoria nueva</div>
+                  <div className="fw-semibold mb-2">Crear nivel/tamaño nuevo</div>
                   <div className="row g-2">
                     <div className="col-md-5">
                       <input
@@ -406,7 +405,7 @@ function CategoriaBatchModal({
                       <div className="flex-grow-1">
                         <div className="fw-semibold">{categoria.nombre}</div>
                         <small className="text-muted">
-                          {categoria._source === "global" ? "Del catalogo global" : "Nueva categoria global"}
+                          {categoria._source === "global" ? "Del catalogo global" : "Nuevo nivel/tamaño"}
                           {categoria.descripcion ? ` - ${categoria.descripcion}` : ""}
                         </small>
                       </div>
@@ -454,7 +453,7 @@ function CategoriaBatchModal({
             <span className="badge text-bg-warning me-auto">Pendiente hasta guardar el producto</span>
             <button type="button" className="btn btn-light" onClick={onClose}>Cancelar</button>
             <button type="button" className="btn btn-primary" onClick={guardar} disabled={seleccionadas.length === 0}>
-              Agregar categorias
+              Agregar niveles/tamaños
             </button>
           </div>
         </div>
@@ -541,7 +540,8 @@ export default function VariantesStep({
           : obtenerNiveles(data?.modelo?.id).then(getLista);
         const [categoriasLista, categoriasGlobalesLista, materialesLista, coloresLista] = await Promise.all([
           categoriasPromise,
-          obtenerCategoriasGlobalesActivas().then(getLista),
+          // Los niveles/tamaños son propios de cada modelo: no se ofrecen los de otros modelos.
+          Promise.resolve([]),
           obtenerMaterialesActivos().then(getLista),
           obtenerColores().then(getLista)
         ]);
@@ -1071,8 +1071,8 @@ export default function VariantesStep({
       });
       setMensaje(
         Object.keys(seleccion).length
-          ? "Categoria pendiente agregada a los materiales activos."
-          : "Categoria pendiente creada. Activa un material para asignarla."
+          ? "Nivel/tamaño pendiente agregado a los materiales activos."
+          : "Nivel/tamaño pendiente creado. Activa un material para asignarla."
       );
     } else if (!borradorEditando && tipo === "color") {
       setSeleccion((prev) => {
@@ -1090,8 +1090,8 @@ export default function VariantesStep({
       });
       setMensaje(
         totalSeleccionado || Object.keys(seleccion).length
-          ? "Color pendiente agregado a las categorias activas."
-          : "Color pendiente creado. Activa un material y una categoria para asignarlo."
+          ? "Color pendiente agregado a los niveles/tamaños activas."
+          : "Color pendiente creado. Activa un material y un nivel/tamaño para asignarlo."
       );
     }
 
@@ -1147,8 +1147,8 @@ export default function VariantesStep({
     setModalCategorias(false);
     setMensaje(
       Object.keys(seleccion).length
-        ? "Categorias agregadas a los materiales activos. Asigna colores y genera los productos."
-        : "Categorias agregadas. Activa un material para asignar colores."
+        ? "Niveles/tamaños agregados a los materiales activos. Asigna colores y genera los productos."
+        : "Niveles/tamaños agregados. Activa un material para asignar colores."
     );
   };
 
@@ -1193,7 +1193,7 @@ export default function VariantesStep({
       </h4>
 
       <div className="alert alert-info py-2">
-        Marca los materiales disponibles. Dentro de cada material elige las categorias y los colores que existen para esa categoria.
+        Marca los materiales disponibles. Dentro de cada material elige los niveles/tamaños y los colores que existen para ese nivel/tamaño.
       </div>
 
       {data?.modelo?.modo === "existente" && (
@@ -1213,7 +1213,7 @@ export default function VariantesStep({
           + Material
         </button>
         <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => setModalCategorias(true)}>
-          + Categoria
+          + Nivel/Tamaño
         </button>
         <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => abrirBorrador("color")}>
           + Color
@@ -1231,7 +1231,7 @@ export default function VariantesStep({
             ))}
             {pendientes.categorias.map((item) => (
               <button key={item.id} type="button" className="btn btn-sm btn-outline-warning" onClick={() => abrirBorrador("categoria", item)}>
-                Categoria: [{item.codigo}] {item.nombre} <i className="bi bi-pencil ms-1"></i>
+                Nivel/Tamaño: [{item.codigo}] {item.nombre} <i className="bi bi-pencil ms-1"></i>
               </button>
             ))}
             {pendientes.colores.map((item) => (
@@ -1341,7 +1341,7 @@ export default function VariantesStep({
                                         type="button"
                                         className="btn btn-sm btn-outline-secondary"
                                         onClick={() => abrirBorrador("categoria", categoria)}
-                                        title="Editar categoria pendiente"
+                                        title="Editar nivel/tamaño pendiente"
                                       >
                                         <i className="bi bi-pencil"></i>
                                       </button>
@@ -1448,7 +1448,7 @@ export default function VariantesStep({
               <table className="table table-sm table-hover align-middle mb-0 producto-variantes-editable-table">
                 <thead className="table-light">
                   <tr>
-                    <th>Categoria</th>
+                    <th>Nivel/Tamaño</th>
                     <th>Color</th>
                     <th>Peso (kg)</th>
                     <th>Descripcion corta</th>
@@ -1467,7 +1467,7 @@ export default function VariantesStep({
                       <tr key={variante.id}>
                         <td>
                           {variante.categoriaCodigo ? `[${variante.categoriaCodigo}] ` : ""}
-                          {variante.categoriaNombre || "Sin categoria"}
+                          {variante.categoriaNombre || "Sin nivel/tamaño"}
                         </td>
                         <td>
                           <span

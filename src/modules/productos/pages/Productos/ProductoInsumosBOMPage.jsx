@@ -558,7 +558,7 @@ export default function ProductoInsumosBOMPage() {
       <Card title="Copiar materiales desde otro producto" icon="bi-copy" className="mb-4 producto-bom-card">
         <div className="producto-bom-helper">
           <i className="bi bi-copy"></i>
-          <span>Copia insumos de otro producto del mismo modelo y despues ajusta las cantidades para esta categoria o tamano.</span>
+          <span>Copia insumos de otro producto del mismo modelo y despues ajusta las cantidades para este nivel/tamaño.</span>
         </div>
         <div className="row g-2 align-items-end">
           <div className="col-lg-8">

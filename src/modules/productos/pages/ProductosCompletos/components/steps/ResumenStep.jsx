@@ -82,7 +82,7 @@ export default function ResumenStep({ data }) {
             <table className="table table-sm mb-0">
               <thead>
                 <tr>
-                  <th>Categoria</th>
+                  <th>Nivel/Tamaño</th>
                   <th>Material</th>
                   <th>Color</th>
                   <th>Ancho</th>

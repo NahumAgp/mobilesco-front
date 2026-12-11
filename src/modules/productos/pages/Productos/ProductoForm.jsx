@@ -927,7 +927,7 @@ export default function ProductoForm({
     e.preventDefault();
 
     if (!formData.nombre || !formData.modeloId || !formData.nivelId || !formData.materialId || !formData.colorId) {
-      alert("Completa los campos obligatorios: Nombre, Modelo, Categoría, Material y Color");
+      alert("Completa los campos obligatorios: Nombre, Modelo, Nivel/Tamaño, Material y Color");
       return;
     }
     const dataToSend = {
@@ -1014,7 +1014,7 @@ export default function ProductoForm({
               <div className="col-md-4">
                 <label className="form-label fw-semibold">SKU <span className="text-danger">*</span></label>
                 <input type="text" name="sku" className={inputClass("sku")} value={formData.sku} readOnly placeholder="Se genera con la clasificación" />
-                <small className="text-muted">Se calcula automáticamente con línea, familia, subfamilia, modelo, categoría, material y color</small>
+                <small className="text-muted">Se calcula automáticamente con línea, familia, subfamilia, modelo, nivel/tamaño, material y color</small>
               </div>
               <div className="col-md-8">
                 <label className="form-label fw-semibold">Nombre <span className="text-danger">*</span></label>
@@ -1286,12 +1286,12 @@ export default function ProductoForm({
                         </div>
                         <div className="col-md-6 col-xl-3">
                           <SearchableSelect
-                            label={<>Categoría <span className="text-danger">*</span></>}
+                            label={<>Nivel/Tamaño <span className="text-danger">*</span></>}
                             value={formData.nivelId}
                             options={niveles}
                             onChange={(value) => handleChange({ target: { name: "nivelId", value: String(value || ""), type: "select-one" } })}
-                            placeholder="Seleccionar categoría"
-                            searchPlaceholder="Buscar categoría..."
+                            placeholder="Seleccionar nivel/tamaño"
+                            searchPlaceholder="Buscar nivel/tamaño..."
                             disabled={!formData.modeloId}
                             className="producto-clasificacion-select"
                             getOptionLabel={(nivel) => `[${nivel.codigo}] ${nivel.nombre}`}
@@ -1390,9 +1390,9 @@ export default function ProductoForm({
                     </select>
                   </div>
                   <div className="col-md-6">
-                    <label className="form-label fw-semibold">Categoría <span className="text-danger">*</span></label>
+                    <label className="form-label fw-semibold">Nivel/Tamaño <span className="text-danger">*</span></label>
                     <select name="nivelId" className={selectClass("nivelId")} value={formData.nivelId} onChange={handleChange}>
-                      <option value="">Seleccionar categoría...</option>
+                      <option value="">Seleccionar nivel/tamaño...</option>
                       {niveles.map((nivel) => <option key={nivel.id} value={nivel.id}>[{nivel.codigo}] {nivel.nombre}</option>)}
                     </select>
                   </div>

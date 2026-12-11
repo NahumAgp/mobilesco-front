@@ -138,7 +138,7 @@ export const construirSolicitud = ({
 }) => {
   const seleccionadas = combinaciones.filter((combinacion) => !combinacion.existe && combinacion.incluir !== false);
   if (seleccionadas.length === 0) {
-    throw new Error("Elige al menos una combinación nueva de categoría, material y color.");
+    throw new Error("Elige al menos una combinación nueva de nivel/tamaño, material y color.");
   }
 
   const esNuevo = modo === "nuevo";

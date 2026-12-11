@@ -576,7 +576,7 @@ export default function HojaCostosPage() {
           <div><dt>Clave</dt><dd>{producto?.sku}</dd></div>
           <div><dt>Material</dt><dd>{producto?.materialNombre || "—"}</dd></div>
           <div><dt>Color</dt><dd>{producto?.colorNombre || "—"}</dd></div>
-          <div><dt>Nivel</dt><dd>{producto?.nivelNombre || "—"}</dd></div>
+          <div><dt>Nivel/Tamaño</dt><dd>{producto?.nivelNombre || "—"}</dd></div>
           <div className="hc-datos-ancho"><dt>Descripción</dt><dd>{producto?.descripcion || producto?.descripcionCorta || "—"}</dd></div>
         </dl>
         <Resumen hoja={hoja} />

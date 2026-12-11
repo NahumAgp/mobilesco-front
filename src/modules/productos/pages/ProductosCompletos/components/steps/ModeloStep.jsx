@@ -197,7 +197,7 @@ export default function ModeloStep({ data, onUpdate, borradores, onUpsertDraft }
         <div className="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-4">
           <div>
             <h4 className="mb-1"><i className="bi bi-box-seam me-2 text-primary"></i>Selecciona el modelo</h4>
-            <p className="text-muted mb-0">El modelo define la familia y las categorias disponibles para los nuevos productos.</p>
+            <p className="text-muted mb-0">El modelo define la familia y los niveles/tamaños disponibles para los nuevos productos.</p>
           </div>
           <button type="button" className="btn productos-brand-primary" onClick={() => setMostrarNuevoModelo(true)}>
             <i className="bi bi-plus-circle me-2"></i>Crear nuevo modelo
