@@ -128,87 +128,130 @@ export function sumarDias(valor, dias) {
   return f.toISOString().slice(0, 10);
 }
 
+/*
+ * Acomodo original de cada formato: cada campo en su celda del Excel. El editor de formatos guarda
+ * cambios sobre estas medidas (ver disenoFormatos.js). Los campos ocultos no existían en el Excel:
+ * quedan disponibles por si una hoja nueva los trae.
+ */
+const oculto = (c) => ({ ...c, oculto: true });
+const libre = (x, y, w, h, o = {}) => ({ x, y, w, h, texto: "", pt: 8, fuente: "arial", negritas: false, alinear: "left", v: "center", envolver: false, ...o });
+const conEtiqueta = (pares) => Object.fromEntries(Object.entries(pares).map(([clave, [etiqueta, c]]) => [clave, { ...c, etiqueta }]));
+const filasDe = (g, columna, filas) => filas.map((f) => { const { y, h } = g.celda(`${columna}${f}`); return { y, h }; });
+
+const P = REJILLA_PEDIDO;
+const O = REJILLA_ORDEN;
+const R = REJILLA_RECIBO;
+
+export const DISENO_ORIGINAL = {
+  [TIPOS_FORMATO.PEDIDO]: {
+    campos: conEtiqueta({
+      fecha: ["Fecha", campo(P, "B10", "", { envolver: true })],
+      cliente: ["Cliente", campo(P, "B12", "", { v: "center", hasta: "C12" })],
+      direccion: ["Dirección", campo(P, "B13", "", { v: "center", hasta: "C13" })],
+      telefono: ["Teléfono", campo(P, "B14", "", { v: "center", hasta: "C14" })],
+      fechaEntrega: ["Fecha de entrega", campo(P, "B16", "", { alinear: "center", v: "center" })],
+      lugarEntrega: ["Lugar de entrega", campo(P, "B17", "", { fuente: "segoe", alinear: "center", v: "center", envolver: true })],
+      anticipo: ["Anticipo", campo(P, "D17:E17", "", { pt: 14, negritas: true })],
+      saldo: ["Saldo", campo(P, "D18:E18", "", { pt: 14, negritas: true })],
+      subtotal: ["Subtotal", campo(P, "E47", "", { pt: 14 })],
+      iva: ["IVA", campo(P, "E48", "", { pt: 14 })],
+      total: ["Total", campo(P, "E49", "", { pt: 14 })],
+      representante: ["Representante", campo(P, "C51:E51", "", { pt: 14, v: "center" })],
+      factura: ["Factura", oculto(campo(P, "D14:E14", "", { v: "center", alinear: "center" }))],
+      rfc: ["RFC del cliente", oculto(libre(110, 72, 45, 5))],
+      folioSistema: ["Folio de la venta", oculto(libre(165, 46, 40, 5))]
+    }),
+    columnas: conEtiqueta({
+      cantidad: ["Cantidad", campo(P, "A22", "", { alinear: "center", v: "center" })],
+      descripcion: ["Descripción", campo(P, "B22", "", { v: "center", envolver: true })],
+      precio: ["Precio unitario", campo(P, "D22", "", { v: "center" })],
+      importe: ["Importe", campo(P, "E22", "", { v: "center" })]
+    }),
+    filas: filasDe(P, "A", FILAS_PEDIDO)
+  },
+  [TIPOS_FORMATO.ORDEN_PRODUCCION]: {
+    campos: conEtiqueta({
+      fecha: ["Fecha", campo(O, "C18", "", { alinear: "center" })],
+      fechaEntrega: ["Fecha de entrega", campo(O, "C20", "", { alinear: "center" })],
+      lugarEntrega: ["Lugar de entrega", campo(O, "D20:E20", "", { alinear: "center" })],
+      cliente: ["Cliente", oculto(libre(70, 30, 90, 5))],
+      folioSistema: ["Folio de la venta", oculto(libre(165, 27, 40, 5))]
+    }),
+    columnas: conEtiqueta({
+      cantidad: ["Cantidad", campo(O, "B22", "", { pt: 8, fuente: "arial", alinear: "center", v: "center" })],
+      descripcion: ["Descripción", campo(O, "C22", "", { pt: 8, v: "center", envolver: true })],
+      estructura: ["Estructura", campo(O, "E22", "", { pt: 8, fuente: "arial", alinear: "center", v: "center" })]
+    }),
+    filas: filasDe(O, "B", FILAS_ORDEN)
+  },
+  [TIPOS_FORMATO.RECIBO_ENTREGA]: {
+    campos: conEtiqueta({
+      entregarA: ["Entregar a", campo(R, "F10", "", { fuente: "arial", hasta: "I10" })],
+      direccion: ["Dirección", campo(R, "C11", "", { pt: 8, fuente: "arial", hasta: "G11" })],
+      telefono: ["Teléfono", campo(R, "H11", "", { fuente: "arial", alinear: "right" })],
+      pedido: ["Pedido No.", campo(R, "D12", "", { fuente: "arial", negritas: true })],
+      fecha: ["Fecha", campo(R, "H12", "", { fuente: "arial", alinear: "right" })],
+      factura: ["Factura", oculto(campo(R, "F12", "", { fuente: "arial" }))],
+      folioSistema: ["Folio de la venta", oculto(libre(155, 44, 40, 5))]
+    }),
+    columnas: conEtiqueta({
+      cantidad: ["Cantidad", campo(R, "B2", "", { pt: 8, fuente: "arial", alinear: "center" })],
+      descripcion: ["Descripción", campo(R, "C2", "", { pt: 8, fuente: "arial", hasta: "I2" })]
+    }),
+    filas: filasDe(R, "B", FILAS_RECIBO)
+  }
+};
+
+/* Texto de cada campo. `ultima`: los totales sólo van en la última hoja. */
+const TEXTOS = {
+  [TIPOS_FORMATO.PEDIDO]: (d, ultima) => ({
+    fecha: fechaLarga(d.fecha), cliente: d.cliente, direccion: d.direccion, telefono: d.telefono,
+    fechaEntrega: fechaLarga(d.fechaEntrega, true), lugarEntrega: d.lugarEntrega,
+    anticipo: Number(d.anticipo) > 0 ? importe(d.anticipo) : "",
+    saldo: ultima ? importe(d.saldo) : "", subtotal: ultima ? importe(d.subtotal) : "",
+    iva: ultima ? importe(d.iva) : "", total: ultima ? importe(d.total) : "",
+    representante: d.representante, factura: d.factura, rfc: d.rfc, folioSistema: d.folioSistema
+  }),
+  [TIPOS_FORMATO.ORDEN_PRODUCCION]: (d) => ({
+    fecha: fechaCortaMx(d.fecha), fechaEntrega: fechaCortaMx(d.fechaEntrega), lugarEntrega: d.lugarEntrega,
+    cliente: d.cliente, folioSistema: d.folioSistema
+  }),
+  [TIPOS_FORMATO.RECIBO_ENTREGA]: (d) => ({
+    entregarA: d.entregarA, direccion: d.direccion, telefono: d.telefono, pedido: d.pedido, fecha: fechaLarga(d.fecha, true),
+    factura: d.factura, folioSistema: d.folioSistema
+  })
+};
+const textosPartida = (p) => ({
+  cantidad: cantidadTexto(p.cantidad), descripcion: p.descripcion, estructura: p.estructura,
+  precio: p.precio === undefined ? "" : importe(p.precio), importe: p.importe === undefined ? "" : importe(p.importe)
+});
+
 /**
- * Hoja PEDIDO.
- * @param {{ fecha, cliente, direccion, telefono, fechaEntrega, lugarEntrega, anticipo, saldo,
- *   partidas: {cantidad, descripcion, precio, importe}[], subtotal, iva, total, representante }} d
+ * Coloca los datos de un documento en sus hojas.
+ * @param {string} tipo formato
+ * @param {object} d datos de datosPedido, datosOrden o datosRecibo
+ * @param {object} diseno acomodo de los campos
  * @returns {object[][]} campos por hoja
  */
-export function camposPedido(d) {
-  const g = REJILLA_PEDIDO;
-  const hojas = partir(d.partidas || [], FILAS_PEDIDO.length);
+export function camposFormato(tipo, d, diseno = DISENO_ORIGINAL[tipo]) {
+  const poner = (c, texto, fila) => ({ ...c, ...fila, texto: texto === null || texto === undefined ? "" : String(texto) });
+  const visibles = (grupo) => Object.entries(grupo).filter(([, c]) => !c.oculto);
+  const hojas = partir(d.partidas || [], diseno.filas.length);
   return hojas.map((partidas, i) => {
-    const ultima = i === hojas.length - 1;
+    const textos = TEXTOS[tipo](d, i === hojas.length - 1);
     return [
-      campo(g, "B10", fechaLarga(d.fecha), { envolver: true }),
-      campo(g, "B12", d.cliente, { v: "center", hasta: "C12" }),
-      campo(g, "B13", d.direccion, { v: "center", hasta: "C13" }),
-      campo(g, "B14", d.telefono, { v: "center", hasta: "C14" }),
-      campo(g, "B16", fechaLarga(d.fechaEntrega, true), { alinear: "center", v: "center" }),
-      campo(g, "B17", d.lugarEntrega, { fuente: "segoe", alinear: "center", v: "center", envolver: true }),
-      campo(g, "D17:E17", Number(d.anticipo) > 0 ? importe(d.anticipo) : "", { pt: 14, negritas: true }),
-      campo(g, "D18:E18", ultima ? importe(d.saldo) : "", { pt: 14, negritas: true }),
+      ...visibles(diseno.campos).map(([clave, c]) => poner(c, textos[clave])),
       ...partidas.flatMap((p, j) => {
-        const f = FILAS_PEDIDO[j];
-        return [
-          campo(g, `A${f}`, cantidadTexto(p.cantidad), { alinear: "center", v: "center" }),
-          campo(g, `B${f}`, p.descripcion, { v: "center", envolver: true }),
-          campo(g, `D${f}`, importe(p.precio), { v: "center" }),
-          campo(g, `E${f}`, importe(p.importe), { v: "center" })
-        ];
-      }),
-      ...(ultima ? [
-        campo(g, "E47", importe(d.subtotal), { pt: 14 }),
-        campo(g, "E48", importe(d.iva), { pt: 14 }),
-        campo(g, "E49", importe(d.total), { pt: 14 })
-      ] : []),
-      campo(g, "C51:E51", d.representante, { pt: 14, v: "center" })
+        const fila = textosPartida(p);
+        return visibles(diseno.columnas).map(([clave, c]) => poner(c, fila[clave], diseno.filas[j]));
+      })
     ];
   });
 }
 
-/**
- * Hoja PROCESO (orden de producción).
- * @param {{ fecha, fechaEntrega, lugarEntrega, partidas: {cantidad, descripcion, estructura}[] }} d
- */
-export function camposOrden(d) {
-  const g = REJILLA_ORDEN;
-  return partir(d.partidas || [], FILAS_ORDEN.length).map((partidas) => [
-    campo(g, "C18", fechaCortaMx(d.fecha), { alinear: "center" }),
-    campo(g, "C20", fechaCortaMx(d.fechaEntrega), { alinear: "center" }),
-    campo(g, "D20:E20", d.lugarEntrega, { alinear: "center" }),
-    ...partidas.flatMap((p, j) => {
-      const f = FILAS_ORDEN[j];
-      return [
-        campo(g, `B${f}`, cantidadTexto(p.cantidad), { pt: 8, fuente: "arial", alinear: "center", v: "center" }),
-        campo(g, `C${f}`, p.descripcion, { pt: 8, v: "center", envolver: true }),
-        campo(g, `E${f}`, p.estructura, { pt: 8, fuente: "arial", alinear: "center", v: "center" })
-      ];
-    })
-  ]);
-}
-
-/**
- * Hoja FOR-SAL (recibo de entrega).
- * @param {{ partidas: {cantidad, descripcion}[], entregarA, direccion, telefono, pedido, fecha }} d
- */
-export function camposRecibo(d) {
-  const g = REJILLA_RECIBO;
-  return partir(d.partidas || [], FILAS_RECIBO.length).map((partidas) => [
-    ...partidas.flatMap((p, j) => {
-      const f = FILAS_RECIBO[j];
-      return [
-        campo(g, `B${f}`, cantidadTexto(p.cantidad), { pt: 8, fuente: "arial", alinear: "center" }),
-        campo(g, `C${f}`, p.descripcion, { pt: 8, fuente: "arial", hasta: `I${f}` })
-      ];
-    }),
-    campo(g, "F10", d.entregarA, { fuente: "arial", hasta: "I10" }),
-    campo(g, "C11", d.direccion, { pt: 8, fuente: "arial", hasta: "G11" }),
-    campo(g, "H11", d.telefono, { fuente: "arial", alinear: "right" }),
-    campo(g, "D12", d.pedido, { fuente: "arial", negritas: true }),
-    campo(g, "H12", fechaLarga(d.fecha, true), { fuente: "arial", alinear: "right" })
-  ]);
-}
+export const camposPedido = (d, diseno) => camposFormato(TIPOS_FORMATO.PEDIDO, d, diseno);
+export const camposOrden = (d, diseno) => camposFormato(TIPOS_FORMATO.ORDEN_PRODUCCION, d, diseno);
+export const camposRecibo = (d, diseno) => camposFormato(TIPOS_FORMATO.RECIBO_ENTREGA, d, diseno);
 
 /* ---------- Formato dibujado (sólo en pantalla o en una prueba en hoja blanca) ---------- */
 
@@ -368,6 +411,28 @@ export function membreteRecibo({ folio, empresa, logo }) {
   ];
 }
 
+export const TITULOS_FORMATO = {
+  [TIPOS_FORMATO.PEDIDO]: "Pedido",
+  [TIPOS_FORMATO.ORDEN_PRODUCCION]: "Orden de producción",
+  [TIPOS_FORMATO.RECIBO_ENTREGA]: "Recibo de entrega"
+};
+const MEMBRETES = {
+  [TIPOS_FORMATO.PEDIDO]: membretePedido,
+  [TIPOS_FORMATO.ORDEN_PRODUCCION]: membreteOrden,
+  [TIPOS_FORMATO.RECIBO_ENTREGA]: membreteRecibo
+};
+
+/** Formato que se ve detrás de los datos: el escaneo de la hoja si el diseño lo pide, o el dibujado. */
+export function membreteFormato(tipo, { diseno, escaneo, ...datos }) {
+  if (diseno?.vista === "escaneo" && escaneo) return [elementoEscaneo(escaneo, diseno.fondo)];
+  return MEMBRETES[tipo](datos);
+}
+
+/** Escaneo a lo ancho de la hoja, con el ajuste para encimarlo exactamente. */
+export function elementoEscaneo(src, { x = 0, y = 0, giro = 0, ancho = 100, alto = 100 } = {}) {
+  return { tipo: "escaneo", src, transform: `translate(${mm(x)},${mm(y)}) rotate(${Number(giro).toFixed(2)}deg) scale(${(ancho / 100).toFixed(4)},${(alto / 100).toFixed(4)})` };
+}
+
 /* ---------- HTML de las hojas (misma salida en pantalla y al imprimir) ---------- */
 
 const escapar = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -384,6 +449,7 @@ function htmlTexto(c, clase) {
 
 function htmlElemento(e) {
   if (e.tipo === "logo") return `<img class="hf-logo" alt="" src="${escapar(e.src)}" style="left:${mm(e.x)};top:${mm(e.y)};width:${mm(e.w)};height:${mm(e.h)}">`;
+  if (e.tipo === "escaneo") return `<img class="hf-escaneo" alt="" src="${escapar(e.src)}" style="transform:${e.transform}">`;
   if (e.tipo === "caja") {
     const estilo = [`left:${mm(e.x)}`, `top:${mm(e.y)}`, `width:${mm(e.w)}`, `height:${mm(e.h)}`,
       e.fondo ? `background:${e.fondo}` : "",
@@ -396,6 +462,7 @@ function htmlElemento(e) {
 
 /**
  * HTML de las hojas. Con `conFormato` se dibuja el formato completo; sin él sólo los datos.
+ * `membrete` puede ser una función de la hoja, porque cada una lleva su propio folio.
  * `ajuste` ({ x, y } en mm y `escala` en %) cuadra los datos con la impresora.
  * @param {object[][]} hojas campos por hoja
  */
@@ -406,7 +473,7 @@ export function htmlHojas(hojas, { membrete = [], conFormato = true, ajuste = { 
   const mover = dx || dy || escala !== 100
     ? ` style="transform-origin:0 0;transform:translate(${mm(dx)},${mm(dy)}) scale(${(escala / 100).toFixed(4)})"` : "";
   return hojas.map((campos, i) => `<section class="hf-hoja" aria-label="Hoja ${i + 1} de ${hojas.length}">`
-    + (conFormato ? `<div class="hf-formato">${membrete.map(htmlElemento).join("")}</div>` : "")
+    + (conFormato ? `<div class="hf-formato">${(typeof membrete === "function" ? membrete(i) : membrete).map(htmlElemento).join("")}</div>` : "")
     + `<div class="hf-datos"${mover}>${campos.map((c) => htmlTexto(c, "hf-c")).join("")}</div></section>`).join("");
 }
 
@@ -422,6 +489,7 @@ export const CSS_HOJAS = `
 .hf-f-segoe{font-family:"Segoe UI",Arial,sans-serif}
 .hf-caja{position:absolute;box-sizing:border-box}
 .hf-logo{position:absolute;object-fit:contain}
+.hf-escaneo{position:absolute;left:0;top:0;width:${CARTA.ancho}mm;height:auto;transform-origin:${CARTA.ancho / 2}mm ${CARTA.alto / 2}mm}
 `;
 
 export const CSS_IMPRESION = `@page{size:letter;margin:0}
@@ -453,6 +521,39 @@ export function imprimirHtml(html, titulo = "Formato") {
 }
 
 /* ---------- Ajuste de impresión por formato (se guarda en este equipo) ---------- */
+
+/** Líneas de la hoja de calibración (mm). */
+export const CALIBRACION = { margen: 20, largo: 230 };
+
+/** Hoja con líneas a distancias conocidas, para medir con regla lo que recorre la impresora. */
+export function htmlCalibracion(titulo) {
+  const { margen: m, largo } = CALIBRACION;
+  const ancho = CARTA.ancho - 2 * m;
+  const negra = { color: "#000", grosor: 0.3 };
+  const nota = (y, contenido, o = {}) => texto(m + 12, y, ancho - 12, 7, contenido, { pt: 11, color: "#000", ...o });
+  const elementos = [
+    { ...vertical(m, 8, CARTA.alto - 16, "#000") }, linea(8, m, CARTA.ancho - 16, negra), linea(8, m + largo, CARTA.ancho - 16, negra),
+    nota(30, `Hoja de calibración: ${titulo}`, { pt: 15, negritas: true }),
+    nota(42, "Mide con una regla, en milímetros, y captura las tres medidas en Formatos de impresión:"),
+    nota(52, `A. De la orilla izquierda del papel a la línea vertical (debe dar ${m}).`),
+    nota(60, `B. De la orilla de arriba del papel a la primera línea horizontal (debe dar ${m}).`),
+    nota(68, `C. De la primera a la segunda línea horizontal (debe dar ${largo}).`),
+    texto(m + 2, 130, 10, 7, "A", { pt: 16, negritas: true, color: "#000" }),
+    texto(110, m + 1, 10, 7, "B", { pt: 16, negritas: true, color: "#000" }),
+    texto(110, m + largo - 8, 10, 7, "C", { pt: 16, negritas: true, color: "#000" })
+  ];
+  return `<section class="hf-hoja">${elementos.map(htmlElemento).join("")}</section>`;
+}
+
+/** Ajuste que corrige lo medido en la hoja de calibración; null si las medidas no son razonables. */
+export function ajusteDeCalibracion({ izquierda, arriba, largo }) {
+  const [a, b, c] = [izquierda, arriba, largo].map(Number);
+  const k = c / CALIBRACION.largo;
+  if (![a, b, c].every(Number.isFinite) || k < 0.8 || k > 1.25 || a < 0 || b < 0 || a > 60 || b > 60) return null;
+  const redondo = (v) => Math.round(v * 100) / 100 || 0;
+  const corrimiento = (medida) => redondo(CALIBRACION.margen - medida / k);
+  return { x: corrimiento(a), y: corrimiento(b), escala: redondo(100 / k) };
+}
 
 const LLAVE_AJUSTE = "mobilesco.formatosMembretados.ajuste";
 

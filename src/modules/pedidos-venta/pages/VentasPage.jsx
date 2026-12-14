@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CircleDollarSign, CircleDot } from "lucide-react";
+import { CircleDollarSign, CircleDot, SlidersHorizontal } from "lucide-react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import useActualizacionEnVivo from "../../../hooks/useActualizacionEnVivo";
 import useDebouncedValue from "../../../hooks/useDebouncedValue";
@@ -57,7 +57,10 @@ export default function VentasPage({ cobranza = false }) {
     <header className="pv-header"><div>
       <h1>{cobranza ? "Cuentas por cobrar" : "Ventas"}</h1>
       <p>{cobranza ? "Lo que cada cliente ha pagado y lo que falta." : "Cada cotización aceptada se registra aquí como venta."}</p>
-    </div></header>
+    </div>
+    {!cobranza && hasPermission(getUser(), "ACTION_SALES_ORDERS_EDIT")
+      && <Link className="btn btn-outline-secondary vt-formatos" to="/ventas/formatos"><SlidersHorizontal size={16} /> Formatos de impresión</Link>}
+    </header>
     {verCobros && <nav className="vt-tabs" aria-label="Secciones de ventas">
       <NavLink to="/ventas" end>Ventas</NavLink>
       <NavLink to="/ventas/cuentas-por-cobrar">Cuentas por cobrar</NavLink>

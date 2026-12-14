@@ -27,4 +27,17 @@ export const cambiarFechaLimitePago = (id, fechaLimitePago) => request(`${API_PA
 
 /* Empalme con las hojas membretadas ya foliadas. */
 export const obtenerFoliosHoja = (id) => request(`${API_PATHS.PEDIDOS_VENTA}/${id}/folios-hoja`);
-export const registrarFolioHoja = (id, tipo, folio) => request(`${API_PATHS.PEDIDOS_VENTA}/${id}/folios-hoja`, { method: "POST", body: JSON.stringify({ tipo, folio }) });
+export const registrarFolioHoja = (id, tipo, folio, hojas = 1) => request(`${API_PATHS.PEDIDOS_VENTA}/${id}/folios-hoja`, { method: "POST", body: JSON.stringify({ tipo, folio, hojas }) });
+
+/* Configuración de los formatos membretados. */
+const FORMATOS = `${API_PATHS.PEDIDOS_VENTA}/formatos`;
+export const obtenerFormatos = () => request(FORMATOS);
+export const ajustarFolioFormato = (tipo, folio) => request(`${FORMATOS}/${tipo}/folio`, { method: "PUT", body: JSON.stringify({ folio }) });
+export const guardarDisenoFormato = (tipo, diseno) => request(`${FORMATOS}/${tipo}/diseno`, { method: "PUT", body: JSON.stringify({ diseno }) });
+export const obtenerFondoFormato = (tipo) => request(`${FORMATOS}/${tipo}/fondo`, { responseType: "blob" });
+export const guardarFondoFormato = (tipo, archivo) => {
+  const body = new FormData();
+  body.append("archivo", archivo);
+  return request(`${FORMATOS}/${tipo}/fondo`, { method: "PUT", body });
+};
+export const quitarFondoFormato = (tipo) => request(`${FORMATOS}/${tipo}/fondo`, { method: "DELETE" });

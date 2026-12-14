@@ -67,6 +67,7 @@ const OrdenProduccionFormPage = lazy(() => import("./modules/ordenes-produccion/
 const OrdenProduccionDetallePage = lazy(() => import("./modules/ordenes-produccion/pages/OrdenProduccionDetallePage.jsx"));
 const VentasPage = lazy(() => import("./modules/pedidos-venta/pages/VentasPage.jsx"));
 const VentaDetallePage = lazy(() => import("./modules/pedidos-venta/pages/VentaDetallePage.jsx"));
+const FormatosImpresionPage = lazy(() => import("./modules/pedidos-venta/pages/FormatosImpresionPage.jsx"));
 const ProductoTerminadoPage = lazy(() => import("./modules/producto-terminado/pages/ProductoTerminadoPage.jsx"));
 const CifPage = lazy(() => import("./modules/cif/pages/CifPage.jsx"));
 const CifFormPage = lazy(() => import("./modules/cif/pages/CifFormPage.jsx"));
@@ -162,6 +163,7 @@ export default function App() {
         <Route path="/cotizaciones/rapida" element={<Navigate to="/cotizaciones/nueva" replace />} />
         <Route path="/ventas" element={withPermission(<VentasPage key="ventas" />, "VIEW_SALES_ORDERS")} />
         <Route path="/ventas/cuentas-por-cobrar" element={withPermission(<VentasPage key="cobranza" cobranza />, ["VIEW_SALES_ORDERS", "VIEW_ACCOUNTS_RECEIVABLE"])} />
+        <Route path="/ventas/formatos" element={withPermission(<FormatosImpresionPage />, ["VIEW_SALES_ORDERS", "ACTION_SALES_ORDERS_EDIT"])} />
         <Route path="/ventas/:id" element={withPermission(<VentaDetallePage />, "VIEW_SALES_ORDERS")} />
         {/* Los avisos guardados antes de Ventas usan /pedidos-venta?pedido=ID */}
         <Route path="/pedidos-venta" element={<PedidoVentaAnterior />} />

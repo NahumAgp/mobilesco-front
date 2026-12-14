@@ -138,7 +138,7 @@ export default function VentaDetallePage() {
       <label>Representante<input {...campoPdf("representante")} /></label>
       <label>Observaciones<input {...campoPdf("observaciones")} /></label>
     </div></details>
-    {formato && <VisorFormato key={formato} tipo={formato} venta={venta} cuenta={cuenta} puedeVerOrden={verOrden}
+    {formato && <VisorFormato key={formato} tipo={formato} venta={venta} cuenta={cuenta} puedeVerOrden={verOrden} puedeEditar={puedeEditar}
       pdf={{ ...formatoPdf, anticipo: formatoPdf.anticipo === "" ? anticipos(cuenta) : Number(formatoPdf.anticipo) }} onClose={() => setFormato(null)} />}
   </div>;
 }

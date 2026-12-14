@@ -21,17 +21,30 @@ export function direccionCompleta(cliente) {
 
 export const telefonoCliente = (cliente) => cliente?.telefono || cliente?.whatsapp || "";
 
+/** Folio de la primera hoja de la última impresión de un formato (una impresión puede ocupar varias hojas). */
+export function ultimoFolioUsado(folios, tipo) {
+  const usados = (folios?.registros || []).filter((r) => r.tipo === tipo);
+  return usados.filter((r) => r.fechaRegistro === usados[0].fechaRegistro).sort((a, b) => a.id - b.id)[0]?.folio || "";
+}
+
+/** "0809" con 3 hojas -> ["0809", "0810", "0811"]; sin número al final no se puede sumar. */
+export function foliosSeguidos(folio, hojas) {
+  const [, serie, numero] = /^(.*?)(\d+)$/.exec(String(folio || "").trim()) || [];
+  return Array.from({ length: hojas }, (_, i) => (i === 0 || !numero ? (i === 0 ? folio : "")
+    : `${serie}${String(BigInt(numero) + BigInt(i)).padStart(numero.length, "0")}`));
+}
+
 /** Folio de hoja sugerido: el último usado por este documento o el siguiente de la imprenta. */
 export function folioSugerido(folios, tipo) {
   if (tipo !== TIPOS_FORMATO.RECIBO_ENTREGA) {
-    const usado = (folios?.registros || []).find((r) => r.tipo === tipo);
-    if (usado) return usado.folio;
+    const usado = ultimoFolioUsado(folios, tipo);
+    if (usado) return usado;
   }
   return folios?.siguientes?.[tipo] || "";
 }
 
 /** Folio de la hoja de pedido de la venta (para el recibo); si no se ha impreso, el del sistema. */
-export const folioHojaPedido = (folios, venta) => (folios?.registros || []).find((r) => r.tipo === TIPOS_FORMATO.PEDIDO)?.folio || venta.folio;
+export const folioHojaPedido = (folios, venta) => ultimoFolioUsado(folios, TIPOS_FORMATO.PEDIDO) || venta.folio;
 
 /** Valores iniciales de lo que se puede corregir antes de imprimir. */
 export function formularioInicial(tipo, { venta, folios, orden, anticipo = 0, pdf = {} }) {
@@ -41,6 +54,7 @@ export function formularioInicial(tipo, { venta, folios, orden, anticipo = 0, pd
       ...comun,
       anticipo: pdf.anticipo === "" || pdf.anticipo === undefined ? String(redondear(anticipo) || "") : String(pdf.anticipo),
       lugarEntrega: pdf.lugarEntrega || "MISMO",
+      factura: pdf.factura || "",
       representante: pdf.representante || venta.cerradoPor || "",
       fechaEntrega: venta.fechaCompromiso || sumarDias(venta.fechaPedido, 10)
     };
@@ -59,6 +73,7 @@ export function formularioInicial(tipo, { venta, folios, orden, anticipo = 0, pd
     ...comun,
     fecha: hoyIso(),
     pedidoNo: folioHojaPedido(folios, venta),
+    factura: pdf.factura || "",
     cantidades: Object.fromEntries((venta.detalles || []).map((d) => [d.id, String(Math.max(0, n(d.cantidadSolicitada) - n(d.cantidadEntregada)))]))
   };
 }
@@ -88,7 +103,10 @@ export function datosPedido(venta, { cliente, cotizacion }, form) {
     subtotal: redondear(totales.total - totales.iva),
     iva: totales.iva,
     total: totales.total,
-    representante: mayusculas(form.representante)
+    representante: mayusculas(form.representante),
+    factura: form.factura || "",
+    rfc: cliente?.rfc || "",
+    folioSistema: venta.folio
   };
 }
 
@@ -97,6 +115,8 @@ export function datosOrden(venta, orden, form) {
     fecha: form.fecha,
     fechaEntrega: form.fechaEntrega,
     lugarEntrega: mayusculas(form.lugarEntrega),
+    cliente: mayusculas(venta.clienteNombre),
+    folioSistema: venta.folio,
     partidas: partidasOrdenBase(venta, orden).map((p) => ({ ...p, estructura: mayusculas(form.estructuras?.[p.clave] ?? p.estructura) }))
   };
 }
@@ -110,6 +130,23 @@ export function datosRecibo(venta, { cliente }, folios, form) {
     direccion: direccionCompleta(cliente),
     telefono: telefonoCliente(cliente),
     pedido: form.pedidoNo ?? folioHojaPedido(folios, venta),
-    fecha: form.fecha
+    fecha: form.fecha,
+    factura: form.factura || "",
+    folioSistema: venta.folio
+  };
+}
+
+/** Documento de muestra para el editor: llena todos los renglones para ver cómo cae cada uno. */
+export function datosEjemplo(tipo, renglones) {
+  const fecha = hoyIso();
+  const partidas = Array.from({ length: renglones }, (_, i) => ({
+    cantidad: (i + 1) * 5, descripcion: i % 3 ? `MESA TRAPEZOIDAL MODELO ${i + 1}` : `SILLA ESCOLAR APILABLE MODELO ${i + 1}, ASIENTO DE POLIPROPILENO`,
+    ...(tipo === TIPOS_FORMATO.PEDIDO ? { precio: 1250.5, importe: 1250.5 * (i + 1) * 5 } : {}), estructura: "NEGRO"
+  }));
+  return {
+    fecha, fechaEntrega: sumarDias(fecha, 10), cliente: "ESCUELA PRIMARIA DE MUESTRA", entregarA: "ESCUELA PRIMARIA DE MUESTRA",
+    direccion: "AV. JUÁREZ 120, CENTRO, PACHUCA, HGO., C.P. 42000", telefono: "771 000 00 00", lugarEntrega: "PLANTA",
+    anticipo: 15000, saldo: 85000, subtotal: 86206.9, iva: 13793.1, total: 100000, representante: "NOMBRE DEL REPRESENTANTE",
+    pedido: "808", factura: "F-1234", rfc: "XAXX010101000", folioSistema: "PV-2026-00001", partidas
   };
 }
