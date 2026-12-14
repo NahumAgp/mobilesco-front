@@ -52,14 +52,17 @@ import './index.css'
 import './styles/catalog.css'
 import './styles/mobile.css'
 import App from './App.jsx'
+import PantallaSegura from './components/Sistema/PantallaSegura.jsx'
 import { instalarRecargaPorVersionNueva } from './utils/recargaVersionNueva.js'
 
 instalarRecargaPorVersionNueva();
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
-    <BrowserRouter>
-      <App />
-    </BrowserRouter>
+    <PantallaSegura>
+      <BrowserRouter>
+        <App />
+      </BrowserRouter>
+    </PantallaSegura>
   </React.StrictMode>
 );

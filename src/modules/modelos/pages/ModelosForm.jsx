@@ -578,7 +578,8 @@ export default function ModeloForm({
     setCategoriasSeleccionadas((prev) =>
       prev.map((categoria) => ({
         ...categoria,
-        insumos: (categoria.insumos || []).filter((insumo) => String(getMaterialId(insumo) ?? "") !== String(materialId))
+        insumos: (categoria.insumos || []).filter((insumo) => String(getMaterialId(insumo) ?? "") !== String(materialId)),
+        operaciones: (categoria.operaciones || []).filter((operacion) => String(operacion.materialId ?? "") !== String(materialId))
       }))
     );
   };
