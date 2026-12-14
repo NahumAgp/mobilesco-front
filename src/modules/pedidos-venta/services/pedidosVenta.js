@@ -24,3 +24,7 @@ export const obtenerCuentaVenta = (id) => request(`${API_PATHS.CUENTAS_POR_COBRA
 export const registrarPagoVenta = (id, data) => request(`${API_PATHS.CUENTAS_POR_COBRAR}/${id}/pagos`, { method: "POST", body: JSON.stringify(data) });
 export const anularPagoVenta = (id, pagoId, motivo) => request(`${API_PATHS.CUENTAS_POR_COBRAR}/${id}/pagos/${pagoId}/anular`, { method: "PATCH", body: JSON.stringify({ motivo }) });
 export const cambiarFechaLimitePago = (id, fechaLimitePago) => request(`${API_PATHS.CUENTAS_POR_COBRAR}/${id}/fecha-limite`, { method: "PATCH", body: JSON.stringify({ fechaLimitePago }) });
+
+/* Empalme con las hojas membretadas ya foliadas. */
+export const obtenerFoliosHoja = (id) => request(`${API_PATHS.PEDIDOS_VENTA}/${id}/folios-hoja`);
+export const registrarFolioHoja = (id, tipo, folio) => request(`${API_PATHS.PEDIDOS_VENTA}/${id}/folios-hoja`, { method: "POST", body: JSON.stringify({ tipo, folio }) });

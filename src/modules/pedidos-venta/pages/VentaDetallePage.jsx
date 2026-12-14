@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, Factory, FileDown, ShieldCheck, Truck, XCircle } from "lucide-react";
+import { ArrowLeft, Factory, FileText, ShieldCheck, Truck, XCircle } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import useActualizacionEnVivo from "../../../hooks/useActualizacionEnVivo";
 import { getUser, hasPermission } from "../../auth/services/authService";
 import { crearOrdenDesdePedido } from "../../ordenes-produccion/services/ordenesProduccion";
 import CobrosVenta from "../components/CobrosVenta.jsx";
-import ReciboEntregaModal from "../components/ReciboEntregaModal.jsx";
+import VisorFormato from "../components/VisorFormato.jsx";
 import { cancelarPedidoVenta, confirmarPedidoVenta, listarEntregasVenta, obtenerCuentaVenta, obtenerPedidoVenta, registrarEntregaVenta } from "../services/pedidosVenta";
-import { descargarPdfPedido } from "../utils/pedidoPdf";
 import { avanceVenta, cantidad, ESTADOS_VENTA, fecha, fechaHora, moneda } from "../utils/ventas.js";
 import "./pedidosVenta.css";
 import "./ventas.css";
@@ -36,7 +35,7 @@ export default function VentaDetallePage() {
   const [entregas, setEntregas] = useState([]);
   const [porEntregar, setPorEntregar] = useState({});
   const [formatoPdf, setFormatoPdf] = useState(FORMATO_PDF);
-  const [reciboAbierto, setReciboAbierto] = useState(false);
+  const [formato, setFormato] = useState(null);
   const [procesando, setProcesando] = useState(false);
   const [error, setError] = useState("");
   const campoPdf = (campo) => ({ value: formatoPdf[campo], onChange: (e) => setFormatoPdf((v) => ({ ...v, [campo]: e.target.value })) });
@@ -78,9 +77,7 @@ export default function VentaDetallePage() {
   };
   const crearOrden = () => window.confirm("Se creará una orden por las piezas que faltan. ¿Continuar?")
     && ejecutar(async () => { const orden = await crearOrdenDesdePedido(venta.id, {}); navigate(`/ordenes-produccion/${orden.id}`); });
-  const generarPdf = () => ejecutar(() => descargarPdfPedido(venta, {
-    ...formatoPdf, anticipo: formatoPdf.anticipo === "" ? anticipos(cuenta) : Number(formatoPdf.anticipo)
-  }));
+  const emitida = !["BORRADOR", "CANCELADO"].includes(venta.estado);
 
   return <div className="pv-page">
     {volver}
@@ -89,9 +86,9 @@ export default function VentaDetallePage() {
       <p>{venta.clienteNombre || "Sin cliente"}</p>
     </div>
     <div className="pv-actions">
-      <button disabled={procesando} className="btn btn-outline-primary" onClick={generarPdf}><FileDown size={17} /> Descargar PDF</button>
-      {!["BORRADOR", "CANCELADO"].includes(venta.estado) && <button className="btn btn-outline-primary" onClick={() => setReciboAbierto(true)}><Truck size={17} /> Recibo de entrega</button>}
-      {verOrden && venta.ordenProduccionId && <button className="btn btn-outline-primary" onClick={() => navigate(`/ordenes-produccion/${venta.ordenProduccionId}`)}><Factory size={17} /> Ver orden de producción</button>}
+      <button className="btn btn-outline-primary" onClick={() => setFormato("PEDIDO")}><FileText size={17} /> Ver pedido</button>
+      {emitida && <button className="btn btn-outline-primary" onClick={() => setFormato("ORDEN_PRODUCCION")}><Factory size={17} /> Ver orden de producción</button>}
+      {emitida && <button className="btn btn-outline-primary" onClick={() => setFormato("RECIBO_ENTREGA")}><Truck size={17} /> Ver recibo de entrega</button>}
       {puedeCrearOrden && !venta.ordenProduccionId && ["CONFIRMADO", "EN_PRODUCCION", "PARCIALMENTE_ENTREGADO"].includes(venta.estado) && venta.detalles.some((d) => Number(d.pendienteProduccion) > 0)
         && <button disabled={procesando} className="btn btn-primary" onClick={crearOrden}><Factory size={17} /> Crear orden de producción</button>}
       {puedeEditar && venta.estado === "BORRADOR" && <button disabled={procesando} className="btn btn-primary" onClick={() => ejecutar(async () => { await confirmarPedidoVenta(id); await cargar(); })}><ShieldCheck size={17} /> Confirmar venta</button>}
@@ -141,6 +138,7 @@ export default function VentaDetallePage() {
       <label>Representante<input {...campoPdf("representante")} /></label>
       <label>Observaciones<input {...campoPdf("observaciones")} /></label>
     </div></details>
-    {reciboAbierto && <ReciboEntregaModal pedido={venta} factura={formatoPdf.factura} onClose={() => setReciboAbierto(false)} />}
+    {formato && <VisorFormato key={formato} tipo={formato} venta={venta} cuenta={cuenta} puedeVerOrden={verOrden}
+      pdf={{ ...formatoPdf, anticipo: formatoPdf.anticipo === "" ? anticipos(cuenta) : Number(formatoPdf.anticipo) }} onClose={() => setFormato(null)} />}
   </div>;
 }
