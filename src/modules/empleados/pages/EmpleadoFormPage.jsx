@@ -15,6 +15,7 @@ import { API_BASE_URL } from "../../../config/apiConfig";
 
 import PageHeader from "../../../components/Sistema/PageHeader.jsx";
 import Toast from "../../../components/ui/Toast.jsx";
+import EnlaceInvitacion from "../../auth/components/EnlaceInvitacion.jsx";
 import ProtectedImage from "../../../components/ui/ProtectedImage.jsx";
 import "./EmpleadoPage.css";
 
@@ -73,7 +74,7 @@ export default function EmpleadoFormPage() {
   const [cargandoAreasTrabajo, setCargandoAreasTrabajo] = useState(false);
   const [cargandoRolesAcceso, setCargandoRolesAcceso] = useState(false);
   const [generandoInvitacion, setGenerandoInvitacion] = useState(false);
-  const [tokenInvitacion, setTokenInvitacion] = useState("");
+  const [invitacionCreada, setInvitacionCreada] = useState(null);
   const [darAccesoAlCrear, setDarAccesoAlCrear] = useState(false);
   const [empleadoCreadoId, setEmpleadoCreadoId] = useState(null);
   const tokenInvitacionRef = useRef(null);
@@ -244,7 +245,7 @@ export default function EmpleadoFormPage() {
               telefono: datos.telefono || "0000000000", puesto: acceso.puesto.trim() || "EMPLEADO",
               rol: acceso.rol, empleadoId: creado.id
             });
-            setTokenInvitacion(invitacion.token || "");
+            setInvitacionCreada(invitacion);
             setToastType("success");
             setToastMessage("Empleado guardado. Copia la invitación para activar su acceso.");
           } catch (inviteError) {
@@ -385,7 +386,7 @@ export default function EmpleadoFormPage() {
     if (!isEditing || !puedeCrearInvitacion) return;
 
     setMostrandoAcceso(true);
-    setTokenInvitacion("");
+    setInvitacionCreada(null);
     setAcceso((prev) => ({
       ...prev,
       email: formData.email?.trim() || prev.email || ""
@@ -463,11 +464,10 @@ export default function EmpleadoFormPage() {
     try {
       setGenerandoInvitacion(true);
       const response = await createInvitation(payload);
-      const token = response?.token || "";
-      setTokenInvitacion(token);
+      setInvitacionCreada(response);
       setToastType("success");
-      setToastMessage(token ? "Token de invitacion generado." : "La invitacion se creo, pero no se recibio token.");
-      if (token) {
+      setToastMessage("Invitación creada.");
+      if (response?.token) {
         window.requestAnimationFrame(() => {
           tokenInvitacionRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
         });
@@ -481,17 +481,6 @@ export default function EmpleadoFormPage() {
       }
     } finally {
       setGenerandoInvitacion(false);
-    }
-  };
-
-  const copiarTexto = async (texto) => {
-    try {
-      await navigator.clipboard.writeText(texto);
-      setToastType("success");
-      setToastMessage("Copiado al portapapeles.");
-    } catch {
-      setToastType("danger");
-      setToastMessage("No se pudo copiar.");
     }
   };
 
@@ -662,32 +651,12 @@ export default function EmpleadoFormPage() {
                         disabled={generandoInvitacion || cargandoRolesAcceso}
                       >
                         <i className="bi bi-envelope-paper me-1"></i>
-                        {generandoInvitacion ? "Generando..." : "Generar token de invitacion"}
+                        {generandoInvitacion ? "Generando..." : "Enviar invitación"}
                       </button>
                     </div>
-                    {tokenInvitacion && (
+                    {invitacionCreada && (
                       <div className="col-12" ref={tokenInvitacionRef}>
-                        <div className="alert alert-success mb-0">
-                          <div className="fw-semibold mb-1">Token generado</div>
-                          <div className="small mb-2">
-                            Este es el token de invitacion. Copialo o compartelo con el empleado para que complete su registro.
-                          </div>
-                          <div className="d-flex flex-wrap gap-2 align-items-center">
-                            <input
-                              type="text"
-                              className="form-control form-control-sm"
-                              value={tokenInvitacion}
-                              readOnly
-                            />
-                            <button
-                              type="button"
-                              className="btn btn-sm btn-outline-success"
-                              onClick={() => copiarTexto(tokenInvitacion)}
-                            >
-                              Copiar token
-                            </button>
-                          </div>
-                        </div>
+                        <EnlaceInvitacion key={invitacionCreada.token} invitacion={invitacionCreada} />
                       </div>
                     )}
                   </div>
@@ -726,7 +695,7 @@ export default function EmpleadoFormPage() {
               {empleadoCreadoId && (
                 <div className="alert alert-success">
                   <strong>Empleado guardado.</strong>
-                  {tokenInvitacion && <div className="mt-2">Token de invitación: <input className="form-control mt-1" readOnly value={tokenInvitacion} /><button type="button" className="btn btn-outline-success mt-2" onClick={() => copiarTexto(tokenInvitacion)}>Copiar token</button></div>}
+                  {invitacionCreada && <div className="my-2"><EnlaceInvitacion invitacion={invitacionCreada} /></div>}
                   <button type="button" className="btn btn-link" onClick={() => navigate(`/empleados/${empleadoCreadoId}`)}>Abrir expediente</button>
                 </div>
               )}
