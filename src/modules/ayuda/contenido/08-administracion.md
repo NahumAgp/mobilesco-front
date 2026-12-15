@@ -8,9 +8,11 @@ Accesos, datos de la empresa, problemas frecuentes y glosario.
 ### Dar acceso a una persona
 
 1. Confirma que ya exista en [Empleados](#empleados).
-2. En **Invitaciones** elige a la persona y su rol, y pulsa **Generar invitacion**.
-3. Copia el token y entrégaselo sólo a ella.
-4. Confirma en **Usuarios** que su cuenta quedó activa.
+2. En **Invitaciones** captura sus datos, elige su rol y pulsa **Enviar invitación**.
+3. El enlace se le manda por correo. Si el aviso dice que el correo no se envió, usa **Copiar enlace** y entrégaselo sólo a ella.
+4. Confirma en la misma lista que pasó de **Pendiente** a **Aceptada**.
+
+La invitación vale 7 días. Si venció, pulsa **Renovar**; si te equivocaste de persona, **Cancelar**. Con la invitación pendiente también puede entrar directo con el botón de Google, siempre que use ese mismo correo.
 
 ### Cambiar permisos
 
