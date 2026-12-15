@@ -10,14 +10,15 @@ Cada persona usa su propia cuenta. Lo que ves y puedes hacer depende del rol que
 ### Iniciar sesión
 
 1. Abre la dirección del ERP y escribe tu correo y contraseña, o usa el botón de Google si tu cuenta ya está autorizada.
-2. Si es tu primera vez, entra a la pantalla de registro con el **Token de invitación** que te dio el administrador.
+2. Si es tu primera vez, abre el **enlace de invitación** que recibiste y elige entrar con Google o crear una contraseña. El enlace vale 7 días; si venció, pide que lo renueven.
 3. Al terminar el día, abre tu menú de cuenta (abajo a la izquierda) y elige **Cerrar sesión**.
 
 ### Si olvidaste tu contraseña
 
 1. En la pantalla de acceso elige **¿Olvidaste tu contraseña?**.
-2. Escribe tu correo y abre el enlace que recibas. Dura 30 minutos y sirve una sola vez.
-3. Si no llega ningún correo, pide ayuda al administrador: el envío de correo puede no estar configurado.
+2. Si tu cuenta usa un correo de Google, pulsa el botón de **Google**: al confirmar que eres tú, escribes la contraseña nueva ahí mismo.
+3. Si no, escribe tu correo, pulsa **Enviar enlace por correo** y abre el enlace que recibas. Dura 30 minutos y sirve una sola vez.
+4. Si no llega ningún correo, revisa el correo no deseado y luego pide ayuda al administrador: el envío puede no estar configurado.
 
 ## Moverte por el sistema
 <!-- icono: bi-compass -->

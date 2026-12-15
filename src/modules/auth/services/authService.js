@@ -49,6 +49,11 @@ export function requestPasswordRecovery(email) {
   return request(API_PATHS.AUTH_PASSWORD_RECOVERY, { method: "POST", body: JSON.stringify({ email }) });
 }
 
+/** Devuelve { token, email }: el token autoriza fijar una contraseña nueva, no inicia sesión. */
+export function verifyRecoveryWithGoogle(idToken) {
+  return request(API_PATHS.AUTH_PASSWORD_RECOVERY_GOOGLE, { method: "POST", body: JSON.stringify({ idToken }) });
+}
+
 export function resetPassword(token, password) {
   return request(API_PATHS.AUTH_PASSWORD_RESET, { method: "POST", body: JSON.stringify({ token, password }) });
 }
@@ -61,6 +66,10 @@ export async function registerWithInvitation(payload) {
     method: "POST",
     body: JSON.stringify(payload)
   });
+}
+
+export function getInvitation(token) {
+  return request(API_PATHS.AUTH_INVITATION, { method: "POST", body: JSON.stringify({ token }) });
 }
 
 // ============================
@@ -183,6 +192,18 @@ export function createInvitation(payload) {
     method: "POST",
     body: JSON.stringify(payload)
   });
+}
+
+export function getInvitations(params = {}) {
+  return request(`${API_PATHS.AUTH_INVITACIONES}${buildQuery(params)}`);
+}
+
+export function renewInvitation(id) {
+  return request(`${API_PATHS.AUTH_INVITACIONES}/${id}/renovar`, { method: "POST" });
+}
+
+export function cancelInvitation(id) {
+  return request(`${API_PATHS.AUTH_INVITACIONES}/${id}`, { method: "DELETE" });
 }
 
 export function getPendingUsers(params = {}) {
