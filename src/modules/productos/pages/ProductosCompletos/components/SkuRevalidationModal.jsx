@@ -67,7 +67,7 @@ export default function SkuRevalidationModal({ show, puedeCorregir, onClose, onC
               <div>
                 <h5 className="modal-title" id="sku-validation-title">Validación de códigos de producto</h5>
                 <div className="small text-muted mt-1">
-                  Compara cada SKU contra línea, familia, subfamilia, modelo, nivel/tamaño, material y color.
+                  Compara cada SKU contra línea, familia, modelo, nivel/tamaño, material y color.
                 </div>
               </div>
               <button type="button" className="btn-close" aria-label="Cerrar" onClick={onClose} />

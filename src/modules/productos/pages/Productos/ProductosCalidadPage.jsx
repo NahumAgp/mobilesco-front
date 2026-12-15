@@ -72,7 +72,6 @@ const getRuta = (producto) =>
   [
     getTexto(producto?.lineaNombre, producto?.linea?.nombre, producto?.modelo?.familia?.linea?.nombre),
     getTexto(producto?.familiaNombre, producto?.familia?.nombre, producto?.modelo?.familia?.nombre),
-    getTexto(producto?.subfamiliaNombre, producto?.subfamilia?.nombre, producto?.modelo?.subfamilia?.nombre),
     getTexto(producto?.modeloNombre, producto?.nombre_modelo, producto?.productoBaseNombre, producto?.modelo?.nombre)
   ].filter(Boolean);
 

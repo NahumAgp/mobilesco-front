@@ -40,7 +40,6 @@ describe("catálogo visual", () => {
       content: [{
         id: 41, sku: "SILLA-ROJA", nombre: "Silla roja", activo: true,
         lineaNombre: "Sillas", familiaId: 2, familiaNombre: "Escolares",
-        subfamiliaId: 3, subfamiliaNombre: "Concha",
         modeloId: 4, modeloNombre: "Silla escolar",
         modeloUrlImagen: "/uploads/modelo.jpg", imagenPrincipalUrl: "/uploads/variante-roja.jpg",
         materialId: 5, materialNombre: "Madera",
@@ -109,7 +108,7 @@ describe("catálogo visual", () => {
       Promise.resolve(familiaId === 2 ? [{ modeloId: 11 }] : []));
     obtenerFichaCatalogoPublico.mockResolvedValue({
       modeloId: 11, nombre: "Concha uno", familiaId: 2, familiaNombre: "SILLAS",
-      subfamiliaNombre: "Concha", variantes: [{ productoId: 1, sku: "SILLA-CONCHA", activo: true }],
+      variantes: [{ productoId: 1, sku: "SILLA-CONCHA", activo: true }],
     });
     const user = userEvent.setup();
     render(
@@ -133,7 +132,7 @@ describe("catálogo visual", () => {
     expect(within(categorias).getByRole("button", { name: "Sillas de oficina" })).toHaveAttribute("aria-current", "page");
   });
 
-  it("muestra directamente los modelos cuando la familia no tiene subfamilia", async () => {
+  it("muestra directamente los modelos de la familia", async () => {
     obtenerFamiliasActivasCatalogo.mockResolvedValue([
       { id: 2, nombre: "SILLAS", lineaNombre: "ESCOLAR" },
     ]);
@@ -188,7 +187,7 @@ describe("catálogo visual", () => {
     expect(await screen.findByText("Ficha abierta")).toBeInTheDocument();
   });
 
-  it("omite el selector de subfamilia en la ficha si no hay ninguna", async () => {
+  it("la ficha ya no ofrece selector de subfamilia", async () => {
     obtenerFamiliasActivasCatalogo.mockResolvedValue([
       { id: 2, nombre: "SILLAS", lineaNombre: "ESCOLAR" },
     ]);

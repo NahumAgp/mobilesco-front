@@ -6,8 +6,7 @@ import { rutaClasificacion } from "./nuevoProducto.js";
 const rutaModelo = (modelo = {}) =>
   rutaClasificacion({
     lineaNombre: modelo.lineaNombre || modelo.familia?.lineaNombre,
-    familiaNombre: modelo.familiaNombre || modelo.familia?.nombre,
-    subfamiliaNombre: modelo.subfamiliaNombre || modelo.subfamilia?.nombre
+    familiaNombre: modelo.familiaNombre || modelo.familia?.nombre
   });
 
 const urlFoto = (url) => {
@@ -75,8 +74,7 @@ export default function PasoModelo({
   onElegirModelo,
   cargandoModelo,
   errores = {},
-  onNuevaFamilia,
-  onNuevaSubfamilia
+  onNuevaFamilia
 }) {
   const actualizar = (campo) => (event) => onCambiarModeloNuevo({ [campo]: event.target.value });
   const [busquedaModelo, setBusquedaModelo] = useState("");
@@ -138,8 +136,8 @@ export default function PasoModelo({
               value={modeloNuevo.clasificacion}
               options={opcionesClasificacion}
               onChange={(valor) => onCambiarModeloNuevo({ clasificacion: valor || "" })}
-              placeholder="Línea › Familia › Subfamilia"
-              searchPlaceholder="Busca por línea, familia o subfamilia..."
+              placeholder="Línea › Familia"
+              searchPlaceholder="Busca por línea o familia..."
               getOptionValue={(opcion) => opcion.value}
               getOptionLabel={(opcion) => `${rutaClasificacion(opcion)}${opcion.pendiente ? " (nueva)" : ""}`}
               getOptionSearchText={(opcion) => rutaClasificacion(opcion).toLowerCase()}
@@ -149,9 +147,6 @@ export default function PasoModelo({
             <div className="d-flex gap-3 mt-1">
               <button type="button" className="btn btn-link btn-sm p-0" onClick={onNuevaFamilia}>
                 + Nueva familia
-              </button>
-              <button type="button" className="btn btn-link btn-sm p-0" onClick={onNuevaSubfamilia}>
-                + Nueva subfamilia
               </button>
             </div>
           </div>

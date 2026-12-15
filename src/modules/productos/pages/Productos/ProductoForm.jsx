@@ -11,7 +11,6 @@ import {
 import { obtenerModelos } from "../../../modelos/services/modelos.js";
 import { obtenerLineasActivas } from "../../../lineas-producto/services/lineaProducto.js";
 import { obtenerFamiliasActivas } from "../../../familias/services/familias.js";
-import { obtenerSubfamiliasActivas } from "../../../subfamilias/services/subfamilias.js";
 import { obtenerNiveles } from "../../services/niveles.js";
 import { obtenerColores } from "../../../colores/services/color.js";
 import { obtenerMaterialesActivos } from "../../../materiales/services/materiales.js";
@@ -273,14 +272,12 @@ export default function ProductoForm({
   const [modelos, setModelos] = useState([]);
   const [lineas, setLineas] = useState([]);
   const [familias, setFamilias] = useState([]);
-  const [subfamilias, setSubfamilias] = useState([]);
   const [niveles, setNiveles] = useState([]);
   const [materiales, setMateriales] = useState([]);
   const [colores, setColores] = useState([]);
   const [rutaSeleccionada, setRutaSeleccionada] = useState({
     lineaId: "",
     familiaId: "",
-    subfamiliaId: "",
   });
   const [atributosOriginales, setAtributosOriginales] = useState({
     modeloId: "",
@@ -323,20 +320,13 @@ export default function ProductoForm({
       String(familia.lineaId || familia.linea?.id || "") === String(rutaSeleccionada.lineaId)),
     [familias, rutaSeleccionada.lineaId]
   );
-  const subfamiliasClasificacion = useMemo(
-    () => subfamilias.filter((subfamilia) =>
-      String(subfamilia.familiaId || subfamilia.familia?.id || "") === String(rutaSeleccionada.familiaId)),
-    [subfamilias, rutaSeleccionada.familiaId]
-  );
   const rutaOriginal = useMemo(() => ({
     lineaId: String(modeloSeleccionado?.lineaId || ""),
     familiaId: String(modeloSeleccionado?.familiaId || ""),
-    subfamiliaId: modeloSeleccionado?.subfamiliaId ? String(modeloSeleccionado.subfamiliaId) : "sin-subfamilia",
   }), [modeloSeleccionado]);
   const clasificacionCambio = esEdicion && Boolean(modeloSeleccionado)
     && (rutaSeleccionada.lineaId !== rutaOriginal.lineaId
-      || rutaSeleccionada.familiaId !== rutaOriginal.familiaId
-      || rutaSeleccionada.subfamiliaId !== rutaOriginal.subfamiliaId);
+      || rutaSeleccionada.familiaId !== rutaOriginal.familiaId);
   const atributosCambio = esEdicion && (
     String(formData.modeloId) !== String(atributosOriginales.modeloId)
     || String(formData.nivelId) !== String(atributosOriginales.nivelId)
@@ -369,13 +359,12 @@ export default function ProductoForm({
   useEffect(() => {
     const cargarCatalogos = async () => {
       try {
-        const [modelosData, materialesData, coloresData, lineasData, familiasData, subfamiliasData] = await Promise.all([
+        const [modelosData, materialesData, coloresData, lineasData, familiasData] = await Promise.all([
           obtenerModelos(),
           obtenerMaterialesActivos(),
           obtenerColores(),
           obtenerLineasActivas(),
           obtenerFamiliasActivas(),
-          obtenerSubfamiliasActivas(),
         ]);
 
         setModelos(getLista(modelosData));
@@ -383,7 +372,6 @@ export default function ProductoForm({
         setColores(getLista(coloresData));
         setLineas(getLista(lineasData));
         setFamilias(getLista(familiasData));
-        setSubfamilias(getLista(subfamiliasData));
       } catch (error) {
         console.error("Error cargando catalogos:", error);
       }
@@ -423,9 +411,6 @@ export default function ProductoForm({
     setRutaSeleccionada({
       lineaId: String(modeloSeleccionado.lineaId || ""),
       familiaId: String(modeloSeleccionado.familiaId || ""),
-      subfamiliaId: modeloSeleccionado.subfamiliaId
-        ? String(modeloSeleccionado.subfamiliaId)
-        : "sin-subfamilia",
     });
   }, [modeloSeleccionado]);
 
@@ -433,9 +418,7 @@ export default function ProductoForm({
     let vigente = true;
 
     const cargarPreview = async () => {
-      const subfamiliaValida = rutaSeleccionada.subfamiliaId === "sin-subfamilia"
-        || Boolean(rutaSeleccionada.subfamiliaId);
-      const completa = rutaSeleccionada.lineaId && rutaSeleccionada.familiaId && subfamiliaValida;
+      const completa = rutaSeleccionada.lineaId && rutaSeleccionada.familiaId;
       const atributosCompletos = formData.modeloId && formData.nivelId
         && formData.materialId && formData.colorId;
       if (!esEdicion || !idProducto || !hayCambiosClasificacion || !completa || !atributosCompletos) {
@@ -448,9 +431,6 @@ export default function ProductoForm({
         const preview = await previsualizarReclasificacion(idProducto, {
           lineaId: Number(rutaSeleccionada.lineaId),
           familiaId: Number(rutaSeleccionada.familiaId),
-          subfamiliaId: rutaSeleccionada.subfamiliaId === "sin-subfamilia"
-            ? null
-            : Number(rutaSeleccionada.subfamiliaId),
           modeloId: Number(formData.modeloId),
           nivelId: Number(formData.nivelId),
           materialId: Number(formData.materialId),
@@ -479,7 +459,6 @@ export default function ProductoForm({
     hayCambiosClasificacion,
     rutaSeleccionada.lineaId,
     rutaSeleccionada.familiaId,
-    rutaSeleccionada.subfamiliaId,
     formData.modeloId,
     formData.nivelId,
     formData.materialId,
@@ -606,37 +585,7 @@ export default function ProductoForm({
         const familiasDestino = familias.filter((item) =>
           String(item.lineaId || item.linea?.id || "") === String(value));
         const familiaEquivalente = encontrarEquivalente(familiasDestino, familiaActual);
-        if (!familiaEquivalente) {
-          return { lineaId: value, familiaId: "", subfamiliaId: "" };
-        }
-
-        const subfamiliaActual = subfamilias.find((item) => String(item.id) === String(prev.subfamiliaId))
-          || subfamilias.find((item) => String(item.id) === rutaOriginal.subfamiliaId);
-        const subfamiliasDestino = subfamilias.filter((item) =>
-          String(item.familiaId || item.familia?.id || "") === String(familiaEquivalente.id));
-        const subfamiliaEquivalente = encontrarEquivalente(subfamiliasDestino, subfamiliaActual);
-        return {
-          lineaId: value,
-          familiaId: String(familiaEquivalente.id),
-          subfamiliaId: subfamiliaEquivalente
-            ? String(subfamiliaEquivalente.id)
-            : (prev.subfamiliaId === "sin-subfamilia" ? "sin-subfamilia" : ""),
-        };
-      }
-
-      if (campo === "familiaId") {
-        const subfamiliaActual = subfamilias.find((item) => String(item.id) === String(prev.subfamiliaId))
-          || subfamilias.find((item) => String(item.id) === rutaOriginal.subfamiliaId);
-        const subfamiliasDestino = subfamilias.filter((item) =>
-          String(item.familiaId || item.familia?.id || "") === String(value));
-        const subfamiliaEquivalente = encontrarEquivalente(subfamiliasDestino, subfamiliaActual);
-        return {
-          ...prev,
-          familiaId: value,
-          subfamiliaId: subfamiliaEquivalente
-            ? String(subfamiliaEquivalente.id)
-            : (prev.subfamiliaId === "sin-subfamilia" ? "sin-subfamilia" : ""),
-        };
+        return { lineaId: value, familiaId: familiaEquivalente ? String(familiaEquivalente.id) : "" };
       }
 
       return { ...prev, [campo]: value };
@@ -650,12 +599,9 @@ export default function ProductoForm({
     if (tipo === "linea") {
       lista = getLista(await obtenerLineasActivas());
       setLineas(lista);
-    } else if (tipo === "familia") {
+    } else {
       lista = getLista(await obtenerFamiliasActivas());
       setFamilias(lista);
-    } else {
-      lista = getLista(await obtenerSubfamiliasActivas());
-      setSubfamilias(lista);
     }
 
     const registro = lista.find((item) => String(item.id) === String(respuestaCreada?.id))
@@ -665,28 +611,15 @@ export default function ProductoForm({
     }
 
     if (tipo === "linea") {
-      setRutaSeleccionada({
-        lineaId: String(registro.id),
-        familiaId: "",
-        subfamiliaId: "",
-      });
-    } else if (tipo === "familia") {
-      setRutaSeleccionada((prev) => ({
-        ...prev,
-        familiaId: String(registro.id),
-        subfamiliaId: "",
-      }));
+      setRutaSeleccionada({ lineaId: String(registro.id), familiaId: "" });
     } else {
-      setRutaSeleccionada((prev) => ({
-        ...prev,
-        subfamiliaId: String(registro.id),
-      }));
+      setRutaSeleccionada((prev) => ({ ...prev, familiaId: String(registro.id) }));
     }
 
     setPreviewReclasificacion(null);
     setCatalogoModal(null);
     setToastType("success");
-    setToastMessage(`${tipo === "linea" ? "Línea" : tipo === "familia" ? "Familia" : "Subfamilia"} creada y seleccionada.`);
+    setToastMessage(`${tipo === "linea" ? "Línea" : "Familia"} creada y seleccionada.`);
   };
 
   const guardarReclasificacion = async () => {
@@ -696,9 +629,6 @@ export default function ProductoForm({
       const respuesta = await aplicarReclasificacion(idProducto, {
         lineaId: Number(rutaSeleccionada.lineaId),
         familiaId: Number(rutaSeleccionada.familiaId),
-        subfamiliaId: rutaSeleccionada.subfamiliaId === "sin-subfamilia"
-          ? null
-          : Number(rutaSeleccionada.subfamiliaId),
         modeloId: Number(formData.modeloId),
         nivelId: Number(formData.nivelId),
         materialId: Number(formData.materialId),
@@ -714,11 +644,6 @@ export default function ProductoForm({
             lineaNombre: lineas.find((item) => String(item.id) === rutaSeleccionada.lineaId)?.nombre,
             familiaId: Number(rutaSeleccionada.familiaId),
             familiaNombre: familias.find((item) => String(item.id) === rutaSeleccionada.familiaId)?.nombre,
-            subfamiliaId: rutaSeleccionada.subfamiliaId === "sin-subfamilia"
-              ? null
-              : Number(rutaSeleccionada.subfamiliaId),
-            subfamiliaNombre: subfamilias.find((item) =>
-              String(item.id) === rutaSeleccionada.subfamiliaId)?.nombre || null,
           }
         : modelo));
       setAtributosOriginales({
@@ -1014,7 +939,7 @@ export default function ProductoForm({
               <div className="col-md-4">
                 <label className="form-label fw-semibold">SKU <span className="text-danger">*</span></label>
                 <input type="text" name="sku" className={inputClass("sku")} value={formData.sku} readOnly placeholder="Se genera con la clasificación" />
-                <small className="text-muted">Se calcula automáticamente con línea, familia, subfamilia, modelo, nivel/tamaño, material y color</small>
+                <small className="text-muted">Se calcula automáticamente con línea, familia, modelo, nivel/tamaño, material y color</small>
               </div>
               <div className="col-md-8">
                 <label className="form-label fw-semibold">Nombre <span className="text-danger">*</span></label>
@@ -1120,7 +1045,7 @@ export default function ProductoForm({
             <div className="row g-3">
               {esEdicion ? (
                 <>
-                  <div className="col-md-4">
+                  <div className="col-md-6">
                     <SearchableSelect
                       label={<>Línea <span className="text-danger">*</span></>}
                       value={rutaSeleccionada.lineaId}
@@ -1148,7 +1073,7 @@ export default function ProductoForm({
                       )}
                     />
                   </div>
-                  <div className="col-md-4">
+                  <div className="col-md-6">
                     <SearchableSelect
                       label={<>Familia <span className="text-danger">*</span></>}
                       value={rutaSeleccionada.familiaId}
@@ -1197,64 +1122,6 @@ export default function ProductoForm({
                           type="button"
                           className="btn btn-link btn-sm p-0 ms-1 align-baseline"
                           onClick={() => setCatalogoModal("familia")}
-                        >
-                          crea una nueva
-                        </button>.
-                      </div>
-                    )}
-                  </div>
-                  <div className="col-md-4">
-                    <SearchableSelect
-                      label={<>Subfamilia <span className="text-danger">*</span></>}
-                      value={rutaSeleccionada.subfamiliaId}
-                      options={[
-                        { id: "sin-subfamilia", codigo: "—", nombre: "Sin subfamilia" },
-                        ...subfamiliasClasificacion,
-                      ]}
-                      onChange={(value) => handleRutaChange("subfamiliaId", String(value || ""))}
-                      disabled={!rutaSeleccionada.familiaId}
-                      placeholder="Seleccionar subfamilia"
-                      searchPlaceholder="Buscar subfamilia..."
-                      className="producto-clasificacion-select"
-                      actionNode={(
-                        <button
-                          type="button"
-                          className="producto-clasificacion-add"
-                          onClick={() => setCatalogoModal("subfamilia")}
-                          disabled={!rutaSeleccionada.familiaId}
-                          aria-label="Crear subfamilia"
-                          title={rutaSeleccionada.familiaId ? "Crear subfamilia" : "Selecciona una familia primero"}
-                        >
-                          <i className="bi bi-plus-lg"></i>
-                        </button>
-                      )}
-                      renderOptionLabel={(subfamilia) => (
-                        <span className="producto-clasificacion-option">
-                          <span className="producto-clasificacion-option-code">{subfamilia.codigo || "SF"}</span>
-                          <span>{subfamilia.nombre}</span>
-                        </span>
-                      )}
-                    />
-                    {rutaSeleccionada.familiaId && !subfamiliasClasificacion.length && (
-                      <div className="small text-warning mt-1">
-                        Esta familia no tiene subfamilias.
-                        <button
-                          type="button"
-                          className="btn btn-link btn-sm p-0 ms-1 align-baseline"
-                          onClick={() => setCatalogoModal("subfamilia")}
-                        >
-                          Crear subfamilia
-                        </button>
-                        <span className="text-muted"> o elige “Sin subfamilia”.</span>
-                      </div>
-                    )}
-                    {rutaSeleccionada.familiaId && subfamiliasClasificacion.length > 0 && !rutaSeleccionada.subfamiliaId && (
-                      <div className="small text-warning mt-1">
-                        La subfamilia anterior no existe aquí. Selecciona una de destino o
-                        <button
-                          type="button"
-                          className="btn btn-link btn-sm p-0 ms-1 align-baseline"
-                          onClick={() => setCatalogoModal("subfamilia")}
                         >
                           crea una nueva
                         </button>.
@@ -1384,7 +1251,7 @@ export default function ProductoForm({
                       <option value="">Seleccionar producto base...</option>
                       {modelos.map((modelo) => (
                         <option key={modelo.id} value={modelo.id}>
-                          {modelo.lineaNombre} / {modelo.familiaNombre} / {modelo.subfamiliaNombre || "Sin subfamilia"} / {modelo.nombre}
+                          {modelo.lineaNombre} / {modelo.familiaNombre} / {modelo.nombre}
                         </option>
                       ))}
                     </select>
