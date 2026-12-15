@@ -1,5 +1,6 @@
 // Lógica del asistente "Nuevo producto": opciones de cada atributo, combinaciones
-// (categoría × material × color) y la solicitud a /productos/creacion-completa.
+// (categoría × material × color, y × modelo y color de cada complemento: paleta, asiento...)
+// y la solicitud a /productos/creacion-completa.
 
 export const MODELO_NUEVO_REF = "modelo-nuevo";
 
@@ -11,47 +12,32 @@ export const getLista = (respuesta) => {
   return [];
 };
 
-/** Ruta legible de un modelo o clasificación: "Línea › Familia › Subfamilia". */
-export const rutaClasificacion = ({ lineaNombre, familiaNombre, subfamiliaNombre } = {}) =>
-  [lineaNombre, familiaNombre, subfamiliaNombre].map(texto).filter(Boolean).join(" › ");
+/** Ruta legible de un modelo o clasificación: "Línea › Familia". */
+export const rutaClasificacion = ({ lineaNombre, familiaNombre } = {}) =>
+  [lineaNombre, familiaNombre].map(texto).filter(Boolean).join(" › ");
 
-export const valorClasificacion = (familiaId, subfamiliaId = "") => `${familiaId || ""}::${subfamiliaId || ""}`;
+export const valorClasificacion = (familiaId) => String(familiaId || "");
 
+// Acepta también el formato anterior "familia::subfamilia" de borradores guardados.
 export const leerClasificacion = (valor = "") => {
-  const [familiaId = "", subfamiliaId = ""] = String(valor || "").split("::");
-  return { familiaId, subfamiliaId };
+  const [familiaId = ""] = String(valor || "").split("::");
+  return { familiaId };
 };
 
-/**
- * Una opción por familia y otra por cada subfamilia, para elegir la clasificación
- * en un solo buscador.
- */
-export const construirOpcionesClasificacion = (familias = [], subfamilias = []) => {
-  const opciones = [];
-  familias.forEach((familia) => {
-    const familiaId = familia.id ?? familia.ref;
-    const base = {
-      familiaId,
-      familiaNombre: familia.nombre,
-      lineaNombre: familia.lineaNombre || familia.linea?.nombre || "",
-      pendiente: Boolean(familia._pending)
-    };
-    opciones.push({ ...base, value: valorClasificacion(familiaId), subfamiliaId: "", subfamiliaNombre: "" });
-    subfamilias
-      .filter((subfamilia) => String(subfamilia.familiaId ?? subfamilia.familiaRef ?? subfamilia.familia?.id ?? "") === String(familiaId))
-      .forEach((subfamilia) => {
-        const subfamiliaId = subfamilia.id ?? subfamilia.ref;
-        opciones.push({
-          ...base,
-          value: valorClasificacion(familiaId, subfamiliaId),
-          subfamiliaId,
-          subfamiliaNombre: subfamilia.nombre,
-          pendiente: base.pendiente || Boolean(subfamilia._pending)
-        });
-      });
-  });
-  return opciones.sort((a, b) => rutaClasificacion(a).localeCompare(rutaClasificacion(b), "es"));
-};
+/** Una opción por familia, con su línea, para elegir la clasificación en un solo buscador. */
+export const construirOpcionesClasificacion = (familias = []) =>
+  familias
+    .map((familia) => {
+      const familiaId = familia.id ?? familia.ref;
+      return {
+        value: valorClasificacion(familiaId),
+        familiaId,
+        familiaNombre: familia.nombre,
+        lineaNombre: familia.lineaNombre || familia.linea?.nombre || "",
+        pendiente: Boolean(familia._pending)
+      };
+    })
+    .sort((a, b) => rutaClasificacion(a).localeCompare(rutaClasificacion(b), "es"));
 
 /**
  * Categorías que se pueden elegir. En un modelo existente primero van las que ya tiene
@@ -84,37 +70,94 @@ export const construirOpcionesCatalogo = (prefijo, items = [], borradores = []) 
   ...borradores.map((borrador) => ({ ...borrador, key: borrador.ref, id: null, pendiente: true, borrador }))
 ];
 
-export const claveCombinacion = (categoria, material, color) => `${categoria.key}|${material.key}|${color.key}`;
+export const claveCombinacion = (categoria, material, color, complementos = []) =>
+  [categoria.key, material.key, color.key, ...complementos.map(({ modelo, color: colorComplemento }) => `${modelo.key}:${colorComplemento.key}`)].join("|");
 
-const nombreProducto = (modeloNombre, categoria, material, color) =>
-  [modeloNombre || "Modelo", categoria?.nombre, material?.nombre, color?.nombre]
+/** Texto de un complemento para nombres y listas: "PALETA GOTA FORMAICA NATURAL". */
+export const textoComplemento = ({ tipo, modelo, color }) => {
+  const nombreModelo = texto(modelo?.nombre);
+  const nombreTipo = texto(tipo?.nombre);
+  // Si el modelo ya empieza con el tipo ("PALETA GOTA") no se repite.
+  const conTipo = nombreModelo.toUpperCase().startsWith(nombreTipo.toUpperCase()) ? nombreModelo : `${nombreTipo} ${nombreModelo}`;
+  return `${conTipo} ${texto(color?.nombre)}`.trim();
+};
+
+const nombreProducto = (modeloNombre, categoria, material, color, complementos = []) =>
+  [modeloNombre || "Modelo", categoria?.nombre, material?.nombre, color?.nombre, ...complementos.map(textoComplemento)]
     .map(texto)
     .filter(Boolean)
     .join(" ")
     .replace(/\s+/g, " ")
     .toLocaleUpperCase("es-MX");
 
+// El servidor manda id_nivel, id_material...; se aceptan también los nombres en camelCase.
+const idDe = (producto, camel, snake) => producto?.[snake] ?? producto?.[camel] ?? "";
+const firmaComplementos = (pares) => pares.map(([complemento, color]) => `${complemento}:${color}`).sort().join(",");
+const firmaProducto = (producto) => [
+  idDe(producto, "nivelId", "id_nivel"),
+  idDe(producto, "materialId", "id_material"),
+  idDe(producto, "colorId", "id_color"),
+  firmaComplementos((producto?.complementos || []).map((item) => [item.complementoId, item.colorId]))
+].join("|");
+
+/** Complementos que ya usan los productos del modelo, agrupados por tipo: { tipoId: { modelos, colores } }. */
+export const complementosDeProductos = (productos = []) => {
+  const porTipo = {};
+  productos.forEach((producto) => (producto?.complementos || []).forEach((item) => {
+    const grupo = porTipo[item.tipoId] || (porTipo[item.tipoId] = { modelos: new Set(), colores: new Set() });
+    grupo.modelos.add(item.complementoId);
+    grupo.colores.add(item.colorId);
+  }));
+  return Object.fromEntries(Object.entries(porTipo).map(([tipoId, grupo]) => [tipoId, {
+    modelos: [...grupo.modelos],
+    colores: [...grupo.colores]
+  }]));
+};
+
+export const materialDeProducto = (producto) => idDe(producto, "materialId", "id_material");
+
 /**
- * Todas las combinaciones de lo seleccionado. Las que el modelo ya tiene se marcan
+ * Todas las combinaciones de lo seleccionado. Cada grupo de complemento ({ tipo, modelos, colores })
+ * multiplica las combinaciones por sus modelos × colores. Las que el modelo ya tiene se marcan
  * como existentes para no duplicarlas.
  */
-export const construirCombinaciones = ({ categorias = [], materiales = [], colores = [], productosExistentes = [], modeloNombre = "" }) => {
-  const existentes = new Set(
-    productosExistentes.map((producto) => `${producto.nivelId}|${producto.materialId}|${producto.colorId}`)
+export const construirCombinaciones = ({
+  categorias = [],
+  materiales = [],
+  colores = [],
+  gruposComplemento = [],
+  productosExistentes = [],
+  modeloNombre = ""
+}) => {
+  const existentes = new Set(productosExistentes.map(firmaProducto));
+  // Producto cartesiano de los complementos: [[paleta1, asiento1], [paleta1, asiento2], ...].
+  const opcionesComplementos = gruposComplemento.reduce(
+    (acumulado, { tipo, modelos, colores: coloresComplemento }) => acumulado.flatMap((previos) =>
+      modelos.flatMap((modelo) => coloresComplemento.map((colorComplemento) => [...previos, { tipo, modelo, color: colorComplemento }]))),
+    [[]]
   );
   const combinaciones = [];
   categorias.forEach((categoria) => {
     materiales.forEach((material) => {
       colores.forEach((color) => {
-        const existe = Boolean(categoria.nivelId && material.id && color.id)
-          && existentes.has(`${categoria.nivelId}|${material.id}|${color.id}`);
-        combinaciones.push({
-          key: claveCombinacion(categoria, material, color),
-          categoria,
-          material,
-          color,
-          nombre: nombreProducto(modeloNombre, categoria, material, color),
-          existe
+        opcionesComplementos.forEach((complementos) => {
+          const conIds = Boolean(categoria.nivelId && material.id && color.id)
+            && complementos.every((item) => item.modelo.id && item.color.id);
+          const firma = [
+            categoria.nivelId,
+            material.id,
+            color.id,
+            firmaComplementos(complementos.map((item) => [item.modelo.id, item.color.id]))
+          ].join("|");
+          combinaciones.push({
+            key: claveCombinacion(categoria, material, color, complementos),
+            categoria,
+            material,
+            color,
+            complementos,
+            nombre: nombreProducto(modeloNombre, categoria, material, color, complementos),
+            existe: conIds && existentes.has(firma)
+          });
         });
       });
     });
@@ -142,16 +185,21 @@ export const construirSolicitud = ({
   }
 
   const esNuevo = modo === "nuevo";
-  const { familiaId, subfamiliaId } = leerClasificacion(modeloNuevo.clasificacion);
+  const { familiaId } = leerClasificacion(modeloNuevo.clasificacion);
   const esRef = (valor) => String(valor || "").startsWith("draft-");
 
   const categoriasUsadas = new Map();
   const materialesUsados = new Map();
   const coloresUsados = new Map();
-  seleccionadas.forEach(({ categoria, material, color }) => {
+  const complementosUsados = new Map();
+  seleccionadas.forEach(({ categoria, material, color, complementos = [] }) => {
     categoriasUsadas.set(categoria.key, categoria);
     materialesUsados.set(material.key, material);
     coloresUsados.set(color.key, color);
+    complementos.forEach((item) => {
+      complementosUsados.set(item.modelo.key, item.modelo);
+      coloresUsados.set(item.color.key, item.color);
+    });
   });
 
   const categoriaBorrador = (categoria) => ({
@@ -162,11 +210,7 @@ export const construirSolicitud = ({
     activo: true
   });
 
-  const familiaBorradores = (borradores.familias || []).filter((item) =>
-    item.ref === familiaId
-    || (borradores.subfamilias || []).some((sub) => sub.ref === subfamiliaId && sub.familiaRef === item.ref)
-  );
-  const subfamiliaBorradores = (borradores.subfamilias || []).filter((item) => item.ref === subfamiliaId);
+  const familiaBorradores = (borradores.familias || []).filter((item) => item.ref === familiaId);
   const lineaBorradores = (borradores.lineas || []).filter((linea) =>
     familiaBorradores.some((familia) => familia.lineaRef === linea.ref)
   );
@@ -187,16 +231,6 @@ export const construirSolicitud = ({
           lineaRef: item.lineaRef || undefined
         }))
       : [],
-    subfamilias: esNuevo
-      ? subfamiliaBorradores.map((item) => ({
-          ref: item.ref,
-          codigo: item.codigo,
-          nombre: item.nombre,
-          descripcion: item.descripcion,
-          familiaId: item.familiaId || undefined,
-          familiaRef: item.familiaRef || undefined
-        }))
-      : [],
     modelo: esNuevo
       ? {
           ref: MODELO_NUEVO_REF,
@@ -206,8 +240,6 @@ export const construirSolicitud = ({
           activo: true,
           familiaId: esRef(familiaId) ? undefined : Number(familiaId),
           familiaRef: esRef(familiaId) ? familiaId : undefined,
-          subfamiliaId: !subfamiliaId || esRef(subfamiliaId) ? undefined : Number(subfamiliaId),
-          subfamiliaRef: esRef(subfamiliaId) ? subfamiliaId : undefined,
           insumos: [],
           operaciones: [],
           categorias: [...categoriasUsadas.values()].map(categoriaBorrador)
@@ -224,7 +256,16 @@ export const construirSolicitud = ({
     colores: [...coloresUsados.values()]
       .filter((color) => color.pendiente)
       .map(({ borrador }) => ({ ref: borrador.ref, codigo: borrador.codigo, nombre: borrador.nombre, descripcion: borrador.descripcion, hex: borrador.hex })),
-    variantes: seleccionadas.map(({ key, categoria, material, color, nombre }) => {
+    complementos: [...complementosUsados.values()]
+      .filter((complemento) => complemento.pendiente)
+      .map(({ borrador }) => ({
+        ref: borrador.ref,
+        tipoId: Number(borrador.tipoId),
+        codigo: borrador.codigo || undefined,
+        nombre: borrador.nombre,
+        descripcion: borrador.descripcion || undefined
+      })),
+    variantes: seleccionadas.map(({ key, categoria, material, color, complementos = [], nombre }) => {
       const materialRef = idOReferencia(material);
       const colorRef = idOReferencia(color);
       return {
@@ -240,7 +281,17 @@ export const construirSolicitud = ({
         materialId: materialRef.id,
         materialRef: materialRef.ref,
         colorId: colorRef.id,
-        colorRef: colorRef.ref
+        colorRef: colorRef.ref,
+        complementos: complementos.map((item) => {
+          const modeloRef = idOReferencia(item.modelo);
+          const colorComplementoRef = idOReferencia(item.color);
+          return {
+            complementoId: modeloRef.id,
+            complementoRef: modeloRef.ref,
+            colorId: colorComplementoRef.id,
+            colorRef: colorComplementoRef.ref
+          };
+        })
       };
     })
   };

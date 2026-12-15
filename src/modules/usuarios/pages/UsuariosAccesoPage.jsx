@@ -5,7 +5,6 @@ import useDebouncedValue from "../../../hooks/useDebouncedValue.js";
 import usePersistedState from "../../../hooks/usePersistedState.js";
 import { getInitialPaginationPage, usePersistedPagination } from "../../../hooks/usePersistedPagination.js";
 import {
-  createInvitation,
   createRole,
   deactivateAccessUser,
   getAccessUsers,
@@ -25,6 +24,7 @@ import {
   togglePermissionWithDependencies
 } from "../utils/accessPermissions";
 
+import InvitacionesPanel from "../components/InvitacionesPanel.jsx";
 import "./UsuariosAccesoPage.css";
 import { FiltroBusqueda } from "../../../components/ui/FiltrosBarra.jsx";
 import useFilasPorPantalla, { paginaEquivalente } from "../../../hooks/useFilasPorPantalla.js";
@@ -43,16 +43,6 @@ const PAGE_INFO_USERS_DEFAULT = {
   size: PAGE_SIZE_USERS,
   totalElements: 0,
   totalPages: 0
-};
-
-const initialInvitation = {
-  email: "",
-  nombre: "",
-  apellidoPaterno: "",
-  apellidoMaterno: "",
-  telefono: "",
-  puesto: "",
-  rol: ""
 };
 
 const initialRole = {
@@ -100,12 +90,10 @@ export default function UsuariosAccesoPage() {
   const [rolesCatalogo, setRolesCatalogo] = useState([]);
   const [permisos, setPermisos] = useState([]);
   const [usuarios, setUsuarios] = useState([]);
-  const [invitacion, setInvitacion] = useState(initialInvitation);
   const [nuevoRol, setNuevoRol] = useState(initialRole);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-  const [tokenGenerado, setTokenGenerado] = useState("");
   const [busquedaRoles, setBusquedaRoles] = usePersistedState("usuarios-roles:busqueda", "");
   const busquedaRolesDebounced = useDebouncedValue(busquedaRoles, 350);
   const [pageRoles, setPageRoles] = useState(() => getInitialPaginationPage("usuarios-roles"));
@@ -260,22 +248,6 @@ export default function UsuariosAccesoPage() {
 
   const toggleValue = (values = [], value) => {
     return values.includes(value) ? values.filter((item) => item !== value) : [...values, value];
-  };
-
-  const handleCrearInvitacion = async (event) => {
-    event.preventDefault();
-    setLoading(true);
-
-    try {
-      const response = await createInvitation(invitacion);
-      setTokenGenerado(response?.token || "");
-      setInvitacion(initialInvitation);
-      showSuccess("Invitacion creada. Comparte el token con la persona invitada.");
-    } catch (err) {
-      showError(err, "No se pudo crear la invitacion.");
-    } finally {
-      setLoading(false);
-    }
   };
 
   const handleDesactivarUsuario = async (usuario) => {
@@ -999,76 +971,8 @@ export default function UsuariosAccesoPage() {
             </div>
           )}
 
-          {activeTab === "invitaciones" && (
-            <div className="row justify-content-center">
-              <div className="col-12 col-xl-9">
-                <form onSubmit={handleCrearInvitacion} className="d-grid gap-3">
-                  <div className="row g-3">
-                    {[
-                      ["nombre", "Nombre", "Nombre(s)", "text"],
-                      ["apellidoPaterno", "Apellido paterno", "Apellido paterno", "text"],
-                      ["apellidoMaterno", "Apellido materno", "Apellido materno", "text"],
-                      ["telefono", "Telefono", "10 digitos", "tel"],
-                      ["email", "Correo", "correo@empresa.com", "email"],
-                      ["puesto", "Puesto", "Ej. Jefe de Almacen", "text"]
-                    ].map(([name, label, placeholder, type]) => (
-                      <div className="col-12 col-md-6" key={name}>
-                        <label className="form-label">{label}</label>
-                        <input
-                          type={type}
-                          name={name}
-                          className="form-control"
-                          value={invitacion[name]}
-                          onChange={(event) => setInvitacion((prev) => ({ ...prev, [name]: event.target.value }))}
-                          placeholder={placeholder}
-                          required={name !== "apellidoMaterno"}
-                        />
-                      </div>
-                    ))}
-
-                    <div className="col-12 col-md-6">
-                      <label className="form-label">Rol</label>
-                      <select
-                        name="rol"
-                        className="form-select"
-                        value={invitacion.rol}
-                        onChange={(event) => setInvitacion((prev) => ({ ...prev, rol: event.target.value }))}
-                        required
-                      >
-                        <option value="">Selecciona un rol</option>
-                        {roles.filter((rol) => rol !== "ADMIN" && rol !== "EMPLOYEE").map((rol) => (
-                          <option key={rol} value={rol}>
-                            {rol}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-
-                  <div className="d-flex justify-content-end">
-                    <button type="submit" className="btn btn-success px-4" disabled={loading}>
-                      {loading ? "Generando..." : "Generar invitacion"}
-                    </button>
-                  </div>
-                </form>
-
-                {tokenGenerado && (
-                  <div className="alert alert-info mt-4 mb-0">
-                    <div className="fw-semibold mb-1">Token generado</div>
-                    <div className="d-flex flex-wrap gap-2 align-items-center">
-                      <code className="flex-grow-1">{tokenGenerado}</code>
-                      <button
-                        type="button"
-                        className="btn btn-outline-success btn-sm"
-                        onClick={() => navigator.clipboard.writeText(tokenGenerado)}
-                      >
-                        Copiar
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
+          {activeTab === "invitaciones" && canCreateInvitations && (
+            <InvitacionesPanel roles={roles} onSuccess={showSuccess} onError={showError} />
           )}
         </div>
       </div>

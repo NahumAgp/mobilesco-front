@@ -24,3 +24,4 @@ export const registrarAvanceProduccion = (id, partidaId, data) => request(`${API
 export const listarTrabajoMiArea = () => request(`${API_PATHS.ORDENES_PRODUCCION}/mi-area`);
 export const registrarAvancesMiArea = (data) => request(`${API_PATHS.ORDENES_PRODUCCION}/mi-area/avances`, { method: "POST", body: JSON.stringify(data) });
 export const obtenerResumenMiArea = () => request(`${API_PATHS.ORDENES_PRODUCCION}/mi-area/resumen`);
+export const listarTrabajadoresMiArea = () => request(`${API_PATHS.ORDENES_PRODUCCION}/mi-area/trabajadores`);

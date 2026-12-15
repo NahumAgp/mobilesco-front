@@ -8,7 +8,7 @@ Guías para preparar catálogos, crear y mantener productos, completar su estruc
 Para crear un producto, sigue esta secuencia:
 
 1. Crea o identifica la [línea](#lineas-de-producto) donde irá. La línea se administra desde su propia pantalla.
-2. En **Nuevo producto**, selecciona un modelo existente o crea uno. El asistente permite agregar la familia y subfamilia que falten.
+2. En **Nuevo producto**, selecciona un modelo existente o crea uno. El asistente permite agregar la familia que falte.
 3. Selecciona al menos un nivel/tamaño, material y color. Revisa las combinaciones, agrega imágenes si las tienes y confirma el alta en [Crear productos](#crear-productos).
 4. Abre la ficha del [modelo](#modelos) o de cada [producto](#productos) para comprobar los registros creados.
 
@@ -23,8 +23,7 @@ Cada alta tiene una función distinta. Prepara sólo los datos que necesitas y l
 | --- | --- | --- |
 | [Línea](#lineas-de-producto) | Agrupa familias del catálogo | Ningún otro catálogo |
 | [Familia](#familias) | Clasifica modelos | Una línea |
-| [Subfamilia](#subfamilias) | Divide una familia, si hace falta | Una familia; es opcional |
-| [Modelo](#modelos) | Identifica el mueble base | Una familia; puede tener subfamilia |
+| [Modelo](#modelos) | Identifica el mueble base | Una familia |
 | [Nivel/Tamaño](#niveles-y-tamanos) | Distingue versiones del modelo | Un modelo |
 | [Material](#materiales) | Distingue el acabado o material de la variante | Ninguno; se comparte entre modelos |
 | [Color](#colores) | Distingue el tono de la variante | Ninguno; se comparte entre modelos |
@@ -69,32 +68,11 @@ Agrupan modelos dentro de una línea.
 
 ### Editar, desactivar o eliminar
 
-1. Abre la familia desde el listado y revisa sus subfamilias y modelos en la parte inferior.
+1. Abre la familia desde el listado y revisa sus modelos en la parte inferior.
 2. Corrige los datos o apaga **Activo** y pulsa **Guardar**.
-3. Para borrarla, pulsa **Eliminar** y confirma. El sistema lo impide si tiene modelos asociados. Revisa también sus subfamilias antes de intentar retirarla.
+3. Para borrarla, pulsa **Eliminar** y confirma. El sistema lo impide si tiene modelos asociados.
 
 ![Edición de una familia con sus relaciones y la acción Eliminar](imagenes/catalogo-familia-editar.webp)
-
-## Subfamilias
-<!-- ruta: /subfamilias | permiso: VIEW_SUBFAMILIES | icono: bi-diagram-2 -->
-
-Son una división opcional dentro de una familia.
-
-### Dar de alta una subfamilia
-
-1. Crea primero la [familia](#familias). En **Subfamilias**, pulsa **Nueva subfamilia**.
-2. Selecciona la **Familia** y escribe el **Nombre**. Revisa el código generado; la descripción es opcional.
-3. Deja **Activo** encendido y pulsa **Guardar**. Si el modelo no necesita este nivel de clasificación, puedes omitir la subfamilia.
-
-![Alta individual de la subfamilia Comedor en la familia Sillas](imagenes/catalogo-subfamilia-alta.webp)
-
-### Editar, desactivar o eliminar
-
-1. Abre la subfamilia desde el listado. Revisa los modelos asignados y los de la familia que aún no tienen subfamilia.
-2. Corrige los datos o apaga **Activo** y pulsa **Guardar**.
-3. Para borrarla, pulsa **Eliminar** y confirma. La eliminación se bloquea cuando hay modelos asociados.
-
-![Edición de una subfamilia con sus modelos y la acción Eliminar](imagenes/catalogo-subfamilia-editar.webp)
 
 ## Materiales
 <!-- ruta: /materiales | permiso: VIEW_MATERIALS | icono: bi-layers -->
@@ -139,7 +117,7 @@ Son los materiales que distinguen una variante de otra. No son existencias de al
 ## Modelos
 <!-- ruta: /modelos | permiso: VIEW_MODELS | icono: bi-badge-3d -->
 
-El modelo es la ficha base de un mueble. Pertenece a una familia y puede pertenecer a una subfamilia; de él salen las variantes. Cada modelo conserva sus propios niveles/tamaños, materiales e imagen principal.
+El modelo es la ficha base de un mueble. Pertenece a una familia; de él salen las variantes. Cada modelo conserva sus propios niveles/tamaños, materiales e imagen principal.
 
 ![Listado de modelos con filtros, estado y acciones](imagenes/productos-modelos-listado.webp)
 
@@ -183,10 +161,10 @@ Para dar de alta productos, sigue la guía visual [Crear productos](#crear-produ
 ### Corregir un producto
 
 1. En **Productos**, pulsa la fila o **Editar** para abrir la ficha.
-2. En **Información Básica**, corrige los datos y pulsa **Guardar información**. En **Clasificación**, revisa línea, familia, subfamilia y atributos antes de pulsar **Guardar clasificación**.
+2. En **Información Básica**, corrige los datos y pulsa **Guardar información**. En **Clasificación**, revisa línea, familia y atributos antes de pulsar **Guardar clasificación**.
 3. En **Imágenes**, agrega, ordena o retira fotos y pulsa **Guardar imágenes**. Si cambias la clasificación, comprueba el SKU resultante.
 
-**Validar códigos** revisa los SKU del catálogo. Úsalo si hay códigos duplicados o inválidos.
+**Validar códigos** revisa los SKU del catálogo. Úsalo si hay códigos duplicados o inválidos. Los SKU creados antes de quitar las subfamilias conservan su letra (por ejemplo EPSCP-01-P-NE) y se toman como correctos.
 
 ### Desactivar o reactivar un producto
 
@@ -199,7 +177,7 @@ El asistente crea una variante por cada combinación de nivel/tamaño, material 
 
 ### Define el modelo
 
-En **Productos**, pulsa **Nuevo Producto**. Elige **Modelo nuevo** para escribir su nombre y clasificación, o **Agregar a un modelo existente** para sumar variantes a uno que ya está guardado. La descripción corta es opcional. Si falta la familia o subfamilia, créala desde los enlaces de esta pantalla.
+En **Productos**, pulsa **Nuevo Producto**. Elige **Modelo nuevo** para escribir su nombre y clasificación, o **Agregar a un modelo existente** para sumar variantes a uno que ya está guardado. La descripción corta es opcional. Si falta la familia, créala desde los enlaces de esta pantalla.
 
 ![Paso Modelo: nombre Silla Arpa y clasificación Hogar › Sillas](imagenes/productos-crear-modelo.webp)
 

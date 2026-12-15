@@ -63,7 +63,7 @@ const cargarCatalogoYFamiliasActivas = async (parametros) => {
 };
 
 const cargarProductosFamiliaCatalogo = async (familia) => {
-  const modelos = getLista(await obtenerModelosCatalogoPublico({ familiaId: familia.id }));
+  const modelos = getLista(await obtenerModelosCatalogoPublico({ familiaId: familia.id, incluirSinImagen: true }));
   const fichas = await Promise.all(modelos
     .filter((modelo) => modelo.modeloId != null)
     .map((modelo) => obtenerFichaCatalogoPublico(modelo.modeloId)));
@@ -83,8 +83,6 @@ const cargarProductosFamiliaCatalogo = async (familia) => {
       familiaId: ficha.familiaId,
       familiaNombre: ficha.familiaNombre || familia.nombre,
       lineaNombre: familia.lineaNombre,
-      subfamiliaId: ficha.subfamiliaId,
-      subfamiliaNombre: ficha.subfamiliaNombre,
       colorId: variante.colorId,
       colorNombre: variante.colorNombre,
       colorHex: variante.colorHex,
@@ -225,7 +223,6 @@ const getModeloInfo = (productos) => {
     titulo: modelo || base?.nombre || "Modelo",
     modelo: modelo || "Sin modelo",
     familia: getTexto(base?.familiaNombre, base?.familia?.nombre, base?.modelo?.familia?.nombre),
-    subfamilia: getSubfamiliaNombre(base),
     linea: getTexto(base?.lineaNombre, base?.linea?.nombre, base?.modelo?.familia?.linea?.nombre)
   };
 };
@@ -333,6 +330,14 @@ const getImagenPrincipalModelo = (productos) => {
 
 const getImagenModelo = (productos) => getImagenPrincipalModelo(productos)
   || getImagenesProducto(productos[0] || {})[0] || null;
+
+const getColorKey = (producto) => listarColoresModelo([producto])[0]?.key;
+
+// Variante del modelo con ese color, de preferencia una que tenga foto.
+const getProductoDelColor = (modelo, colorKey) => {
+  const delColor = modelo.productos.filter((producto) => getColorKey(producto) === colorKey);
+  return delColor.find((producto) => getImagenesProducto(producto).length) || delColor[0] || null;
+};
 
 const construirModelos = (productos) => {
   const mapa = new Map();
@@ -660,6 +665,7 @@ function CatalogoFamiliasPage() {
   const [mensajePdf, setMensajePdf] = useState("");
   const [vistaPrevia, setVistaPrevia] = useState(null);
   const [modeloParaAgregar, setModeloParaAgregar] = useState(null);
+  const [colorPorModelo, setColorPorModelo] = useState({});
   const [resultadosBusqueda, setResultadosBusqueda] = useState([]);
   const [buscandoCatalogo, setBuscandoCatalogo] = useState(false);
   const [busquedaAbierta, setBusquedaAbierta] = useState(false);
@@ -909,30 +915,36 @@ function CatalogoFamiliasPage() {
           <div className="producto-catalogo-empty">Esta familia no existe en el catálogo.</div>}
         {!cargandoPagina && !error && paginaActual && <>
           {subfamilias.map((subfamilia) => <section key={subfamilia.key} className="producto-catalogo-subfamily-section">
-            {subfamilia.nombre && <div className="producto-catalogo-subfamily-heading">
-              <div><span>SUBFAMILIA</span><h3>{subfamilia.nombre}</h3></div>
-              <small>{subfamilia.modelos.length} modelos</small>
-            </div>}
             <div className="producto-catalogo-model-grid">
               {subfamilia.modelos.map((modelo) => {
-                const productoCarrito = modelo.productos[0];
+                const colorElegido = colorPorModelo[modelo.key];
+                const productoCarrito = (colorElegido && getProductoDelColor(modelo, colorElegido)) || modelo.productos[0];
                 const imagenTarjeta = getImagenesProducto(productoCarrito)[0] || modelo.imagen;
                 const productoIdCarrito = getProductoId(productoCarrito);
                 const agregando = validandoIds.has(String(productoIdCarrito));
+                const abrirProducto = () => productoIdCarrito && navigate(`/productos/catalogo/${productoIdCarrito}`);
                 return <article key={modelo.key} className="producto-catalogo-model-card">
-                <div className="producto-catalogo-model-card-image">
+                <button type="button" className="producto-catalogo-model-card-image" onClick={abrirProducto}
+                  disabled={!productoIdCarrito} aria-label={`Ver ${modelo.modelo}`} title="Ver producto">
                   {imagenTarjeta?.url ? <img src={imagenTarjeta.url} alt={modelo.modelo} loading="lazy" /> : <i className="bi bi-image" aria-hidden="true"></i>}
-                </div>
+                  <span className="producto-catalogo-model-card-ver" aria-hidden="true"><i className="bi bi-zoom-in"></i> Ver producto</span>
+                </button>
                 <div className="producto-catalogo-model-card-info">
-                  <h4>{modelo.modelo}</h4>
+                  <h4><button type="button" className="producto-catalogo-model-card-title" onClick={abrirProducto}
+                    disabled={!productoIdCarrito}>{modelo.modelo}</button></h4>
                   <div className="producto-catalogo-model-options" aria-label={`Variantes disponibles de ${modelo.modelo}`}>
                     <div className="producto-catalogo-model-option">
                       <span className="producto-catalogo-model-option-label">Colores</span>
                       <div className="producto-catalogo-model-option-values producto-catalogo-model-color-values">
-                        {modelo.colores.map((color) => <span className="producto-catalogo-model-color" key={color.key}
-                          title={color.nombre} aria-label={color.nombre}>
-                          <i aria-hidden="true" style={{ backgroundColor: color.hex }}></i>
-                        </span>)}
+                        {modelo.colores.map((color) => {
+                          const elegido = getColorKey(productoCarrito) === color.key;
+                          return <button type="button" key={color.key}
+                            className={`producto-catalogo-model-color${elegido ? " is-active" : ""}`}
+                            title={color.nombre} aria-label={`Ver en ${color.nombre}`} aria-pressed={elegido}
+                            onClick={() => setColorPorModelo((actual) => ({ ...actual, [modelo.key]: color.key }))}>
+                            <i aria-hidden="true" style={{ backgroundColor: color.hex }}></i>
+                          </button>;
+                        })}
                       </div>
                     </div>
                     <div className="producto-catalogo-model-option">
@@ -944,7 +956,7 @@ function CatalogoFamiliasPage() {
                   </div>
                   {puedeCotizar && <button type="button" className="producto-catalogo-add-cart"
                     disabled={!productoCarrito?.activo || !productoIdCarrito || agregando}
-                    onClick={() => setModeloParaAgregar(modelo)}>
+                    onClick={() => setModeloParaAgregar({ ...modelo, productoInicial: productoCarrito })}>
                     <i className={`bi ${agregando ? "bi-hourglass-split" : "bi-bag-plus"}`} aria-hidden="true"></i>
                     {agregando ? "Validando costos..." : "Agregar"}
                   </button>}
@@ -976,7 +988,7 @@ function CatalogoFamiliasPage() {
       {puedeCotizar && modeloParaAgregar && <CatalogoAgregarModal
         key={modeloParaAgregar.key}
         modelo={modeloParaAgregar}
-        initialProduct={modeloParaAgregar.productos[0]}
+        initialProduct={modeloParaAgregar.productoInicial || modeloParaAgregar.productos[0]}
         onClose={() => setModeloParaAgregar(null)}
         onAdd={agregar}
         validandoIds={validandoIds}
@@ -1099,7 +1111,6 @@ function ProductoCatalogoDetalle() {
   const productosFamilia = useMemo(() => familiaActual?.productos || [], [familiaActual]);
   const modelosFamilia = useMemo(() => construirModelos(productosFamilia), [productosFamilia]);
   const subfamilias = useMemo(() => familiaActual?.subfamilias || [], [familiaActual]);
-  const totalSubfamilias = subfamilias.filter((subfamilia) => subfamilia.nombre).length;
 
   useEffect(() => {
     if (!subfamilias.length) {
@@ -1155,9 +1166,12 @@ function ProductoCatalogoDetalle() {
     "color"
   );
 
+  // Primero las fotos de la variante elegida (cambian al elegir otro color); la del modelo va al final.
   const imagenes = useMemo(() => {
+    const lista = getImagenesProducto(productoSeleccionado || {});
     const principal = getImagenPrincipalModelo(productosDelModelo);
-    return principal ? [principal] : getImagenesProducto(productoSeleccionado || {});
+    if (principal && !lista.some((imagen) => imagen.url === principal.url)) lista.push(principal);
+    return lista;
   }, [productoSeleccionado, productosDelModelo]);
   const imagenActual = imagenes[imagenSeleccionada] || imagenes[0] || null;
 
@@ -1168,17 +1182,6 @@ function ProductoCatalogoDetalle() {
   const cambiarProducto = (producto) => {
     const productoId = getProductoId(producto);
     if (productoId) navigate(`/productos/catalogo/${productoId}`);
-  };
-
-  const cambiarSubfamilia = (subfamilia) => {
-    setSubfamiliaSeleccionada(subfamilia.key);
-    const primerProducto = subfamilia.modelos[0]?.productos?.[0] || subfamilia.productos[0];
-    if (primerProducto) cambiarProducto(primerProducto);
-  };
-
-  const cambiarSubfamiliaPorKey = (key) => {
-    const subfamilia = subfamilias.find((item) => item.key === key);
-    if (subfamilia) cambiarSubfamilia(subfamilia);
   };
 
   const cambiarModeloPorKey = (key) => {
@@ -1254,7 +1257,7 @@ function ProductoCatalogoDetalle() {
           />
         </div>
         <div className="producto-catalogo-count">
-          {familias.length} familias{totalSubfamilias > 0 ? ` / ${totalSubfamilias} subfamilias` : ""} / {modelos.length} modelos / {productosSubfamilia.length} productos
+          {familias.length} familias / {modelos.length} modelos / {productosSubfamilia.length} productos
         </div>
       </section>
 
@@ -1321,21 +1324,6 @@ function ProductoCatalogoDetalle() {
             </div>
 
             <div className="producto-catalogo-nav-selectors">
-              {subfamilias.length > 1 && <div className="producto-catalogo-nav-field">
-                <label htmlFor="catalogo-subfamilia">Subfamilia</label>
-                <select
-                  id="catalogo-subfamilia"
-                  value={subfamiliaSeleccionada}
-                  onChange={(event) => cambiarSubfamiliaPorKey(event.target.value)}
-                >
-                  {subfamilias.map((subfamilia) => (
-                    <option key={subfamilia.key} value={subfamilia.key}>
-                      {subfamilia.nombre || "Otros modelos"}
-                    </option>
-                  ))}
-                </select>
-              </div>}
-
               <div className="producto-catalogo-nav-field">
                 <label htmlFor="catalogo-modelo">Modelo</label>
                 <select id="catalogo-modelo" value={modeloSeleccionadoKey} onChange={(event) => cambiarModeloPorKey(event.target.value)}>
@@ -1353,10 +1341,6 @@ function ProductoCatalogoDetalle() {
                 <span>Familias</span>
                 <strong>{familias.length}</strong>
               </div>
-              {totalSubfamilias > 0 && <div>
-                <span>Subfamilias</span>
-                <strong>{totalSubfamilias}</strong>
-              </div>}
               <div>
                 <span>Modelos</span>
                 <strong>{modelos.length}</strong>
@@ -1382,7 +1366,7 @@ function ProductoCatalogoDetalle() {
                 <span>Modelo</span>
                 <strong>{modeloSeleccionado?.modelo || "-"}</strong>
                 <small>
-                  {[modeloSeleccionado?.linea, modeloSeleccionado?.familia, modeloSeleccionado?.subfamilia].filter(Boolean).join(" - ") || "Sin clasificacion"}
+                  {[modeloSeleccionado?.linea, modeloSeleccionado?.familia].filter(Boolean).join(" - ") || "Sin clasificacion"}
                 </small>
               </div>
               <div className="producto-catalogo-model-stats">
@@ -1468,10 +1452,6 @@ function ProductoCatalogoDetalle() {
                 <div>
                   <span>Familia</span>
                   <strong>{modeloSeleccionado?.familia || "-"}</strong>
-                </div>
-                <div>
-                  <span>Subfamilia</span>
-                  <strong>{modeloSeleccionado?.subfamilia || "-"}</strong>
                 </div>
                 <div>
                   <span>Modelo</span>

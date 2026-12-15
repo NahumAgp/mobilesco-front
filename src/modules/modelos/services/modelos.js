@@ -105,13 +105,10 @@ export function sincronizarOperacionesVariantes(modeloId, nivelId, operaciones) 
   });
 }
 
-export function obtenerCodigoSugerido(nombre, familiaId, subfamiliaId) {
+export function obtenerCodigoSugerido(nombre, familiaId) {
   const params = new URLSearchParams({ nombre });
   if (familiaId !== undefined && familiaId !== null && familiaId !== "") {
     params.set("familiaId", String(familiaId));
-  }
-  if (subfamiliaId !== undefined && subfamiliaId !== null && subfamiliaId !== "") {
-    params.set("subfamiliaId", String(subfamiliaId));
   }
   return request(`${API_PATHS.MODELOS}/codigo-sugerido?${params.toString()}`);
 }
@@ -183,4 +180,9 @@ export function exportarModelosExcel(filtros = {}) {
     : `${API_PATHS.MODELOS}/reporte/excel`;
 
   return request(endpoint, { responseType: "blob" });
+}
+
+/** Modelos activos con los SKU de sus productos y una foto, para buscar a cuál agregar productos. */
+export function obtenerModelosBuscador() {
+  return request(`${API_PATHS.MODELOS}/buscador`);
 }

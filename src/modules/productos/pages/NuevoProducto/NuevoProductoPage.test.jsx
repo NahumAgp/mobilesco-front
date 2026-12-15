@@ -5,21 +5,27 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   obtenerFamiliasActivas: vi.fn(),
-  obtenerSubfamiliasActivas: vi.fn(),
   obtenerLineasActivas: vi.fn(),
   obtenerModelosActivos: vi.fn(),
+  obtenerModelosBuscador: vi.fn(),
   obtenerModeloPorId: vi.fn(),
   obtenerCategoriasGlobalesActivas: vi.fn(),
   obtenerMaterialesActivos: vi.fn(),
   obtenerColores: vi.fn(),
   crearProductoCompleto: vi.fn(),
   obtenerProductosPorModelo: vi.fn(),
+  obtenerTiposComplemento: vi.fn(),
+  obtenerComplementosActivos: vi.fn(),
+}));
+vi.mock("../../../complementos-producto/services/complementos.js", () => ({
+  obtenerTiposComplemento: mocks.obtenerTiposComplemento,
+  obtenerComplementosActivos: mocks.obtenerComplementosActivos,
 }));
 vi.mock("../../../familias/services/familias.js", () => ({ obtenerFamiliasActivas: mocks.obtenerFamiliasActivas }));
-vi.mock("../../../subfamilias/services/subfamilias.js", () => ({ obtenerSubfamiliasActivas: mocks.obtenerSubfamiliasActivas }));
 vi.mock("../../../lineas-producto/services/lineaProducto.js", () => ({ obtenerLineasActivas: mocks.obtenerLineasActivas }));
 vi.mock("../../../modelos/services/modelos.js", () => ({
   obtenerModelosActivos: mocks.obtenerModelosActivos,
+  obtenerModelosBuscador: mocks.obtenerModelosBuscador,
   obtenerModeloPorId: mocks.obtenerModeloPorId,
 }));
 vi.mock("../../../modelos/services/categoriasGlobales.js", () => ({
@@ -70,12 +76,86 @@ describe("asistente de nuevo producto", () => {
     Object.values(mocks).forEach((mock) => mock.mockReset());
     mocks.obtenerLineasActivas.mockResolvedValue([{ id: 1, nombre: "Escolar" }]);
     mocks.obtenerFamiliasActivas.mockResolvedValue([{ id: 3, nombre: "Sillas", lineaNombre: "Escolar" }]);
-    mocks.obtenerSubfamiliasActivas.mockResolvedValue([]);
     mocks.obtenerModelosActivos.mockResolvedValue([{ id: 12, codigo: "ARP", nombre: "Silla arpa", familiaNombre: "Sillas" }]);
+    mocks.obtenerModelosBuscador.mockResolvedValue([
+      { id: 12, codigo: "ARP", nombre: "Silla arpa", familiaNombre: "Sillas", urlImagen: "/uploads/arpa.jpg", skus: ["SARP01", "SARP02"] },
+      { id: 13, codigo: "BAN", nombre: "Banco", familiaNombre: "Bancos", urlImagen: null, skus: ["BAN01"] },
+    ]);
     mocks.obtenerCategoriasGlobalesActivas.mockResolvedValue([{ id: 7, nombre: "Base" }, { id: 8, nombre: "Ejecutiva" }]);
     mocks.obtenerMaterialesActivos.mockResolvedValue([{ id: 1, nombre: "Metal" }]);
     mocks.obtenerColores.mockResolvedValue([{ id: 5, nombre: "Negro" }, { id: 6, nombre: "Azul" }, { id: 9, nombre: "Viejo", activo: false }]);
+    mocks.obtenerTiposComplemento.mockResolvedValue([
+      { id: 1, nombre: "PALETA", activo: true },
+      { id: 2, nombre: "ASIENTO", activo: true },
+    ]);
+    mocks.obtenerComplementosActivos.mockResolvedValue([
+      { id: 70, tipoId: 1, codigo: "GF", nombre: "GOTA FORMAICA" },
+      { id: 80, tipoId: 2, codigo: "AC", nombre: "ACOJINADO" },
+    ]);
   });
+
+  it("crea sillas con paleta y asiento de distinto modelo y color", async () => {
+    const user = userEvent.setup();
+    mocks.obtenerModeloPorId.mockResolvedValue({
+      id: 12,
+      nombre: "Silla arpa",
+      categorias: [{ id: 40, nombre: "Primaria" }],
+      materiales: [{ id: 1, nombre: "Metal" }],
+    });
+    mocks.obtenerProductosPorModelo.mockResolvedValue([]);
+    mocks.crearProductoCompleto.mockResolvedValue({ modelo: { id: 12 }, productos: [{}, {}, {}, {}] });
+    renderPagina("/productos/nuevo?modeloId=12");
+
+    await screen.findByDisplayValue(/Silla arpa/);
+    await waitFor(() => expect(screen.queryByText(/Cargando el modelo/)).not.toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: /Siguiente/ }));
+
+    await user.click(within(await screen.findByRole("region", { name: "Colores" })).getByRole("button", { name: /Azul/ }));
+    await user.click(screen.getByLabelText("Lleva paleta"));
+    await user.click(screen.getByRole("button", { name: /Siguiente/ }));
+    expect(screen.getByText(/Elige al menos un modelo y un color de paleta/)).toBeInTheDocument();
+
+    const paletas = screen.getByRole("region", { name: "Modelos de paleta" });
+    await user.click(within(paletas).getByRole("button", { name: /GOTA FORMAICA/ }));
+    await user.click(within(paletas).getByRole("button", { name: /Nuevo modelo de paleta/ }));
+    await user.keyboard("Cuadrada pp");
+    await user.click(screen.getByRole("button", { name: "Guardar borrador" }));
+    await user.click(within(screen.getByRole("region", { name: "Colores de paleta" })).getByRole("button", { name: /Negro/ }));
+
+    await user.click(screen.getByLabelText("Lleva asiento"));
+    await user.click(within(screen.getByRole("region", { name: "Modelos de asiento" })).getByRole("button", { name: /ACOJINADO/ }));
+    const coloresAsiento = screen.getByRole("region", { name: "Colores de asiento" });
+    await user.click(within(coloresAsiento).getByRole("button", { name: /Negro/ }));
+    await user.click(within(coloresAsiento).getByRole("button", { name: /Azul/ }));
+
+    // 2 paletas × 1 color × 1 asiento × 2 colores
+    expect(screen.getByTestId("total-a-crear")).toHaveTextContent("4 productos");
+    expect(screen.getByRole("checkbox", {
+      name: "Crear SILLA ARPA PRIMARIA METAL AZUL PALETA GOTA FORMAICA NEGRO ASIENTO ACOJINADO AZUL"
+    })).toBeChecked();
+
+    await user.click(screen.getByRole("button", { name: /Siguiente/ }));
+    await user.click(screen.getByRole("button", { name: /Siguiente/ }));
+    expect(screen.getByText(/complemento CUADRADA PP/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Crear 4 productos" }));
+
+    const solicitud = mocks.crearProductoCompleto.mock.calls[0][0];
+    expect(solicitud.complementos).toEqual([expect.objectContaining({ nombre: "CUADRADA PP", tipoId: 1 })]);
+    expect(solicitud.variantes).toHaveLength(4);
+    expect(solicitud.variantes).toContainEqual(expect.objectContaining({
+      colorId: 6,
+      complementos: [
+        expect.objectContaining({ complementoId: 70, colorId: 5 }),
+        expect.objectContaining({ complementoId: 80, colorId: 6 }),
+      ],
+    }));
+    expect(solicitud.variantes).toContainEqual(expect.objectContaining({
+      complementos: [
+        expect.objectContaining({ complementoRef: "complemento-tmp-Cuadrada pp", colorId: 5 }),
+        expect.objectContaining({ complementoId: 80, colorId: 5 }),
+      ],
+    }));
+  }, 20000);
 
   it("crea un modelo nuevo con todas sus combinaciones en un solo paso", async () => {
     const user = userEvent.setup();
@@ -83,7 +163,7 @@ describe("asistente de nuevo producto", () => {
     renderPagina();
 
     await user.type(await screen.findByLabelText(/Nombre del modelo/), "Silla nova");
-    await user.click(screen.getByPlaceholderText("Línea › Familia › Subfamilia"));
+    await user.click(screen.getByPlaceholderText("Línea › Familia"));
     await user.click(screen.getByRole("button", { name: "Escolar › Sillas" }));
     await user.click(screen.getByRole("button", { name: /Siguiente/ }));
 
@@ -117,7 +197,7 @@ describe("asistente de nuevo producto", () => {
     expect(solicitud.modelo.categorias.map((categoria) => categoria.nombre)).toEqual(["BASE", "EJECUTIVA"]);
     expect(solicitud.variantes).toHaveLength(3);
     expect(await screen.findByText(/ficha \/modelos\/30 Se crearon 3 productos/)).toBeInTheDocument();
-  });
+  }, 20000);
 
   it("pide nombre y clasificación antes de seguir", async () => {
     const user = userEvent.setup();
@@ -162,5 +242,24 @@ describe("asistente de nuevo producto", () => {
     expect(solicitud.modelo).toBeUndefined();
     expect(solicitud.variantes).toEqual([expect.objectContaining({ modeloId: 12, categoriaId: 40, materialId: 1, colorId: 6 })]);
     expect(await screen.findByText(/ficha \/modelos\/12 Se creó 1 producto/)).toBeInTheDocument();
+  });
+
+  it("busca el modelo existente por SKU y muestra su foto", async () => {
+    const user = userEvent.setup();
+    mocks.obtenerModeloPorId.mockResolvedValue({ id: 12, nombre: "Silla arpa", categorias: [], materiales: [] });
+    mocks.obtenerProductosPorModelo.mockResolvedValue([]);
+    const { container } = renderPagina();
+
+    await user.click(await screen.findByLabelText(/Agregar a un modelo existente/));
+    const buscador = screen.getByRole("textbox", { name: /^Modelo/ });
+    await user.click(buscador);
+    await user.type(buscador, "sarp02");
+
+    expect(screen.queryByText("Banco")).not.toBeInTheDocument();
+    expect(screen.getByText("SKU: SARP02")).toBeInTheDocument();
+    await user.click(screen.getByText("Silla arpa"));
+
+    await waitFor(() => expect(mocks.obtenerModeloPorId).toHaveBeenCalledWith(12));
+    expect(container.querySelector('img[src$="/uploads/arpa.jpg"]')).toBeInTheDocument();
   });
 });

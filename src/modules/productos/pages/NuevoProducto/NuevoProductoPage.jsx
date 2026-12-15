@@ -2,11 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { obtenerFamiliasActivas } from "../../../familias/services/familias.js";
-import { obtenerSubfamiliasActivas } from "../../../subfamilias/services/subfamilias.js";
 import { obtenerLineasActivas } from "../../../lineas-producto/services/lineaProducto.js";
-import { obtenerModeloPorId, obtenerModelosActivos } from "../../../modelos/services/modelos.js";
+import { obtenerModeloPorId, obtenerModelosActivos, obtenerModelosBuscador } from "../../../modelos/services/modelos.js";
 import { obtenerMaterialesActivos } from "../../../materiales/services/materiales.js";
 import { obtenerColores } from "../../../colores/services/color.js";
+import { obtenerComplementosActivos, obtenerTiposComplemento } from "../../../complementos-producto/services/complementos.js";
 import { crearProductoCompleto, obtenerProductosPorModelo } from "../../services/productos";
 import { SimpleDraftModal } from "../ProductosCompletos/components/WizardDraftModal.jsx";
 import PasoModelo from "./PasoModelo.jsx";
@@ -22,6 +22,8 @@ import {
   construirSolicitud,
   getLista,
   leerClasificacion,
+  materialDeProducto,
+  complementosDeProductos,
   rutaClasificacion,
   valorClasificacion
 } from "./nuevoProducto.js";
@@ -30,8 +32,10 @@ const PASOS = ["Modelo", "Combinaciones", "Imágenes", "Revisar"];
 const PASO_IMAGENES = 2;
 const PASO_REVISAR = 3;
 
-const SELECCION_VACIA = { categorias: [], materiales: [], colores: [] };
-const BORRADORES_VACIOS = { lineas: [], familias: [], subfamilias: [], categorias: [], materiales: [], colores: [] };
+// complementos: { [tipoId]: { activo, modelos: [keys], colores: [keys] } }
+const SELECCION_VACIA = { categorias: [], materiales: [], colores: [], complementos: {} };
+const GRUPO_VACIO = { activo: false, modelos: [], colores: [] };
+const BORRADORES_VACIOS = { lineas: [], familias: [], categorias: [], materiales: [], colores: [], complementos: [] };
 const MODELO_NUEVO_VACIO = { nombre: "", clasificacion: "", descripcionCorta: "" };
 const IMAGENES_VACIAS = { modelo: null, variantes: {} };
 
@@ -52,7 +56,7 @@ export default function NuevoProductoPage() {
   const [errores, setErrores] = useState({});
 
   const [catalogos, setCatalogos] = useState({
-    lineas: [], familias: [], subfamilias: [], modelos: [], categorias: [], materiales: [], colores: []
+    lineas: [], familias: [], modelos: [], categorias: [], materiales: [], colores: [], tiposComplemento: [], complementos: []
   });
   const [borradores, setBorradores] = useState(BORRADORES_VACIOS);
 
@@ -75,19 +79,22 @@ export default function NuevoProductoPage() {
     Promise.all([
       cargarLista(obtenerLineasActivas()),
       cargarLista(obtenerFamiliasActivas()),
-      cargarLista(obtenerSubfamiliasActivas()),
-      cargarLista(obtenerModelosActivos()),
+      // Con SKU y foto para buscar el modelo; si el servidor aún no lo ofrece, la lista simple.
+      cargarLista(obtenerModelosBuscador().catch(() => obtenerModelosActivos())),
       cargarLista(obtenerMaterialesActivos()),
-      cargarLista(obtenerColores())
-    ]).then(([lineas, familias, subfamilias, modelos, materiales, colores]) => {
+      cargarLista(obtenerColores()),
+      cargarLista(obtenerTiposComplemento()),
+      cargarLista(obtenerComplementosActivos())
+    ]).then(([lineas, familias, modelos, materiales, colores, tiposComplemento, complementos]) => {
       if (!activo) return;
       setCatalogos({
         lineas,
         familias,
-        subfamilias,
         modelos,
         materiales,
-        colores: colores.filter((color) => color.activo !== false)
+        colores: colores.filter((color) => color.activo !== false),
+        tiposComplemento: tiposComplemento.filter((tipo) => tipo.activo !== false),
+        complementos
       });
       setCargando(false);
     });
@@ -111,13 +118,20 @@ export default function NuevoProductoPage() {
         if (!activo) return;
         setModelo(detalle);
         setProductosExistentes(productos);
+        // Si el modelo ya tiene productos con complementos, se preseleccionan los que usan.
+        const usados = complementosDeProductos(productos);
         setSeleccion({
           categorias: (detalle?.categorias || []).map((nivel) => `nivel-${nivel.id}`),
           materiales: [...new Set([
             ...(detalle?.materiales || []).map((material) => material.id),
-            ...productos.map((producto) => producto.materialId)
+            ...productos.map(materialDeProducto)
           ].filter(Boolean))].map((id) => `mat-${id}`),
-          colores: []
+          colores: [],
+          complementos: Object.fromEntries(Object.entries(usados).map(([tipoId, grupo]) => [tipoId, {
+            activo: true,
+            modelos: grupo.modelos.map((id) => `comp-${id}`),
+            colores: grupo.colores.map((id) => `col-${id}`)
+          }]))
         });
         setExcluidas(new Set());
       })
@@ -135,11 +149,8 @@ export default function NuevoProductoPage() {
   }, [modo, modeloId]);
 
   const opcionesClasificacion = useMemo(
-    () => construirOpcionesClasificacion(
-      [...catalogos.familias, ...borradores.familias],
-      [...catalogos.subfamilias, ...borradores.subfamilias]
-    ),
-    [catalogos.familias, catalogos.subfamilias, borradores.familias, borradores.subfamilias]
+    () => construirOpcionesClasificacion([...catalogos.familias, ...borradores.familias]),
+    [catalogos.familias, borradores.familias]
   );
 
   const opcionesCategoria = useMemo(
@@ -159,6 +170,20 @@ export default function NuevoProductoPage() {
     [catalogos.colores, borradores.colores]
   );
 
+  // Opciones de complemento agrupadas por tipo, con los borradores nuevos de cada tipo.
+  const tiposComplemento = useMemo(
+    () => catalogos.tiposComplemento.map((tipo) => ({
+      ...tipo,
+      opciones: construirOpcionesCatalogo(
+        "comp",
+        catalogos.complementos.filter((item) => String(item.tipoId) === String(tipo.id)),
+        borradores.complementos.filter((item) => String(item.tipoId) === String(tipo.id))
+      )
+    })),
+    [catalogos.tiposComplemento, catalogos.complementos, borradores.complementos]
+  );
+  const grupoDe = (tipoId) => seleccion.complementos[tipoId] || GRUPO_VACIO;
+
   const modeloNombre = modo === "nuevo" ? modeloNuevo.nombre.trim() : modelo?.nombre || "";
   const rutaModelo = useMemo(() => {
     if (modo === "nuevo") {
@@ -173,10 +198,17 @@ export default function NuevoProductoPage() {
       categorias: elegir(opcionesCategoria, seleccion.categorias),
       materiales: elegir(opcionesMaterial, seleccion.materiales),
       colores: elegir(opcionesColor, seleccion.colores),
+      gruposComplemento: tiposComplemento
+        .filter((tipo) => seleccion.complementos[tipo.id]?.activo)
+        .map((tipo) => ({
+          tipo,
+          modelos: elegir(tipo.opciones, seleccion.complementos[tipo.id].modelos),
+          colores: elegir(opcionesColor, seleccion.complementos[tipo.id].colores)
+        })),
       productosExistentes,
       modeloNombre
     }).map((combinacion) => ({ ...combinacion, incluir: !excluidas.has(combinacion.key) }));
-  }, [opcionesCategoria, opcionesMaterial, opcionesColor, seleccion, productosExistentes, modeloNombre, excluidas]);
+  }, [opcionesCategoria, opcionesMaterial, opcionesColor, tiposComplemento, seleccion, productosExistentes, modeloNombre, excluidas]);
 
   const aCrear = combinaciones.filter((combinacion) => !combinacion.existe && combinacion.incluir);
   const variantesImagenes = useMemo(() => variantesParaImagenes(aCrear), [aCrear]);
@@ -213,6 +245,14 @@ export default function NuevoProductoPage() {
       }
       setErrores(siguientes);
       return Object.keys(siguientes).length === 0;
+    }
+    const incompleto = paso === 1 && tiposComplemento.find((tipo) => {
+      const grupo = seleccion.complementos[tipo.id];
+      return grupo?.activo && (grupo.modelos.length === 0 || grupo.colores.length === 0);
+    });
+    if (incompleto) {
+      setError(`Elige al menos un modelo y un color de ${incompleto.nombre.toLowerCase()}, o quita «Lleva ${incompleto.nombre.toLowerCase()}».`);
+      return false;
     }
     if (paso === 1 && aCrear.length === 0) {
       setError("Elige al menos un nivel/tamaño, un material y un color que formen un producto nuevo.");
@@ -265,18 +305,28 @@ export default function NuevoProductoPage() {
   };
 
   const guardarBorrador = (borrador) => {
-    const { familiaId } = leerClasificacion(modeloNuevo.clasificacion);
     if (modal === "familia") {
       agregarBorrador("familias", borrador);
       setModeloNuevo((prev) => ({ ...prev, clasificacion: valorClasificacion(borrador.ref) }));
-    } else if (modal === "subfamilia") {
-      agregarBorrador("subfamilias", borrador);
-      const padre = borrador.familiaRef || borrador.familiaId || familiaId;
-      setModeloNuevo((prev) => ({ ...prev, clasificacion: valorClasificacion(padre, borrador.ref) }));
     } else {
-      const seccion = { categoria: "categorias", material: "materiales", color: "colores" }[modal];
-      agregarBorrador(seccion, borrador);
-      setSeleccion((prev) => ({ ...prev, [seccion]: [...prev[seccion], borrador.ref] }));
+      const [tipoModal, tipoComplementoId] = modal.split(":");
+      if (tipoComplementoId) {
+        // Complemento nuevo de un tipo, o color nuevo que se marca en ese complemento (el color va al catálogo general).
+        const esModelo = tipoModal === "complemento";
+        agregarBorrador(esModelo ? "complementos" : "colores", esModelo ? { ...borrador, tipoId: tipoComplementoId } : borrador);
+        const campo = esModelo ? "modelos" : "colores";
+        setSeleccion((prev) => {
+          const grupo = prev.complementos[tipoComplementoId] || GRUPO_VACIO;
+          return {
+            ...prev,
+            complementos: { ...prev.complementos, [tipoComplementoId]: { ...grupo, activo: true, [campo]: [...grupo[campo], borrador.ref] } }
+          };
+        });
+      } else {
+        const seccion = { categoria: "categorias", material: "materiales", color: "colores" }[modal];
+        agregarBorrador(seccion, borrador);
+        setSeleccion((prev) => ({ ...prev, [seccion]: [...prev[seccion], borrador.ref] }));
+      }
     }
     setModal("");
     setLineaParaFamilia("");
@@ -295,30 +345,31 @@ export default function NuevoProductoPage() {
   };
 
   const catalogosNuevos = useMemo(() => {
-    const usados = (campo) => new Set(aCrear.map((combinacion) => combinacion[campo].key));
+    const usados = (campo) => new Set(aCrear.map((combinacion) => combinacion[campo]?.key).filter(Boolean));
     const nombres = [];
     if (modo === "nuevo") {
-      const { familiaId, subfamiliaId } = leerClasificacion(modeloNuevo.clasificacion);
-      const familiasNuevas = borradores.familias.filter((item) => item.ref === familiaId
-        || borradores.subfamilias.some((sub) => sub.ref === subfamiliaId && sub.familiaRef === item.ref));
+      const { familiaId } = leerClasificacion(modeloNuevo.clasificacion);
+      const familiasNuevas = borradores.familias.filter((item) => item.ref === familiaId);
       borradores.lineas
         .filter((linea) => familiasNuevas.some((familia) => familia.lineaRef === linea.ref))
         .forEach((item) => nombres.push(`línea ${item.nombre}`));
       borradores.familias.filter((item) => item.ref === familiaId).forEach((item) => nombres.push(`familia ${item.nombre}`));
-      borradores.subfamilias.filter((item) => item.ref === subfamiliaId).forEach((item) => nombres.push(`subfamilia ${item.nombre}`));
     }
     const categorias = usados("categoria");
     const materiales = usados("material");
-    const colores = usados("color");
+    const deComplementos = aCrear.flatMap((combinacion) => combinacion.complementos || []);
+    const colores = new Set([...usados("color"), ...deComplementos.map((item) => item.color.key)]);
+    const complementos = new Set(deComplementos.map((item) => item.modelo.key));
     borradores.categorias.filter((item) => categorias.has(item.ref)).forEach((item) => nombres.push(`nivel/tamaño ${item.nombre}`));
     borradores.materiales.filter((item) => materiales.has(item.ref)).forEach((item) => nombres.push(`material ${item.nombre}`));
     borradores.colores.filter((item) => colores.has(item.ref)).forEach((item) => nombres.push(`color ${item.nombre}`));
+    borradores.complementos.filter((item) => complementos.has(item.ref)).forEach((item) => nombres.push(`complemento ${item.nombre}`));
     return nombres;
   }, [aCrear, borradores, modo, modeloNuevo.clasificacion]);
 
   const propsModal = (() => {
-    const { familiaId } = leerClasificacion(modeloNuevo.clasificacion);
-    switch (modal) {
+    const [tipoModal] = modal.split(":");
+    switch (tipoModal) {
       case "familia":
         return {
           lineas: [...catalogos.lineas, ...borradores.lineas],
@@ -326,18 +377,16 @@ export default function NuevoProductoPage() {
           forcedLineaId: lineaParaFamilia,
           onCreateLinea: () => setModalLinea(true)
         };
-      case "subfamilia":
-        return {
-          familias: [...catalogos.familias, ...borradores.familias],
-          existingItems: [...catalogos.subfamilias, ...borradores.subfamilias],
-          forcedFamiliaId: familiaId || ""
-        };
       case "categoria":
         return { existingItems: opcionesCategoria };
       case "material":
         return { existingItems: opcionesMaterial };
       case "color":
+      case "colorComplemento":
         return { existingItems: opcionesColor };
+      case "complemento":
+        // El código del complemento es único entre todos los tipos.
+        return { existingItems: tiposComplemento.flatMap((tipo) => tipo.opciones) };
       default:
         return {};
     }
@@ -390,7 +439,6 @@ export default function NuevoProductoPage() {
               cargandoModelo={cargandoModelo}
               errores={errores}
               onNuevaFamilia={() => setModal("familia")}
-              onNuevaSubfamilia={() => setModal("subfamilia")}
             />
           )}
           {paso === 1 && (
@@ -398,6 +446,12 @@ export default function NuevoProductoPage() {
               opcionesCategoria={opcionesCategoria}
               opcionesMaterial={opcionesMaterial}
               opcionesColor={opcionesColor}
+              tiposComplemento={tiposComplemento}
+              grupoComplemento={grupoDe}
+              onCambiarComplemento={(tipoId, cambios) => setSeleccion((prev) => ({
+                ...prev,
+                complementos: { ...prev.complementos, [tipoId]: { ...(prev.complementos[tipoId] || GRUPO_VACIO), ...cambios } }
+              }))}
               seleccion={seleccion}
               onCambiarSeleccion={(cambios) => setSeleccion((prev) => ({ ...prev, ...cambios }))}
               combinaciones={combinaciones}
@@ -463,7 +517,7 @@ export default function NuevoProductoPage() {
 
       <SimpleDraftModal
         show={Boolean(modal)}
-        tipo={modal || "material"}
+        tipo={{ complemento: "complemento", colorComplemento: "color" }[modal.split(":")[0]] || modal || "material"}
         onClose={cerrarModal}
         onSave={guardarBorrador}
         {...propsModal}

@@ -109,9 +109,18 @@ async function request(endpoint, options = {}, retry = true) {
     : `${API_BASE_URL}${endpoint}`;
 
   // 🔥 Detectar endpoints públicos (IMPORTANTE)
-  const isAuthEndpoint =
-    url.includes("/auth/login") ||
-    url.includes("/auth/refresh");
+  // Un 401 aquí es la respuesta al usuario, no una sesión vencida: sin esta lista
+  // se intentaría renovar la sesión y se recargaría el login sin mostrar el motivo.
+  const isAuthEndpoint = [
+    API_PATHS.AUTH_LOGIN,
+    API_PATHS.AUTH_GOOGLE,
+    API_PATHS.AUTH_REFRESH,
+    API_PATHS.AUTH_REGISTER,
+    API_PATHS.AUTH_INVITATION,
+    API_PATHS.AUTH_PASSWORD_RECOVERY,
+    API_PATHS.AUTH_PASSWORD_RECOVERY_GOOGLE,
+    API_PATHS.AUTH_PASSWORD_RESET
+  ].some((path) => url.endsWith(path));
 
   try {
 

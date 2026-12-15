@@ -15,7 +15,7 @@ export default function AyudaTemaPage() {
 
   return (
     <article key={slug} className={`ayuda ayuda-articulo${[
-      "orden-para-dar-de-alta-un-producto", "preparar-catalogos-para-un-producto", "crear-productos", "lineas-de-producto", "familias", "subfamilias", "materiales", "colores", "modelos", "niveles-y-tamanos", "productos", "insumos-del-producto", "operaciones-del-producto", "hoja-de-costos", "catalogo-visual", "calidad-de-datos", "proveedores", "centros-de-trabajo", "operaciones", "cif"
+      "orden-para-dar-de-alta-un-producto", "preparar-catalogos-para-un-producto", "crear-productos", "lineas-de-producto", "familias", "materiales", "colores", "modelos", "niveles-y-tamanos", "productos", "insumos-del-producto", "operaciones-del-producto", "hoja-de-costos", "catalogo-visual", "calidad-de-datos", "proveedores", "centros-de-trabajo", "operaciones", "cif"
     ].includes(slug) ? " ayuda-guia-visual" : ""}`}>
       <nav className="ayuda-migas" aria-label="Ubicación">
         <Link to="/ayuda">Ayuda</Link>

@@ -34,12 +34,14 @@ const UnidadesMedidaPage = lazy(() => import("./modules/unidades-medida/pages/Un
 const UnidadMedidaFormPage = lazy(() => import("./modules/unidades-medida/pages/UnidadMedidaFormPage.jsx"));
 const FamiliasPage = lazy(() => import("./modules/familias/pages/FamiliasPage.jsx"));
 const FamiliaFormPage = lazy(() => import("./modules/familias/pages/FamiliaFormPage.jsx"));
-const SubfamiliasPage = lazy(() => import("./modules/subfamilias/pages/SubfamiliasPage.jsx"));
-const SubfamiliaFormPage = lazy(() => import("./modules/subfamilias/pages/SubfamiliaFormPage.jsx"));
 const LineaProductoPage = lazy(() => import("./modules/lineas-producto/pages/LineaProductoPage.jsx"));
 const LineaProductoFormPage = lazy(() => import("./modules/lineas-producto/pages/LineaProductoFormPage.jsx"));
 const MaterialesPage = lazy(() => import("./modules/materiales/pages/MaterialesPage.jsx"));
 const MaterialFormPage = lazy(() => import("./modules/materiales/pages/MaterialFormPage.jsx"));
+const ComplementosProductoPage = lazy(() => import("./modules/complementos-producto/pages/ComplementosProductoPage.jsx"));
+const ComplementoFormPage = lazy(() => import("./modules/complementos-producto/pages/ComplementoFormPage.jsx"));
+const TiposComplementoPage = lazy(() => import("./modules/complementos-producto/pages/TiposComplementoPage.jsx"));
+const TipoComplementoFormPage = lazy(() => import("./modules/complementos-producto/pages/TipoComplementoFormPage.jsx"));
 const ModelosPage = lazy(() => import("./modules/modelos/pages/ModelosPage.jsx"));
 const ModelosFormPage = lazy(() => import("./modules/modelos/pages/ModelosFormPage.jsx"));
 const ColorPage = lazy(() => import("./modules/colores/pages/ColorPage.jsx"));
@@ -212,11 +214,6 @@ export default function App() {
         <Route path="/familias/nuevo" element={withPermission(<FamiliaFormPage />, ["VIEW_FAMILIES", "ACTION_FAMILIES_CREATE"])} />
         <Route path="/familias/:id" element={withPermission(<FamiliaFormPage />, ["VIEW_FAMILIES", "ACTION_FAMILIES_EDIT"])} />
 
-        {/* SUBFAMILIAS */}
-        <Route path="/subfamilias" element={withPermission(<SubfamiliasPage />, "VIEW_SUBFAMILIES")} />
-        <Route path="/subfamilias/nuevo" element={withPermission(<SubfamiliaFormPage />, ["VIEW_SUBFAMILIES", "ACTION_SUBFAMILIES_CREATE"])} />
-        <Route path="/subfamilias/:id" element={withPermission(<SubfamiliaFormPage />, ["VIEW_SUBFAMILIES", "ACTION_SUBFAMILIES_EDIT"])} />
-
         {/* LINEA - PRODUCTO */}
         <Route path="/lineas-producto" element={withPermission(<LineaProductoPage />, "VIEW_PRODUCT_LINES")} />
         <Route path="/lineas-producto/nuevo" element={withPermission(<LineaProductoFormPage />, ["VIEW_PRODUCT_LINES", "ACTION_PRODUCT_LINES_CREATE"])} />
@@ -228,6 +225,12 @@ export default function App() {
         <Route path="/materiales" element={withPermission(<MaterialesPage />, "VIEW_MATERIALS")} />
         <Route path="/materiales/nuevo" element={withPermission(<MaterialFormPage />, ["VIEW_MATERIALS", "ACTION_MATERIALS_CREATE"])} />
         <Route path="/materiales/:id" element={withPermission(<MaterialFormPage />, ["VIEW_MATERIALS", "ACTION_MATERIALS_EDIT"])} />
+        <Route path="/complementos-producto" element={withPermission(<ComplementosProductoPage />, "VIEW_MATERIALS")} />
+        <Route path="/complementos-producto/nuevo" element={withPermission(<ComplementoFormPage />, ["VIEW_MATERIALS", "ACTION_MATERIALS_CREATE"])} />
+        <Route path="/complementos-producto/tipos" element={withPermission(<TiposComplementoPage />, "VIEW_MATERIALS")} />
+        <Route path="/complementos-producto/tipos/nuevo" element={withPermission(<TipoComplementoFormPage />, ["VIEW_MATERIALS", "ACTION_MATERIALS_CREATE"])} />
+        <Route path="/complementos-producto/tipos/:id" element={withPermission(<TipoComplementoFormPage />, ["VIEW_MATERIALS", "ACTION_MATERIALS_EDIT"])} />
+        <Route path="/complementos-producto/:id" element={withPermission(<ComplementoFormPage />, ["VIEW_MATERIALS", "ACTION_MATERIALS_EDIT"])} />
 
         {/* MODELOS */}
         <Route path="/modelos" element={withPermission(<ModelosPage />, "VIEW_MODELS")} />

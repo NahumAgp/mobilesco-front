@@ -50,4 +50,15 @@ describe('api session refresh', () => {
     window.removeEventListener('userUpdated', userUpdated);
     vi.unstubAllGlobals();
   });
+
+  it('muestra el rechazo de Google sin intentar renovar la sesion', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ message: 'Sin invitación' }, 401));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(request('/api/v1/auth/google', { method: 'POST' })).rejects.toThrow('Sin invitación');
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem('token')).toBe('access-anterior');
+    vi.unstubAllGlobals();
+  });
 });

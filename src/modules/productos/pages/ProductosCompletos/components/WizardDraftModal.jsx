@@ -4,7 +4,6 @@ import SearchableSelect from "../../../../../components/ui/SearchableSelect.jsx"
 import { obtenerFamiliasActivas } from "../../../../familias/services/familias.js";
 import { obtenerLineasActivas } from "../../../../lineas-producto/services/lineaProducto.js";
 import { materialGateway } from "../../../../materiales/services/materialGateway.js";
-import { obtenerSubfamiliasActivas } from "../../../../subfamilias/services/subfamilias.js";
 import ModeloPlantillaProductivaFields from "../../../../modelos/components/ModeloPlantillaProductivaFields.jsx";
 
 export const crearRefBorrador = (tipo) =>
@@ -175,27 +174,13 @@ const getFamiliaLabel = (familia = {}) => {
 const getModeloFamiliaId = (modelo = {}) =>
   modelo?.familiaId || modelo?.familia?.id || modelo?.familia_id || "";
 
-const getSubfamiliaFamiliaId = (subfamilia = {}) =>
-  subfamilia?.familiaId || subfamilia?.familia_id || subfamilia?.familia?.id || subfamilia?.familiaRef || "";
-
-const getSubfamiliaLabel = (subfamilia = {}) =>
-  `${subfamilia?._pending ? "[Pendiente] " : ""}${subfamilia.codigo ? `[${subfamilia.codigo}] ` : ""}${subfamilia.nombre || "-"}`;
-
-const buildRutaFamiliaValue = (familiaId, subfamiliaId = "") =>
-  [familiaId || "", subfamiliaId || ""].join("::");
-
-const parseRutaFamiliaValue = (value = "") => {
-  const [familiaId = "", subfamiliaId = ""] = String(value || "").split("::");
-  return { familiaId, subfamiliaId };
-};
-
 const MODAL_CONFIG = {
   linea: { titulo: "Nueva linea", icono: "bi-diagram-3", descripcion: true },
   familia: { titulo: "Nueva familia", icono: "bi-collection", descripcion: true },
-  subfamilia: { titulo: "Nueva subfamilia", icono: "bi-diagram-2", descripcion: true },
   categoria: { titulo: "Nuevo nivel/tamaño", icono: "bi-folder", descripcion: true },
   material: { titulo: "Nuevo material", icono: "bi-box-seam", descripcion: true },
-  color: { titulo: "Nuevo color", icono: "bi-palette", descripcion: true }
+  color: { titulo: "Nuevo color", icono: "bi-palette", descripcion: true },
+  complemento: { titulo: "Nuevo complemento", icono: "bi-puzzle", descripcion: true }
 };
 
 export function SimpleDraftModal({
@@ -204,10 +189,8 @@ export function SimpleDraftModal({
   initialValue = null,
   depth = 0,
   lineas = [],
-  familias = [],
   existingItems = [],
   forcedLineaId = "",
-  forcedFamiliaId = "",
   lockCodigo = false,
   onClose,
   onSave,
@@ -228,8 +211,7 @@ export function SimpleDraftModal({
       activo: initialValue?.activo !== false,
       categoriaId: initialValue?.categoriaId || "",
       hex: initialValue?.hex || "#808080",
-      lineaId: initialValue?.lineaId || initialValue?.lineaRef || "",
-      familiaId: initialValue?.familiaId || initialValue?.familiaRef || ""
+      lineaId: initialValue?.lineaId || initialValue?.lineaRef || ""
     });
     setErrores({});
   }, [initialValue, show, tipo]);
@@ -238,31 +220,25 @@ export function SimpleDraftModal({
     if (!show || lockCodigo) return;
     const mismosPadres = tipo === "familia"
       ? existingItems.filter((item) => String(getLineaIdFamilia(item)) === String(form.lineaId || ""))
-      : tipo === "subfamilia"
-        ? existingItems.filter((item) => String(getSubfamiliaFamiliaId(item)) === String(form.familiaId || ""))
-        : existingItems;
-    const codigo = (tipo === "familia" && !form.lineaId) || (tipo === "subfamilia" && !form.familiaId)
+      : existingItems;
+    const codigo = tipo === "familia" && !form.lineaId
       ? ""
       : tipo === "color"
         ? crearCodigoColorDisponible(form.nombre, mismosPadres, form.ref)
         : crearCodigoDisponible(form.nombre, mismosPadres, form.ref);
     setForm((prev) => prev.codigo === codigo ? prev : { ...prev, codigo });
-  }, [existingItems, form.familiaId, form.lineaId, form.nombre, form.ref, lockCodigo, show, tipo]);
+  }, [existingItems, form.lineaId, form.nombre, form.ref, lockCodigo, show, tipo]);
 
   useEffect(() => {
     if (show && tipo === "familia" && forcedLineaId) {
       setForm((prev) => ({ ...prev, lineaId: forcedLineaId }));
     }
-    if (show && tipo === "subfamilia" && forcedFamiliaId) {
-      setForm((prev) => ({ ...prev, familiaId: forcedFamiliaId }));
-    }
-  }, [forcedFamiliaId, forcedLineaId, show, tipo]);
+  }, [forcedLineaId, show, tipo]);
 
   if (!show) return null;
 
   const mismoPadre = (item) =>
-    (tipo !== "familia" || String(getLineaIdFamilia(item)) === String(form.lineaId || ""))
-    && (tipo !== "subfamilia" || String(getSubfamiliaFamiliaId(item)) === String(form.familiaId || ""));
+    tipo !== "familia" || String(getLineaIdFamilia(item)) === String(form.lineaId || "");
   const nombreDuplicadoActual = buscarDuplicado(existingItems, "nombre", form.nombre, form.ref, mismoPadre);
   const codigoDuplicadoActual = buscarDuplicado(existingItems, "codigo", form.codigo, form.ref, mismoPadre);
 
@@ -274,7 +250,6 @@ export function SimpleDraftModal({
     if (!form.codigo) siguientesErrores.codigo = "No fue posible generar un codigo disponible";
     if (codigoDuplicadoActual) siguientesErrores.codigo = `El codigo ${form.codigo} ya esta ocupado`;
     if (tipo === "familia" && !form.lineaId) siguientesErrores.lineaId = "La linea es obligatoria";
-    if (tipo === "subfamilia" && !form.familiaId) siguientesErrores.familiaId = "La familia es obligatoria";
     if (tipo === "color" && !/^#[0-9A-Fa-f]{6}$/.test(form.hex || "")) {
       siguientesErrores.hex = "Usa el formato #RRGGBB";
     }
@@ -286,9 +261,6 @@ export function SimpleDraftModal({
     const lineaSeleccionada = tipo === "familia"
       ? lineas.find((item) => String(item.id || item.ref) === String(form.lineaId))
       : null;
-    const familiaSeleccionada = tipo === "subfamilia"
-      ? familias.find((item) => String(item.id || item.ref) === String(form.familiaId))
-      : null;
 
     onSave({
       ...form,
@@ -298,18 +270,10 @@ export function SimpleDraftModal({
       descripcion: form.descripcion?.trim() || "",
       lineaId: tipo === "familia" && !esRefBorrador(form.lineaId) ? Number(form.lineaId) : undefined,
       lineaRef: tipo === "familia" && esRefBorrador(form.lineaId) ? form.lineaId : undefined,
-      familiaId: tipo === "subfamilia" && !esRefBorrador(form.familiaId) ? Number(form.familiaId) : undefined,
-      familiaRef: tipo === "subfamilia" && esRefBorrador(form.familiaId) ? form.familiaId : undefined,
       ...(tipo === "familia"
         ? {
             linea: lineaSeleccionada,
             lineaNombre: lineaSeleccionada?.nombre || ""
-          }
-        : {}),
-      ...(tipo === "subfamilia"
-        ? {
-            familia: familiaSeleccionada,
-            familiaNombre: familiaSeleccionada?.nombre || ""
           }
         : {}),
       _pending: true
@@ -388,20 +352,6 @@ export function SimpleDraftModal({
                   </div>
                 )}
 
-                {tipo === "subfamilia" && (
-                  <div className="col-md-5">
-                    <SearchableSelect
-                      label="Familia *"
-                      value={form.familiaId || ""}
-                      options={familias}
-                      onChange={(value) => setForm((prev) => ({ ...prev, familiaId: value }))}
-                      getOptionValue={(item) => item.id || item.ref}
-                      getOptionLabel={getFamiliaLabel}
-                      error={errores.familiaId}
-                    />
-                  </div>
-                )}
-
                 {config.descripcion && (
                   <div className="col-12">
                     <label className="form-label fw-semibold">Descripcion</label>
@@ -450,7 +400,6 @@ export function ModeloDraftModal({
 }) {
   const [form, setForm] = useState({});
   const [familiasExistentes, setFamiliasExistentes] = useState([]);
-  const [subfamiliasExistentes, setSubfamiliasExistentes] = useState([]);
   const [lineasExistentes, setLineasExistentes] = useState([]);
   const [categoriasExistentes, setCategoriasExistentes] = useState([]);
   const [materialesExistentes, setMaterialesExistentes] = useState([]);
@@ -459,13 +408,11 @@ export function ModeloDraftModal({
   const [categoriaSeleccionadaId, setCategoriaSeleccionadaId] = useState("");
   const [categoriaArrastradaIndex, setCategoriaArrastradaIndex] = useState(null);
   const [mostrarFamilia, setMostrarFamilia] = useState(false);
-  const [mostrarSubfamilia, setMostrarSubfamilia] = useState(false);
   const [mostrarLinea, setMostrarLinea] = useState(false);
   const [mostrarMaterial, setMostrarMaterial] = useState(false);
   const [mostrarCategoria, setMostrarCategoria] = useState(false);
   const [lineaParaFamilia, setLineaParaFamilia] = useState("");
   const [familiaEditando, setFamiliaEditando] = useState(null);
-  const [subfamiliaEditando, setSubfamiliaEditando] = useState(null);
   const [lineaEditando, setLineaEditando] = useState(null);
   const [materialEditando, setMaterialEditando] = useState(null);
   const [categoriaEditando, setCategoriaEditando] = useState(null);
@@ -481,7 +428,6 @@ export function ModeloDraftModal({
       descripcion: initialValue?.descripcion || "",
       activo: initialValue?.activo !== false,
       familiaId: initialValue?.familiaId || initialValue?.familiaRef || "",
-      subfamiliaId: initialValue?.subfamiliaId || initialValue?.subfamiliaRef || "",
       materiales: getMaterialesDelModelo(initialValue),
       insumos: Array.isArray(initialValue?.insumos) ? initialValue.insumos : [],
       operaciones: Array.isArray(initialValue?.operaciones) ? initialValue.operaciones : [],
@@ -497,15 +443,13 @@ export function ModeloDraftModal({
     setCargandoMateriales(true);
     Promise.all([
       obtenerFamiliasActivas(),
-      obtenerSubfamiliasActivas(),
       obtenerLineasActivas(),
       // Los niveles/tamaños son propios de cada modelo: no se ofrecen los de otros modelos.
       Promise.resolve([]),
       materialGateway.obtenerMaterialesActivos()
     ])
-      .then(([familias, subfamilias, lineas, categorias, materiales]) => {
+      .then(([familias, lineas, categorias, materiales]) => {
         setFamiliasExistentes(getLista(familias));
-        setSubfamiliasExistentes(getLista(subfamilias));
         setLineasExistentes(getLista(lineas));
         setCategoriasExistentes(getLista(categorias));
         setMaterialesExistentes(getLista(materiales));
@@ -518,10 +462,6 @@ export function ModeloDraftModal({
     () => unirSinDuplicados(borradores?.familias || [], familiasExistentes),
     [borradores?.familias, familiasExistentes]
   );
-  const subfamilias = useMemo(
-    () => unirSinDuplicados(borradores?.subfamilias || [], subfamiliasExistentes),
-    [borradores?.subfamilias, subfamiliasExistentes]
-  );
   const lineas = useMemo(
     () => unirSinDuplicados(borradores?.lineas || [], lineasExistentes),
     [borradores?.lineas, lineasExistentes]
@@ -530,43 +470,14 @@ export function ModeloDraftModal({
     () => familias.find((item) => String(item.id || item.ref) === String(form.familiaId)),
     [familias, form.familiaId]
   );
-  const subfamiliaSeleccionada = useMemo(
-    () => subfamilias.find((item) => String(item.id || item.ref) === String(form.subfamiliaId)),
-    [form.subfamiliaId, subfamilias]
+  const opcionesFamilia = useMemo(
+    () => unirSinDuplicados(familias.map((familia) => ({
+      id: String(familia.id || familia.ref),
+      label: getFamiliaLabel(familia),
+      search: [familia.codigo, getLineaNombreFamilia(familia), familia.nombre, familia.descripcion].filter(Boolean).join(" ").toLowerCase()
+    }))),
+    [familias]
   );
-  const rutasFamilia = useMemo(
-    () => {
-      const rutas = familias.flatMap((familia) => {
-        const familiaId = familia.id || familia.ref;
-        const subfamiliasFamilia = subfamilias.filter((item) => String(getSubfamiliaFamiliaId(item)) === String(familiaId));
-        const base = {
-          id: buildRutaFamiliaValue(familiaId),
-          familiaId,
-          subfamiliaId: "",
-          label: getFamiliaLabel(familia),
-          search: [familia.codigo, getLineaNombreFamilia(familia), familia.nombre, familia.descripcion].filter(Boolean).join(" ").toLowerCase()
-        };
-        return [
-          base,
-          ...subfamiliasFamilia.map((subfamilia) => ({
-            id: buildRutaFamiliaValue(familiaId, subfamilia.id || subfamilia.ref),
-            familiaId,
-            subfamiliaId: subfamilia.id || subfamilia.ref,
-            label: `${getFamiliaLabel(familia)} / ${getSubfamiliaLabel(subfamilia)}`,
-            search: [familia.codigo, familia.nombre, subfamilia.codigo, subfamilia.nombre, subfamilia.descripcion].filter(Boolean).join(" ").toLowerCase()
-          }))
-        ];
-      });
-
-      return unirSinDuplicados(rutas);
-    },
-    [familias, subfamilias]
-  );
-  const rutaFamiliaValue = buildRutaFamiliaValue(form.familiaId, form.subfamiliaId);
-  const cambiarRutaFamilia = (value) => {
-    const { familiaId, subfamiliaId } = parseRutaFamiliaValue(value);
-    setForm((prev) => ({ ...prev, familiaId, subfamiliaId }));
-  };
   const lineaSeleccionada = useMemo(
     () => lineas.find(
       (item) => String(item.id || item.ref) === String(familiaSeleccionada?.lineaId || familiaSeleccionada?.lineaRef)
@@ -717,25 +628,6 @@ export function ModeloDraftModal({
     setCategoriaSeleccionadaId("");
   };
 
-  const guardarSubfamilia = (subfamilia) => {
-    onUpsertDraft("subfamilias", subfamilia);
-    setSubfamiliasExistentes((prev) => {
-      const normalizada = {
-        ...subfamilia,
-        id: subfamilia?.id ?? subfamilia?.ref ?? null
-      };
-      const sinDuplicado = prev.filter((item) => String(item.id || item.ref) !== String(normalizada.id || normalizada.ref));
-      return [...sinDuplicado, normalizada];
-    });
-    setForm((prev) => ({
-      ...prev,
-      familiaId: subfamilia.familiaId || subfamilia.familiaRef || prev.familiaId,
-      subfamiliaId: subfamilia.ref || subfamilia.id
-    }));
-    setSubfamiliaEditando(null);
-    setMostrarSubfamilia(false);
-  };
-
   useEffect(() => {
     if (!show) return;
     const codigo = form.familiaId ? crearCodigoDisponible(form.nombre, modelosMismaFamilia, form.ref) : "";
@@ -772,10 +664,7 @@ export function ModeloDraftModal({
       descripcionCorta: form.descripcionCorta?.trim() || "",
       familiaId: esRefBorrador(form.familiaId) ? undefined : Number(form.familiaId),
       familiaRef: esRefBorrador(form.familiaId) ? form.familiaId : undefined,
-      subfamiliaId: form.subfamiliaId && !esRefBorrador(form.subfamiliaId) ? Number(form.subfamiliaId) : undefined,
-      subfamiliaRef: form.subfamiliaId && esRefBorrador(form.subfamiliaId) ? form.subfamiliaId : undefined,
       familia,
-      subfamilia: subfamiliaSeleccionada || null,
       linea,
       materiales: materialesSeleccionados.map((material) => ({
         ...material,
@@ -819,24 +708,19 @@ export function ModeloDraftModal({
                   </div>
                   <div className="col-md-5">
                     <SearchableSelect
-                      label="Familia / Subfamilia *"
-                      value={rutaFamiliaValue}
-                      options={rutasFamilia}
-                      onChange={cambiarRutaFamilia}
+                      label="Familia *"
+                      value={String(form.familiaId || "")}
+                      options={opcionesFamilia}
+                      onChange={(value) => setForm((prev) => ({ ...prev, familiaId: value || "" }))}
                       getOptionValue={(item) => item.id}
                       getOptionLabel={(item) => item.label}
                       getOptionSearchText={(item) => item.search}
                       error={errores.familiaId}
                       actionNode={<button type="button" className="btn btn-outline-primary" onClick={() => {
-                        if (form.familiaId) {
-                          setSubfamiliaEditando(null);
-                          setMostrarSubfamilia(true);
-                        } else {
-                          setFamiliaEditando(null);
-                          setLineaParaFamilia("");
-                          setMostrarFamilia(true);
-                        }
-                      }} title={form.familiaId ? "Nueva subfamilia" : "Nueva familia"}><i className="bi bi-plus-lg"></i></button>}
+                        setFamiliaEditando(null);
+                        setLineaParaFamilia("");
+                        setMostrarFamilia(true);
+                      }} title="Nueva familia"><i className="bi bi-plus-lg"></i></button>}
                     />
                     {familiaSeleccionada?._pending && (
                       <div className="d-flex flex-wrap gap-2 align-items-center mt-2">
@@ -1103,24 +987,10 @@ export function ModeloDraftModal({
         }}
         onSave={(familia) => {
           onUpsertDraft("familias", familia);
-          setForm((prev) => ({ ...prev, familiaId: familia.ref, subfamiliaId: "" }));
+          setForm((prev) => ({ ...prev, familiaId: familia.ref }));
           setMostrarFamilia(false);
           setFamiliaEditando(null);
         }}
-      />
-      <SimpleDraftModal
-        show={mostrarSubfamilia}
-        tipo="subfamilia"
-        depth={1}
-        familias={familias}
-        existingItems={subfamilias}
-        forcedFamiliaId={form.familiaId}
-        initialValue={subfamiliaEditando}
-        onClose={() => {
-          setMostrarSubfamilia(false);
-          setSubfamiliaEditando(null);
-        }}
-        onSave={(subfamilia) => guardarSubfamilia(subfamilia)}
       />
       <SimpleDraftModal
         show={mostrarLinea}

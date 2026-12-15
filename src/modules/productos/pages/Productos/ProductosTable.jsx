@@ -20,7 +20,6 @@ export default function ProductosTable({
               <th>Tipo</th>
               <th>Línea</th>
               <th>Familia</th>
-              <th>Subfamilia</th>
               <th>Nivel/Tamaño</th>
               <th>Material</th>
               <th>Peso volumetrico (kg)</th>
@@ -47,7 +46,6 @@ export default function ProductosTable({
                   <td>{producto.tipoProductoNombre || '-'}</td>
                   <td>{producto.lineaNombre || '-'}</td>
                   <td>{producto.familiaNombre || producto.familia?.nombre || '-'}</td>
-                  <td>{producto.subfamiliaNombre || producto.subfamilia?.nombre || producto.modelo?.subfamilia?.nombre || '-'}</td>
                   <td>{producto.nivelNombre || producto.categoriaNombre || '-'}</td>
                   <td>{producto.materialNombre || '-'}</td>
                   <td className="text-end">{producto.pesoVolumetrico != null ? Number(producto.pesoVolumetrico).toFixed(2) : '-'}</td>
@@ -92,7 +90,7 @@ export default function ProductosTable({
               ))
             ) : (
               <CatalogEmptyState
-                colSpan={12}
+                colSpan={11}
                 icon="bi-box"
                 title="No hay productos registrados"
                 description="Ajusta los filtros o crea un nuevo producto."
