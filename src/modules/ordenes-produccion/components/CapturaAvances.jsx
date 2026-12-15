@@ -1,6 +1,6 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getUser, hasPermission } from "../../auth/services/authService";
-import { registrarAvancesMiArea } from "../services/ordenesProduccion";
+import { listarTrabajadoresMiArea, registrarAvancesMiArea } from "../services/ordenesProduccion";
 import { estaAtrasada, fechaCorta, maximoPorRegistrar, numero } from "../utils/trabajoArea";
 
 function Instrucciones({ tarea }) {
@@ -37,7 +37,7 @@ function Paso({ tarea, maximo, valor, editable, onCambiar }) {
       </div>
       <div className="ruta-paso-captura">
         {terminada ? <span className="ruta-paso-nota">Terminada</span>
-          : !editable ? null
+          : !editable ? (tarea.propia && !tarea.registrable && <span className="ruta-paso-nota">Lo registra el responsable del área</span>)
             : maximo <= 0 && valor === "" ? <span className="ruta-paso-nota">Espera el paso anterior</span>
               : <>
                 <input className={`form-control${excede ? " is-invalid" : ""}`} type="number" inputMode="decimal" min="0" max={maximo} step="any"
@@ -61,13 +61,21 @@ export default function CapturaAvances({ rutas, onRegistrado }) {
   const [guardando, setGuardando] = useState(false);
   const [aviso, setAviso] = useState(null);
   const solicitud = useRef(null);
+  const [trabajadores, setTrabajadores] = useState([]);
+  const [trabajador, setTrabajador] = useState("");
 
+  useEffect(() => {
+    if (!puedeRegistrar) return;
+    listarTrabajadoresMiArea()
+      .then((lista) => setTrabajadores(Array.isArray(lista) ? lista : []))
+      .catch(() => setTrabajadores([]));
+  }, [puedeRegistrar]);
   const cambiar = (cantidades) => {
     solicitud.current = null;
     setAviso(null);
     setCaptura((actual) => ({ ...actual, ...cantidades }));
   };
-  const editable = (tarea) => puedeRegistrar && tarea.propia && tarea.estado !== "TERMINADA";
+  const editable = (tarea) => puedeRegistrar && tarea.registrable && tarea.estado !== "TERMINADA";
   const capturadas = rutas.flatMap((ruta) => ruta.operaciones
     .filter((tarea) => editable(tarea) && Number(captura[tarea.operacionId]) > 0)
     .map((tarea) => ({
@@ -90,12 +98,17 @@ export default function CapturaAvances({ rutas, onRegistrado }) {
       setAviso({ error: true, texto: "Corrige las cantidades marcadas en rojo." });
       return;
     }
+    if (!trabajador) {
+      setAviso({ error: true, texto: "Elige quién hizo las piezas." });
+      return;
+    }
     solicitud.current ||= crypto.randomUUID();
     try {
       setGuardando(true);
       await registrarAvancesMiArea({
         solicitudId: solicitud.current,
         observaciones: observaciones.trim() || null,
+        empleadoId: Number(trabajador),
         avances: capturadas.map(({ operacionId, cantidad }) => ({ operacionId, cantidad })),
       });
       solicitud.current = null;
@@ -140,6 +153,14 @@ export default function CapturaAvances({ rutas, onRegistrado }) {
       {(capturadas.length > 0 || aviso) && <div className="captura-barra">
         {aviso && <p className={aviso.error ? "es-error" : ""} role={aviso.error ? "alert" : "status"}>{aviso.texto}</p>}
         {capturadas.length > 0 && <>
+          <select className="form-select" aria-label="Quién hizo las piezas" value={trabajador}
+            aria-invalid={aviso?.error && !trabajador}
+            onChange={(e) => { solicitud.current = null; setAviso(null); setTrabajador(e.target.value); }}>
+            <option value="">¿Quién hizo las piezas?</option>
+            {trabajadores.map((empleado) => (
+              <option key={empleado.id} value={empleado.id}>{empleado.nombre}{empleado.area ? ` · ${empleado.area}` : ""}</option>
+            ))}
+          </select>
           <input className="form-control" maxLength={500} aria-label="Observaciones" placeholder="Observaciones (opcional)" value={observaciones}
             onChange={(e) => { solicitud.current = null; setObservaciones(e.target.value); }} />
           <button type="button" className="btn btn-link" disabled={guardando} onClick={() => { setAviso(null); setCaptura({}); }}>Borrar</button>
