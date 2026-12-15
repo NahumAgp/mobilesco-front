@@ -55,17 +55,17 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844
     await dialog.getByLabel('Nombre', { exact: true }).fill('Soldadura');
     await dialog.getByRole('combobox', { name: 'Unidad', exact: true }).selectOption('1');
     await dialog.getByPlaceholder('Buscar insumo...').click();
-    await dialog.getByRole('button', { name: 'Microalambre', exact: true }).click();
+    await dialog.getByRole('button', { name: /Microalambre/ }).click();
     await dialog.getByPlaceholder('Buscar insumo...').click();
-    await dialog.getByRole('button', { name: 'CO2', exact: true }).click();
-    await dialog.getByLabel('Consumo de Microalambre', { exact: true }).fill('1');
-    await dialog.getByLabel('Consumo de CO2', { exact: true }).fill('6');
+    await dialog.getByRole('button', { name: /CO2/ }).click();
+    await dialog.getByLabel(/Consumo de Microalambre/).fill('1');
+    await dialog.getByLabel(/Consumo de CO2/).fill('6');
     await dialog.getByLabel('Rendimiento de CO2', { exact: true }).fill('10');
     await dialog.getByRole('button', { name: 'Crear complemento', exact: true }).click();
     await expect(dialog.getByRole('button', { name: 'Guardar para todos los productos', exact: true })).toBeVisible();
     await expect(dialog.getByText('$26.00').first()).toBeVisible();
 
-    await dialog.getByLabel('Consumo de Microalambre', { exact: true }).fill('2');
+    await dialog.getByLabel(/Consumo de Microalambre/).fill('2');
     await dialog.getByRole('button', { name: 'Guardar para todos los productos', exact: true }).click();
     await expect(dialog.getByText('$46.00').first()).toBeVisible();
     expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
