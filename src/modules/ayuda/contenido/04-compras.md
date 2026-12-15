@@ -5,26 +5,59 @@ Desde el alta del proveedor hasta el pago. La existencia cambia hasta que Almac�
 ## Proveedores
 <!-- ruta: /proveedores | permiso: VIEW_SUPPLIERS | icono: bi-truck -->
 
-### Registrar un proveedor
+El directorio reúne los datos de contacto, el tipo de insumo y el estado de cada proveedor. Las capturas muestran datos ilustrativos.
+
+### Busca antes de dar de alta
+
+En **Proveedores**, busca por razón social, RFC, contacto o teléfono para evitar duplicados. Puedes filtrar por **Tipo de insumo** y **Solo activos**. Si no encuentras un registro, quita los filtros. **Exportar a Excel** descarga el directorio con los filtros aplicados.
+
+![Directorio de proveedores con búsqueda, filtros y acciones por fila](imagenes/proveedores-directorio.webp)
+
+### Captura los datos generales
 
 1. Pulsa **Nuevo proveedor**.
-2. Captura razón social, RFC y **Tipo de insumo**, que es obligatorio. Completa contacto y dirección.
-3. La calificación va de 0 a 100. Déjala vacía si aún no lo evalúas: cero significa que se evaluó y obtuvo cero.
-4. Revisa que esté en **Proveedor habilitado** y pulsa **Guardar Cambios**.
+2. Escribe **Razón Social**, **RFC** y **Nombre del Contacto**. Selecciona el **Tipo de Insumo**. Esos cuatro datos son obligatorios; los apellidos son opcionales.
+3. Si no existe el tipo de insumo, pulsa **+** junto al selector, escribe el nombre, revisa el código sugerido y usa **Crear y seleccionar**.
 
-### Prioridad del proveedor
+![Alta de proveedor: razón social, RFC, tipo de insumo y contacto](imagenes/proveedores-alta-general.webp)
 
-| Calificación | Prioridad |
-| --- | --- |
-| 75 a 100 | Alta |
-| 50 a 74.99 | Media |
-| 0 a 49.99 | Baja |
+![Alta rápida de un tipo de insumo desde el formulario](imagenes/proveedores-nuevo-tipo.webp)
 
-### Cargar varios a la vez
+### Completa ubicación y contacto
 
-1. Pulsa **Carga masiva** y prepara el archivo `.xlsx` como indica la ventana.
-2. Pulsa **Validar archivo** y corrige los errores por fila.
-3. Confirma y revisa el directorio.
+La dirección es opcional. Si la capturas, completa calle, números, colonia, ciudad, estado y código postal según los datos que tengas. **Teléfono de contacto** y **Correo electrónico** sí son obligatorios: el teléfono debe tener exactamente 10 dígitos, sin espacios, y el correo debe tener un formato válido.
+
+![Campos de ubicación del proveedor](imagenes/proveedores-alta-ubicacion.webp)
+
+![Teléfono de diez dígitos y correo del proveedor](imagenes/proveedores-alta-contacto.webp)
+
+### Califica y guarda
+
+La **Calificación del proveedor** admite valores de 0 a 100 con hasta dos decimales. Déjala vacía si aún no se evalúa: **0** significa que sí se evaluó y obtuvo cero. La prioridad se calcula automáticamente: **Alta** de 75 a 100, **Media** de 50 a 74.99 y **Baja** de 0 a 49.99.
+
+Deja encendido **Proveedor habilitado** si podrá usarse de inmediato. Pulsa **Guardar Cambios**; el sistema regresa al directorio tras guardar.
+
+![Calificación y prioridad calculada para un proveedor](imagenes/proveedores-alta-calificacion.webp)
+
+![Estado habilitado y botón Guardar Cambios](imagenes/proveedores-alta-guardar.webp)
+
+### Edita, desactiva o elimina
+
+1. En el directorio, pulsa **Editar** en la fila. La ficha muestra primero el historial de compras y después los datos del proveedor. Si tienes acceso a compras, puedes abrirlas o iniciar una nueva desde allí.
+2. Corrige los campos y pulsa **Guardar Cambios**. Para desactivarlo sin perder el historial, apaga **Proveedor habilitado** y guarda, o usa **Desactivar** en la fila del directorio. Podrás reactivarlo desde esa misma fila.
+3. **Eliminar proveedor** aparece en la ficha sólo con permiso de eliminación. Pide confirmación y se bloquea si el proveedor tiene compras asociadas. En ese caso, desactívalo para conservar su tipo de insumo y el historial.
+
+![Historial de compras visible al abrir un proveedor](imagenes/proveedores-historial.webp)
+
+![Opciones para desactivar, eliminar o guardar cambios del proveedor](imagenes/proveedores-editar-eliminar.webp)
+
+### Carga varios proveedores
+
+1. En el directorio, pulsa **Carga masiva** y descarga la **plantilla Excel**.
+2. Llena una fila por proveedor, elige el archivo `.xlsx` y pulsa **Validar archivo**.
+3. Revisa las filas válidas y los errores. Corrige el archivo y vuelve a validarlo si hace falta; después pulsa **Importar** y comprueba el resultado en el directorio.
+
+![Ventana de carga masiva con plantilla y validación del archivo](imagenes/proveedores-carga-masiva.webp)
 
 ## Registro de compras
 <!-- ruta: /compras | permiso: VIEW_PURCHASES | icono: bi-cart-check -->

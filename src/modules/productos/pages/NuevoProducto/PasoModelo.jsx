@@ -135,8 +135,7 @@ export default function PasoModelo({
 
       <div className="alert alert-light border mt-4 mb-0 small">
         <i className="bi bi-info-circle me-2"></i>
-        Medidas, insumos y operaciones no se piden aquí: se completan después en la ficha del modelo,
-        que te dirá qué le falta a cada producto para poder cotizarlo. Las imágenes son opcionales en el paso 3.
+        Las imágenes son opcionales y se agregan en el paso 3. Al terminar, abrirás la ficha del modelo.
       </div>
     </div>
   );

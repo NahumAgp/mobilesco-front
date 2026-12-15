@@ -137,6 +137,50 @@
   font-size: var(--ms-fs-secondary);
 }
 
+.ayuda-guia-visual {
+  max-width: 980px;
+  counter-reset: producto-paso;
+}
+
+.ayuda-guia-visual h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 36px;
+}
+
+.ayuda-guia-visual h2::before {
+  counter-increment: producto-paso;
+  content: counter(producto-paso);
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--ms-brand-500);
+  color: #fff;
+  font-size: var(--ms-fs-label);
+}
+
+.ayuda-guia-visual figure {
+  margin: 18px 0 38px;
+  padding: 10px;
+  border: 1px solid var(--ms-line);
+  border-radius: var(--ms-r-lg);
+  background: var(--ms-surface);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 6%);
+}
+
+.ayuda-guia-visual figure img {
+  display: block;
+  border: 0;
+  border-radius: var(--ms-r-md);
+}
+
+.ayuda-guia-visual figcaption {
+  margin: 10px 6px 2px;
+}
+
 .ayuda-nota {
   margin: 20px 0;
   padding: 14px 16px;

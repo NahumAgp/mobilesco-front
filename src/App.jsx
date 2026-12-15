@@ -48,6 +48,8 @@ const InsumosPage = lazy(() => import("./modules/insumos/pages/InsumosPage.jsx")
 const InsumosCostosPage = lazy(() => import("./modules/insumos/pages/InsumosCostosPage.jsx"));
 const InsumosFormPage = lazy(() => import("./modules/insumos/pages/InsumoFormPage.jsx"));
 const TiposInsumoPage = lazy(() => import("./modules/insumos/pages/TiposInsumoPage.jsx"));
+const AlmacenesPage = lazy(() => import("./modules/almacen/almacenes/pages/AlmacenesPage.jsx"));
+const MapaAlmacenPage = lazy(() => import("./modules/almacen/almacenes/pages/MapaAlmacenPage.jsx"));
 const ComplementosPage = lazy(() => import("./modules/insumos/pages/ComplementosPage.jsx"));
 const SalidasInsumosPage = lazy(() => import("./modules/salidas-insumos/pages/SalidasInsumosPage.jsx"));
 const SalidasInsumosNuevaPage = lazy(() => import("./modules/salidas-insumos/pages/SalidasInsumosNuevaPage.jsx"));
@@ -241,6 +243,8 @@ export default function App() {
         {/* Inusmos */}
         <Route path="/insumos" element={withPermission(<InsumosPage />, "VIEW_INVENTORY")} />
         <Route path="/insumos/tipos" element={withPermission(<TiposInsumoPage />, "VIEW_INPUT_TYPES")} />
+        <Route path="/insumos/almacenes" element={withPermission(<AlmacenesPage />, "VIEW_WAREHOUSES")} />
+        <Route path="/insumos/almacenes/mapa" element={withPermission(<MapaAlmacenPage />, "VIEW_WAREHOUSES")} />
         <Route path="/insumos/complementos" element={withPermission(<ComplementosPage />, "VIEW_INPUT_SETS")} />
         <Route path="/insumos/costos" element={withPermission(<InsumosCostosPage />, ["VIEW_INVENTORY", "ACTION_INSUMOS_COSTS"])} />
         <Route path="/insumos/nuevo" element={withPermission(<InsumosFormPage />, ["VIEW_INVENTORY", "ACTION_INVENTORY_CREATE"])} />

@@ -9,7 +9,7 @@ export default function ProveedorFormPage() {
   const navigate = useNavigate();
   const esEdicion = Boolean(id);
   const [proveedorCargado, setProveedorCargado] = useState(null);
-  const proveedor = proveedorCargado?.id === id ? proveedorCargado.data : null;
+  const proveedor = esEdicion && proveedorCargado?.id === id ? proveedorCargado.data : null;
 
   useEffect(() => {
     if (!esEdicion) return;

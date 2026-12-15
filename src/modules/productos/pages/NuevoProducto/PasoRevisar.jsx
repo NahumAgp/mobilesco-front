@@ -40,8 +40,7 @@ export default function PasoRevisar({ modeloNombre, rutaModelo, esModeloNuevo, a
 
       <div className="alert alert-info mb-0">
         <i className="bi bi-signpost-2 me-2"></i>
-        Al terminar irás a la ficha del modelo. Ahí capturas medidas, insumos y operaciones,
-        y verás cuántos productos ya están listos para cotizar.
+        Al terminar irás a la ficha del modelo, donde podrás consultar los productos creados.
       </div>
     </div>
   );

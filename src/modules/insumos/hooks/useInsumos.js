@@ -40,7 +40,8 @@ export function useInsumos({
   stockBajo,
   tipoInsumo,
   unidadMedidaId,
-  ubicacion
+  ubicacion,
+  almacenId
 } = {}) {
   const [insumos, setInsumos] = useState([]);
   const [pageInfo, setPageInfo] = useState(PAGE_INFO_DEFAULT);
@@ -57,7 +58,7 @@ export function useInsumos({
           ? await obtenerInsumos()
           : await obtenerInsumos({
               page, size, sortBy, direction, busqueda, activo, stockBajo,
-              tipoInsumo, unidadMedidaId, ubicacion
+              tipoInsumo, unidadMedidaId, ubicacion, almacenId
             });
 
       if (data?.content) {
@@ -82,7 +83,7 @@ export function useInsumos({
     } finally {
       setLoadingLista(false);
     }
-  }, [direction, page, size, sortBy, busqueda, activo, stockBajo, tipoInsumo, unidadMedidaId, ubicacion]);
+  }, [direction, page, size, sortBy, busqueda, activo, stockBajo, tipoInsumo, unidadMedidaId, ubicacion, almacenId]);
 
   useEffect(() => {
     cargar();

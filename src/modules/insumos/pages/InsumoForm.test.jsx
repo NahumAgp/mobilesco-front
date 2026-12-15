@@ -24,6 +24,13 @@ vi.mock("../services/insumos.js", () => ({
   ajustarStock: vi.fn()
 }));
 
+vi.mock("../../almacen/almacenes/services/almacenes.js", () => ({
+  obtenerAlmacenes: vi.fn().mockResolvedValue([
+    { id: 1, nombre: "Generales", activo: true },
+    { id: 2, nombre: "Herrería", activo: true }
+  ])
+}));
+
 vi.mock("../services/tiposInsumo.js", () => ({
   obtenerTiposInsumo: vi.fn().mockResolvedValue([])
 }));

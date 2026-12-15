@@ -32,6 +32,7 @@ const COLUMNAS = [
   { id: "nombre", label: "Nombre", sortField: "nombre", defaultWidth: 340 },
   { id: "tipo", label: "Tipo", defaultWidth: 96 },
   { id: "abc", label: "Clase ABC", defaultWidth: 78 },
+  { id: "almacen", label: "Almacén", defaultWidth: 104 },
   { id: "ubicacion", label: "Ubicacion", sortField: "ubicacion", defaultWidth: 84 },
   { id: "unidad", label: "Unidad", defaultWidth: 74 },
   { id: "stockActual", label: "Stock actual", sortField: "stockActual", defaultWidth: 92 },
@@ -44,7 +45,7 @@ const COLUMNAS = [
   { id: "acciones", label: "Acciones", defaultWidth: 240 }
 ];
 
-const STORAGE_KEY = "insumos-columnas-ancho-v4";
+const STORAGE_KEY = "insumos-columnas-ancho-v5";
 const ANCHO_MINIMO = 72;
 
 function anchosPorDefecto() {
@@ -270,6 +271,11 @@ export default function InsumosTable({
                           title="Pareto 80/15/5 calculado por costo unitario × existencia"
                         >
                           {insumo.clasificacionAbc || "C"}
+                        </span>
+                      </td>
+                      <td>
+                        <span className="badge text-bg-light border insumos-unit-badge">
+                          {insumo.almacenNombre || "-"}
                         </span>
                       </td>
                       <td>

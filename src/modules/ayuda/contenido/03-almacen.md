@@ -37,6 +37,28 @@ El **costo de cotización** no se captura: el sistema lo calcula con las compras
 
 Usa **Ajustar stock** sólo después de contar y con autorización. Pide la nueva cantidad y el motivo. Si el cambio viene de una compra o una entrega, regístralo como [entrada](#entradas) o [salida](#salidas).
 
+## Mapa del almacén
+<!-- ruta: /insumos/almacenes/mapa | permiso: VIEW_WAREHOUSES | icono: bi-grid-3x3-gap -->
+
+Muestra cada anaquel de frente, con sus filas y columnas. El número de cada casilla es la cantidad de insumos distintos que guarda.
+
+1. Elige el almacén arriba.
+2. Pulsa una casilla para ver sus insumos y lo que hay disponible.
+3. Para encontrar un insumo, escribe su nombre o código: quedan a la vista sólo los anaqueles que lo tienen.
+
+El mapa se arma solo con la **ubicación**, **fila** y **columna** de cada insumo. Si algo está en el lugar equivocado, corrígelo al editar el insumo. Los que no tienen ubicación aparecen al final, en **Sin ubicación**. Una casilla punteada está vacía.
+
+### Acomodar los anaqueles como están físicamente
+
+Necesitas permiso para administrar almacenes.
+
+1. Pulsa **Acomodar anaqueles**.
+2. Agrega una pared o pasillo por cada lugar y ponle nombre.
+3. Arrastra cada anaquel a su pared, en el orden en que lo ves de frente. En celular, mantenlo pulsado un momento.
+4. Pulsa **Guardar acomodo**. Todos verán el mapa así.
+
+Esto sólo cambia el dibujo, no la ubicación de los insumos. Un anaquel nuevo aparece al final, en **Sin acomodar**.
+
 ## Tipos de insumo
 <!-- ruta: /insumos/tipos | permiso: VIEW_INPUT_TYPES | icono: bi-tags -->
 

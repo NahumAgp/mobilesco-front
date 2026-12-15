@@ -18,6 +18,10 @@ const mostrarPagina = () => render(<MemoryRouter initialEntries={["/proveedores/
   <Routes><Route path="/proveedores/:id" element={<ProveedorFormPage />} /></Routes>
 </MemoryRouter>);
 
+const mostrarPaginaNueva = () => render(<MemoryRouter initialEntries={["/proveedores/nuevo"]}>
+  <Routes><Route path="/proveedores/nuevo" element={<ProveedorFormPage />} /></Routes>
+</MemoryRouter>);
+
 beforeEach(() => {
   obtenerProveedorPorId.mockClear();
   obtenerComprasPorProveedor.mockClear();
@@ -28,6 +32,13 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("ficha del proveedor", () => {
+  it("abre el alta sin intentar leer un proveedor aún no cargado", () => {
+    mostrarPaginaNueva();
+    expect(screen.getByRole("heading", { name: "Nuevo proveedor" })).toBeInTheDocument();
+    expect(screen.getByText("Formulario de edición")).toBeInTheDocument();
+    expect(obtenerProveedorPorId).not.toHaveBeenCalled();
+  });
+
   it("presenta historial y gráficas antes del formulario de edición, incluso sin compras", async () => {
     mostrarPagina();
     expect(await screen.findByText("Aún no hay compras registradas para este proveedor.")).toBeInTheDocument();

@@ -14,7 +14,9 @@ export default function AyudaTemaPage() {
   const puedeAbrir = tema.ruta && (!tema.permisos.length || tema.permisos.some((p) => hasPermission(user, p)));
 
   return (
-    <article key={slug} className="ayuda ayuda-articulo">
+    <article key={slug} className={`ayuda ayuda-articulo${[
+      "orden-para-dar-de-alta-un-producto", "preparar-catalogos-para-un-producto", "crear-productos", "lineas-de-producto", "familias", "subfamilias", "materiales", "colores", "modelos", "niveles-y-tamanos", "productos", "insumos-del-producto", "operaciones-del-producto", "hoja-de-costos", "catalogo-visual", "calidad-de-datos", "proveedores", "centros-de-trabajo", "operaciones", "cif"
+    ].includes(slug) ? " ayuda-guia-visual" : ""}`}>
       <nav className="ayuda-migas" aria-label="Ubicación">
         <Link to="/ayuda">Ayuda</Link>
         <span aria-hidden="true">/</span>

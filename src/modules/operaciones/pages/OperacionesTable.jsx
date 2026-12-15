@@ -72,10 +72,9 @@ export default function OperacionesTable({ data, onEditar, onEliminar }) {
                     item={operacion}
                     active={operacion.activo}
                     onEdit={onEditar}
-                    onToggle={onEliminar}
-                    toggleActiveLabel="Eliminar"
-                    toggleInactiveLabel="Eliminar"
-                    toggleTitle="Eliminar operación"
+                    onToggle={operacion.activo ? onEliminar : undefined}
+                    toggleActiveLabel="Desactivar"
+                    toggleTitle="Desactivar operación"
                   />
                 </td>
               </tr>

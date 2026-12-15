@@ -86,11 +86,11 @@ export default function OperacionesPage() {
       setEliminando(true);
       await eliminarOperacion(operacionPorEliminar.id);
       setToastType("success");
-      setToastMessage("Operación eliminada correctamente");
+      setToastMessage("Operación desactivada correctamente");
       setOperacionPorEliminar(null);
     } catch {
       setToastType("danger");
-      setToastMessage("Error al eliminar la operación");
+      setToastMessage("Error al desactivar la operación");
     } finally {
       setEliminando(false);
     }
@@ -110,9 +110,9 @@ export default function OperacionesPage() {
       />
       <ConfirmationDialog
         open={Boolean(operacionPorEliminar)}
-        title="Eliminar operación"
-        message={`¿Deseas eliminar la operación “${operacionPorEliminar?.nombre || ""}”? Esta acción no se puede deshacer.`}
-        confirmLabel="Eliminar operación"
+        title="Desactivar operación"
+        message={`¿Deseas desactivar la operación “${operacionPorEliminar?.nombre || ""}”? Podrás reactivarla desde su ficha.`}
+        confirmLabel="Desactivar operación"
         loading={eliminando}
         onCancel={() => setOperacionPorEliminar(null)}
         onConfirm={confirmarEliminacion}

@@ -57,7 +57,7 @@ export default function CentrosTrabajoPage() {
 
   const manejarEliminar = async (id) => {
 
-    const confirmacion = window.confirm("¿Seguro que deseas eliminar este centro de trabajo?");
+    const confirmacion = window.confirm("¿Seguro que deseas desactivar este centro de trabajo? Podrás reactivarlo desde su ficha.");
     if (!confirmacion) return;
 
     try {
@@ -65,12 +65,12 @@ export default function CentrosTrabajoPage() {
       await eliminarCentroTrabajo(id);
 
       setToastType("success");
-      setToastMessage("Centro de trabajo eliminado correctamente");
+      setToastMessage("Centro de trabajo desactivado correctamente");
 
     } catch {
 
       setToastType("danger");
-      setToastMessage("Error al eliminar centro de trabajo");
+      setToastMessage("Error al desactivar centro de trabajo");
     }
   };
 

@@ -6,6 +6,8 @@ import "./AlmacenInicioPage.css";
 
 const modulos = [
   { nombre: "Insumos", descripcion: "Consulta y administra las existencias.", ruta: "/insumos", permiso: "VIEW_INVENTORY", icono: "bi-nut" },
+  { nombre: "Almacenes", descripcion: "Generales, Carpintería, Herrería y Tapizado.", ruta: "/insumos/almacenes", permiso: "VIEW_WAREHOUSES", icono: "bi-buildings" },
+  { nombre: "Mapa del almacén", descripcion: "Encuentra cada insumo por anaquel, fila y columna.", ruta: "/insumos/almacenes/mapa", permiso: "VIEW_WAREHOUSES", icono: "bi-grid-3x3-gap" },
   { nombre: "Entradas", descripcion: "Recibe los insumos comprados.", ruta: "/almacen/entradas", permiso: "VIEW_WAREHOUSE_RECEIPTS", icono: "bi-box-arrow-in-down" },
   { nombre: "Salidas", descripcion: "Consulta los movimientos de salida.", ruta: "/salidas-insumos", permiso: "VIEW_INVENTORY_OUTPUTS", icono: "bi-box-arrow-right" },
   { nombre: "Requisiciones", descripcion: "Consulta las solicitudes de insumos.", ruta: "/almacen/requisiciones", permiso: "VIEW_WAREHOUSE_REQUISITIONS", icono: "bi-clipboard-plus" },

@@ -184,7 +184,7 @@ export default function Sidebar({ isOpen, toggleSidebar, closeSidebar }) {
   const iniciales = `${nombre.trim().charAt(0)}${apellido.trim().charAt(0)}`.toUpperCase() || "U";
   const mostrarFoto = foto && failedFoto !== foto;
   const showProductos = ["VIEW_PRODUCTS", "VIEW_PRODUCT_CATALOG", "VIEW_PRODUCT_QUALITY", "VIEW_PRODUCT_LINES", "VIEW_FAMILIES", "VIEW_SUBFAMILIES", "VIEW_MODELS", "VIEW_MATERIALS", "VIEW_COLORS"].some(can);
-  const showAlmacen = ["VIEW_INVENTORY", "VIEW_INPUT_SETS", "VIEW_INPUT_TYPES", "VIEW_MEASURE_UNITS", "VIEW_INVENTORY_OUTPUTS", "VIEW_WAREHOUSE_REQUISITIONS", "VIEW_WAREHOUSE_RECEIPTS", "VIEW_FINISHED_GOODS"].some(can);
+  const showAlmacen = ["VIEW_INVENTORY", "VIEW_WAREHOUSES", "VIEW_INPUT_SETS", "VIEW_INPUT_TYPES", "VIEW_MEASURE_UNITS", "VIEW_INVENTORY_OUTPUTS", "VIEW_WAREHOUSE_REQUISITIONS", "VIEW_WAREHOUSE_RECEIPTS", "VIEW_FINISHED_GOODS"].some(can);
   const navItems = [
     can("VIEW_DASHBOARD") && { to: "/tablero", label: "Tablero", shortLabel: "Inicio", icon: "bi-speedometer2", section: "Inicio" },
     puedeGestionarUsuarios && { to: "/usuarios/accesos", label: "Usuarios y accesos", shortLabel: "Usuarios", icon: "bi-shield-check", section: "General" },
@@ -205,6 +205,8 @@ export default function Sidebar({ isOpen, toggleSidebar, closeSidebar }) {
     can("VIEW_PRODUCT_CATALOG") && { to: "/productos/catalogo", label: "Catalogo visual", shortLabel: "Catalogo", icon: "bi-images", section: "Productos" },
     showAlmacen && { to: "/almacen", label: "Almacén", icon: "bi-archive", section: "Almacen" },
     can("VIEW_INVENTORY") && { to: "/insumos", label: "Insumos", icon: "bi-nut", section: "Almacen" },
+    can("VIEW_WAREHOUSES") && { to: "/insumos/almacenes", label: "Almacenes", shortLabel: "Almacenes", icon: "bi-buildings", section: "Almacen" },
+    can("VIEW_WAREHOUSES") && { to: "/insumos/almacenes/mapa", label: "Mapa del almacén", shortLabel: "Mapa", icon: "bi-grid-3x3-gap", section: "Almacen" },
     can("VIEW_WAREHOUSE_RECEIPTS") && { to: "/almacen/entradas", label: "Entradas", icon: "bi-box-arrow-in-down", section: "Almacen" },
     can("VIEW_INPUT_SETS") && { to: "/insumos/complementos", label: "Complementos", shortLabel: "Complem.", icon: "bi-collection", section: "Almacen" },
     can("VIEW_INPUT_TYPES") && { to: "/insumos/tipos", label: "Tipos de insumo", shortLabel: "Tipos", icon: "bi-tags", section: "Almacen" },
@@ -501,6 +503,8 @@ export default function Sidebar({ isOpen, toggleSidebar, closeSidebar }) {
             <div className={`collapse sidebar-submenu ${openSubmenu === "almacen" ? "show" : ""}`} id="menuAlmacen">
               <LinkItem to="/almacen" label="Inicio de Almacén" icon="bi-house-door" sub onClick={() => handleRouteNavigation("/almacen")} />
               {can("VIEW_INVENTORY") && <LinkItem to="/insumos" label="Insumos" icon="bi-nut" sub onClick={() => handleRouteNavigation("/insumos")} />}
+              {can("VIEW_WAREHOUSES") && <LinkItem to="/insumos/almacenes" label="Almacenes" icon="bi-buildings" sub onClick={() => handleRouteNavigation("/insumos/almacenes")} />}
+              {can("VIEW_WAREHOUSES") && <LinkItem to="/insumos/almacenes/mapa" label="Mapa del almacén" icon="bi-grid-3x3-gap" sub onClick={() => handleRouteNavigation("/insumos/almacenes/mapa")} />}
               {can("VIEW_WAREHOUSE_RECEIPTS") && <LinkItem to="/almacen/entradas" label="Entradas" icon="bi-box-arrow-in-down" sub onClick={() => handleRouteNavigation("/almacen/entradas")} />}
               {can("VIEW_INPUT_SETS") && <LinkItem to="/insumos/complementos" label="Complementos" icon="bi-collection" sub onClick={() => handleRouteNavigation("/insumos/complementos")} />}
               {can("VIEW_INPUT_TYPES") && <LinkItem to="/insumos/tipos" label="Tipos de insumo" icon="bi-tags" sub onClick={() => handleRouteNavigation("/insumos/tipos")} />}

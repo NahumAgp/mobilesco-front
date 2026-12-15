@@ -9,6 +9,7 @@ import {
   ajustarStock
 } from "../services/insumos.js";
 import { obtenerTiposInsumo } from "../services/tiposInsumo.js";
+import { obtenerAlmacenes } from "../../almacen/almacenes/services/almacenes.js";
 import { obtenerUnidadesMedida, crearUnidadMedida } from "../../unidades-medida/services/unidadMedidas.js";
 import { getUser } from "../../auth/services/authService.js";
 import Toast from "../../../components/ui/Toast.jsx";
@@ -34,6 +35,7 @@ export default function InsumoForm({
   const [erroresBackend, setErroresBackend] = useState({});
   const [unidadesMedida, setUnidadesMedida] = useState([]);
   const [tiposInsumo, setTiposInsumo] = useState([]);
+  const [almacenes, setAlmacenes] = useState([]);
   const [mostrarCrearUnidad, setMostrarCrearUnidad] = useState(false);
   const [creandoUnidad, setCreandoUnidad] = useState(false);
   const [nuevaUnidadRapida, setNuevaUnidadRapida] = useState({
@@ -61,6 +63,7 @@ export default function InsumoForm({
     nombre: "",
     descripcion: "",
     tipoInsumo: "",
+    almacenId: "",
     ubicacion: "",
     fila: "",
     columna: "",
@@ -101,6 +104,23 @@ export default function InsumoForm({
     cargarTipos();
   }, []);
 
+  useEffect(() => {
+    let activo = true;
+    obtenerAlmacenes({ soloActivos: true })
+      .then((data) => {
+        if (!activo) return;
+        const lista = (Array.isArray(data) ? data : []).filter((almacen) => almacen?.id);
+        setAlmacenes(lista);
+        // Un insumo nuevo arranca en Generales; la encargada lo cambia si vive en otro almacén.
+        const generales = lista.find((almacen) => almacen.nombre?.toLowerCase() === "generales") || lista[0];
+        if (generales) {
+          setFormData((prev) => (prev.almacenId ? prev : { ...prev, almacenId: generales.id }));
+        }
+      })
+      .catch((error) => console.error("Error cargando almacenes:", error));
+    return () => { activo = false; };
+  }, []);
+
   // Cargar datos del insumo si estamos editando
   useEffect(() => {
     const cargar = async () => {
@@ -110,6 +130,7 @@ export default function InsumoForm({
           nombre: insumo.nombre || "",
           descripcion: insumo.descripcion || "",
           tipoInsumo: insumo.tipoInsumo || "",
+          almacenId: insumo.almacenId || "",
           ubicacion: insumo.ubicacion || "",
           fila: insumo.fila || "",
           columna: insumo.columna || "",
@@ -131,6 +152,7 @@ export default function InsumoForm({
             nombre: data.nombre || "",
             descripcion: data.descripcion || "",
             tipoInsumo: data.tipoInsumo || "",
+            almacenId: data.almacenId || "",
             ubicacion: data.ubicacion || "",
             fila: data.fila || "",
             columna: data.columna || "",
@@ -244,6 +266,7 @@ export default function InsumoForm({
       let respuesta;
       const payload = { ...formData };
       payload.tipoInsumo = payload.tipoInsumo || null;
+      payload.almacenId = payload.almacenId ? Number(payload.almacenId) : null;
       if (esEdicion) {
         delete payload.stockActual;
       }
@@ -678,7 +701,29 @@ export default function InsumoForm({
                 <i className="bi bi-geo-alt"></i>
               </div>
               <div className="row g-3">
-                <div className="col-lg-6">
+                <div className="col-lg-4">
+                  <label className="form-label fw-semibold" htmlFor="insumo-almacen">Almacén</label>
+                  <select
+                    id="insumo-almacen"
+                    name="almacenId"
+                    className={selectClass("almacenId")}
+                    value={formData.almacenId}
+                    onChange={handleChange}
+                  >
+                    {!formData.almacenId && <option value="">Selecciona un almacén...</option>}
+                    {formData.almacenId && !almacenes.some((almacen) => String(almacen.id) === String(formData.almacenId)) && (
+                      <option value={formData.almacenId}>{costoActual?.almacenNombre || "Almacén actual"}</option>
+                    )}
+                    {almacenes.map((almacen) => (
+                      <option key={almacen.id} value={almacen.id}>
+                        {almacen.nombre}
+                      </option>
+                    ))}
+                  </select>
+                  <div className="invalid-feedback">{erroresBackend.almacenId || erroresExternos.almacenId}</div>
+                </div>
+
+                <div className="col-lg-4">
                   <label className="form-label fw-semibold">Ubicación</label>
                   <input
                     type="text"
@@ -686,11 +731,11 @@ export default function InsumoForm({
                     className={inputClass("ubicacion")}
                     value={formData.ubicacion}
                     onChange={handleChange}
-                    placeholder="Ej: Almacén A, Estante 3..."
+                    placeholder="Ej: Estante 3, anaquel B..."
                   />
                 </div>
 
-                <div className="col-md-3 col-lg-3">
+                <div className="col-md-6 col-lg-2">
                   <label className="form-label fw-semibold">Fila</label>
                   <input
                     type="text"
@@ -702,7 +747,7 @@ export default function InsumoForm({
                   />
                 </div>
 
-                <div className="col-md-3 col-lg-3">
+                <div className="col-md-6 col-lg-2">
                   <label className="form-label fw-semibold">Columna</label>
                   <input
                     type="text"

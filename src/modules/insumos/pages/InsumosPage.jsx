@@ -7,6 +7,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { useInsumos } from "../hooks/useInsumos";
 import { exportarInsumosExcel, obtenerInsumosActivos } from "../services/insumos.js";
 import { obtenerTiposInsumo as obtenerCatalogoTipos } from "../services/tiposInsumo.js";
+import { obtenerAlmacenes } from "../../almacen/almacenes/services/almacenes.js";
 import { obtenerUnidadesMedida } from "../../unidades-medida/services/unidadMedidas.js";
 import { getUser, hasPermission } from "../../auth/services/authService.js";
 import {
@@ -28,6 +29,7 @@ const FILTROS_DEFAULT = {
   tipoInsumo: "",
   unidadMedidaId: "",
   ubicacion: "",
+  almacenId: "",
   sortField: "nombre",
   sortDirection: "asc"
 };
@@ -151,6 +153,7 @@ export default function InsumosPage() {
   const [mostrarPanelFiltros, setMostrarPanelFiltros] = useState(false);
   const [tiposDisponibles, setTiposDisponibles] = useState([]);
   const [unidadesDisponibles, setUnidadesDisponibles] = useState([]);
+  const [almacenesDisponibles, setAlmacenesDisponibles] = useState([]);
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const user = getUser();
@@ -164,9 +167,11 @@ export default function InsumosPage() {
   const [page, setPage] = useState(() => getInitialPaginationPage("insumos"));
   usePersistedPagination("insumos", page);
   const stockBajoDesdeUrl = searchParams.get("stockBajo") === "true";
+  const almacenDesdeUrl = searchParams.get("almacenId") || "";
   const [filtros, setFiltros] = usePersistedState("insumos:filtros", {
     ...FILTROS_DEFAULT,
-    filtroStockBajo: stockBajoDesdeUrl
+    filtroStockBajo: stockBajoDesdeUrl,
+    almacenId: almacenDesdeUrl
   });
   const {
     busquedaInput,
@@ -176,6 +181,7 @@ export default function InsumosPage() {
     tipoInsumo,
     unidadMedidaId,
     ubicacion,
+    almacenId = "",
     sortField,
     sortDirection
   } = filtros;
@@ -192,12 +198,24 @@ export default function InsumosPage() {
   }, [setFiltros, stockBajoDesdeUrl]);
 
   useEffect(() => {
+    if (almacenDesdeUrl) {
+      setFiltros((actuales) => ({ ...actuales, almacenId: almacenDesdeUrl }));
+      setPage(0);
+    }
+  }, [setFiltros, almacenDesdeUrl]);
+
+  useEffect(() => {
     let activo = true;
     Promise.allSettled([
       obtenerCatalogoTipos({ soloActivos: true, size: 100 }),
-      obtenerUnidadesMedida()
-    ]).then(([tiposResult, unidadesResult]) => {
+      obtenerUnidadesMedida(),
+      obtenerAlmacenes()
+    ]).then(([tiposResult, unidadesResult, almacenesResult]) => {
       if (!activo) return;
+      if (almacenesResult.status === "fulfilled") {
+        const almacenes = Array.isArray(almacenesResult.value) ? almacenesResult.value : [];
+        setAlmacenesDisponibles(almacenes.filter((almacen) => almacen?.id));
+      }
       if (tiposResult.status === "fulfilled") {
         const data = tiposResult.value;
         const tipos = Array.isArray(data) ? data : data?.content || [];
@@ -239,7 +257,8 @@ export default function InsumosPage() {
     stockBajo: stockBajoBackend,
     tipoInsumo: tipoInsumo || undefined,
     unidadMedidaId: unidadMedidaId || undefined,
-    ubicacion: ubicacion.trim() || undefined
+    ubicacion: ubicacion.trim() || undefined,
+    almacenId: almacenId || undefined
   });
 
   const totalElements = pageInfo.totalElements ?? 0;
@@ -251,8 +270,8 @@ export default function InsumosPage() {
 
   const hayFiltrosActivos =
     Boolean(terminoBusqueda) || filtroEstatus !== "TODOS" || soloActivos || filtroStockBajo
-      || Boolean(tipoInsumo) || Boolean(unidadMedidaId) || Boolean(ubicacion.trim());
-  const filtrosAdicionalesActivos = [tipoInsumo, unidadMedidaId, ubicacion.trim()].filter(Boolean).length;
+      || Boolean(tipoInsumo) || Boolean(unidadMedidaId) || Boolean(ubicacion.trim()) || Boolean(almacenId);
+  const filtrosAdicionalesActivos = [tipoInsumo, unidadMedidaId, ubicacion.trim(), almacenId].filter(Boolean).length;
   const totalFiltrosActivos = filtrosAdicionalesActivos
     + (filtroEstatus !== "TODOS" || soloActivos ? 1 : 0)
     + (filtroStockBajo ? 1 : 0)
@@ -359,6 +378,7 @@ export default function InsumosPage() {
       tipoInsumo: tipoInsumo || undefined,
       unidadMedidaId: unidadMedidaId || undefined,
       ubicacion: ubicacion.trim() || undefined,
+      almacenId: almacenId || undefined,
         sortBy: sortField,
         direction: sortDirection
       });
@@ -443,13 +463,15 @@ export default function InsumosPage() {
       filtroStockBajo: false,
       tipoInsumo: "",
       unidadMedidaId: "",
-      ubicacion: ""
+      ubicacion: "",
+      almacenId: ""
     }));
     setPage(0);
   };
 
   const nombreTipoActivo = tiposDisponibles.find((tipo) => tipo.codigo === tipoInsumo)?.nombre || tipoInsumo;
   const nombreUnidadActiva = unidadesDisponibles.find((unidad) => String(unidad.id) === String(unidadMedidaId));
+  const almacenActivo = almacenesDisponibles.find((almacen) => String(almacen.id) === String(almacenId));
 
   return (
     <>
@@ -569,6 +591,20 @@ export default function InsumosPage() {
                   <i className="bi bi-sliders2-vertical" aria-hidden="true" />
                 </div>
                 <FiltroDropdown
+                  icono="bi-building"
+                  etiqueta="Almacén"
+                  valor={almacenId}
+                  placeholder="Todos los almacenes"
+                  opciones={[
+                    { valor: "", etiqueta: "Todos los almacenes" },
+                    ...almacenesDisponibles.map((almacen) => ({
+                      valor: almacen.id,
+                      etiqueta: `${almacen.nombre}${almacen.activo ? "" : " (inactivo)"}`
+                    }))
+                  ]}
+                  alCambiar={(valor) => actualizarFiltro("almacenId", valor)}
+                />
+                <FiltroDropdown
                   icono="bi-tag"
                   etiqueta="Tipo de insumo"
                   valor={tipoInsumo}
@@ -627,6 +663,11 @@ export default function InsumosPage() {
             {(filtroEstatus !== "TODOS" || soloActivos) && (
               <button type="button" className="insumos-filter-chip" onClick={() => aplicarEstadoRapido("TODOS")}>
                 <b>Estado</b> {soloActivos || filtroEstatus === "ACTIVO" ? "Activo" : "Inactivo"}<i className="bi bi-x" aria-hidden="true" />
+              </button>
+            )}
+            {almacenId && (
+              <button type="button" className="insumos-filter-chip" onClick={() => actualizarFiltro("almacenId", "")}>
+                <b>Almacén</b> {almacenActivo?.nombre || almacenId}<i className="bi bi-x" aria-hidden="true" />
               </button>
             )}
             {nombreTipoActivo && (

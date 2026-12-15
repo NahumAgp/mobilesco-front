@@ -42,6 +42,7 @@ export const API_PATHS = {
   // Insumos
   INSUMOS: `${API_VERSION}/insumos`,
   TIPOS_INSUMO: `${API_VERSION}/tipos-insumo`,
+  ALMACENES: `${API_VERSION}/almacenes`,
 
   // Maquinas y centros de Trabajo
   CENTRO_TRABAJO: `${API_VERSION}/centros-trabajo`,
