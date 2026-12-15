@@ -903,7 +903,7 @@ export default function InsumosPage() {
           onClose={() => setMostrarCarga(false)}
           onImport={(datos) => {
             setToastType(datos.errores ? "warning" : "success");
-            setToastMessage(`Carga desde Excel: ${datos.aplicados} insumos guardados${datos.errores ? `, ${datos.errores} con error` : ""}.`);
+            setToastMessage(`Carga desde Excel: ${datos.aplicados} ${datos.aplicados === 1 ? "insumo guardado" : "insumos guardados"}${datos.errores ? `, ${datos.errores} con error` : ""}.`);
             void recargar();
           }}
         />

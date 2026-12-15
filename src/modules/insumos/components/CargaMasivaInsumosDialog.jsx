@@ -9,6 +9,8 @@ const ACCIONES = {
 };
 
 const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+// Une las partes del resumen que traen algo: «1 nuevo · 2 cambian», sin «0 con error».
+const resumen = (partes) => partes.filter(Boolean).join(" · ");
 
 /**
  * Alta y modificación de insumos desde la plantilla de Excel: descarga, vista previa por renglón e importación.
@@ -128,8 +130,16 @@ export default function CargaMasivaInsumosDialog({ onClose, onImport, puedeAjust
               <div className="mt-3" role="status">
                 <div className={`alert ${resultado ? (resultado.errores ? "alert-warning" : "alert-success") : "alert-info"} mb-2`}>
                   {resultado
-                    ? `${plural(resultado.aplicados, "insumo guardado", "insumos guardados")} · ${plural(resultado.errores, "con error", "con error")}`
-                    : `${plural(vista.nuevos, "nuevo", "nuevos")} · ${plural(vista.actualizados, "cambia", "cambian")} · ${vista.sinCambios} sin cambios · ${plural(vista.errores, "con error", "con error")}`}
+                    ? resumen([
+                        plural(resultado.aplicados, "insumo guardado", "insumos guardados"),
+                        resultado.errores > 0 && `${resultado.errores} con error`,
+                      ])
+                    : resumen([
+                        vista.nuevos > 0 && plural(vista.nuevos, "nuevo", "nuevos"),
+                        vista.actualizados > 0 && plural(vista.actualizados, "cambia", "cambian"),
+                        vista.sinCambios > 0 && `${vista.sinCambios} sin cambios`,
+                        vista.errores > 0 && `${vista.errores} con error`,
+                      ]) || "El archivo no trae renglones"}
                 </div>
                 {vista?.errores > 0 && (
                   <p className="small text-muted mb-2">Los renglones con error no se importan; corrígelos en el archivo y vuelve a revisarlo.</p>
