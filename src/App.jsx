@@ -38,6 +38,10 @@ const LineaProductoPage = lazy(() => import("./modules/lineas-producto/pages/Lin
 const LineaProductoFormPage = lazy(() => import("./modules/lineas-producto/pages/LineaProductoFormPage.jsx"));
 const MaterialesPage = lazy(() => import("./modules/materiales/pages/MaterialesPage.jsx"));
 const MaterialFormPage = lazy(() => import("./modules/materiales/pages/MaterialFormPage.jsx"));
+const ComplementosProductoPage = lazy(() => import("./modules/complementos-producto/pages/ComplementosProductoPage.jsx"));
+const ComplementoFormPage = lazy(() => import("./modules/complementos-producto/pages/ComplementoFormPage.jsx"));
+const TiposComplementoPage = lazy(() => import("./modules/complementos-producto/pages/TiposComplementoPage.jsx"));
+const TipoComplementoFormPage = lazy(() => import("./modules/complementos-producto/pages/TipoComplementoFormPage.jsx"));
 const ModelosPage = lazy(() => import("./modules/modelos/pages/ModelosPage.jsx"));
 const ModelosFormPage = lazy(() => import("./modules/modelos/pages/ModelosFormPage.jsx"));
 const ColorPage = lazy(() => import("./modules/colores/pages/ColorPage.jsx"));
@@ -217,6 +221,12 @@ export default function App() {
         <Route path="/materiales" element={withPermission(<MaterialesPage />, "VIEW_MATERIALS")} />
         <Route path="/materiales/nuevo" element={withPermission(<MaterialFormPage />, ["VIEW_MATERIALS", "ACTION_MATERIALS_CREATE"])} />
         <Route path="/materiales/:id" element={withPermission(<MaterialFormPage />, ["VIEW_MATERIALS", "ACTION_MATERIALS_EDIT"])} />
+        <Route path="/complementos-producto" element={withPermission(<ComplementosProductoPage />, "VIEW_MATERIALS")} />
+        <Route path="/complementos-producto/nuevo" element={withPermission(<ComplementoFormPage />, ["VIEW_MATERIALS", "ACTION_MATERIALS_CREATE"])} />
+        <Route path="/complementos-producto/tipos" element={withPermission(<TiposComplementoPage />, "VIEW_MATERIALS")} />
+        <Route path="/complementos-producto/tipos/nuevo" element={withPermission(<TipoComplementoFormPage />, ["VIEW_MATERIALS", "ACTION_MATERIALS_CREATE"])} />
+        <Route path="/complementos-producto/tipos/:id" element={withPermission(<TipoComplementoFormPage />, ["VIEW_MATERIALS", "ACTION_MATERIALS_EDIT"])} />
+        <Route path="/complementos-producto/:id" element={withPermission(<ComplementoFormPage />, ["VIEW_MATERIALS", "ACTION_MATERIALS_EDIT"])} />
 
         {/* MODELOS */}
         <Route path="/modelos" element={withPermission(<ModelosPage />, "VIEW_MODELS")} />

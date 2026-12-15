@@ -198,6 +198,7 @@ export default function Sidebar({ isOpen, toggleSidebar, closeSidebar }) {
     can("VIEW_FAMILIES") && { to: "/familias", label: "Familias", icon: "bi-diagram-3", section: "Productos" },
     can("VIEW_MODELS") && { to: "/modelos", label: "Modelos", icon: "bi-badge-3d", section: "Productos" },
     can("VIEW_MATERIALS") && { to: "/materiales", label: "Materiales", shortLabel: "Material", icon: "bi-layers", section: "Productos" },
+    can("VIEW_MATERIALS") && { to: "/complementos-producto", label: "Complementos de producto", shortLabel: "Complementos", icon: "bi-puzzle", section: "Productos" },
     can("VIEW_COLORS") && { to: "/colores", label: "Colores", icon: "bi-palette", section: "Productos" },
     can("VIEW_PRODUCTS") && { to: "/productos", label: "Productos", shortLabel: "Productos", icon: "bi-box-seam", section: "Productos" },
     can("VIEW_PRODUCT_QUALITY") && { to: "/productos/calidad", label: "Calidad de datos", shortLabel: "Calidad", icon: "bi-clipboard-data", section: "Productos" },
@@ -472,6 +473,7 @@ export default function Sidebar({ isOpen, toggleSidebar, closeSidebar }) {
               {can("VIEW_FAMILIES") && <LinkItem to="/familias" label="Familias" icon="bi-diagram-3" sub onClick={() => handleRouteNavigation("/familias")} />}
               {can("VIEW_MODELS") && <LinkItem to="/modelos" label="Modelos" icon="bi-badge-3d" sub onClick={() => handleRouteNavigation("/modelos")} />}
               {can("VIEW_MATERIALS") && <LinkItem to="/materiales" label="Materiales" icon="bi-layers" sub onClick={() => handleRouteNavigation("/materiales")} />}
+              {can("VIEW_MATERIALS") && <LinkItem to="/complementos-producto" label="Complementos de producto" icon="bi-puzzle" sub onClick={() => handleRouteNavigation("/complementos-producto")} />}
               {can("VIEW_COLORS") && <LinkItem to="/colores" label="Colores" icon="bi-palette" sub onClick={() => handleRouteNavigation("/colores")} />}
               {can("VIEW_PRODUCTS") && <LinkItem to="/productos" label="Productos" icon="bi-box-seam" onClick={() => handleRouteNavigation("/productos")} />}
               {can("VIEW_PRODUCT_QUALITY") && <LinkItem to="/productos/calidad" label="Calidad de datos" icon="bi-clipboard-data" sub onClick={() => handleRouteNavigation("/productos/calidad")} />}

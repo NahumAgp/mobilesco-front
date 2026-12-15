@@ -11,6 +11,7 @@ const permissionsByPath = [
   ["/familias", "ACTION_FAMILIES_EDIT", "ACTION_FAMILIES_STATUS"],
   ["/modelos", "ACTION_MODELS_EDIT", "ACTION_MODELS_STATUS"],
   ["/materiales", "ACTION_MATERIALS_EDIT", "ACTION_MATERIALS_STATUS"],
+  ["/complementos-producto", "ACTION_MATERIALS_EDIT", "ACTION_MATERIALS_STATUS"],
   ["/colores", "ACTION_COLORS_EDIT", "ACTION_COLORS_STATUS"],
   ["/operaciones", "ACTION_OPERATIONS_EDIT", "ACTION_OPERATIONS_DELETE"]
 ];

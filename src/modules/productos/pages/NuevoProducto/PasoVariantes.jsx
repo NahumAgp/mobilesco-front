@@ -79,6 +79,9 @@ export default function PasoVariantes({
   opcionesCategoria,
   opcionesMaterial,
   opcionesColor,
+  tiposComplemento = [],
+  grupoComplemento = () => ({ activo: false, modelos: [], colores: [] }),
+  onCambiarComplemento = () => {},
   seleccion,
   onCambiarSeleccion,
   combinaciones,
@@ -91,6 +94,7 @@ export default function PasoVariantes({
   const nuevas = combinaciones.filter((item) => !item.existe);
   const aCrear = nuevas.filter((item) => !excluidas.has(item.key));
   const existentes = combinaciones.length - nuevas.length;
+  const conComplementos = combinaciones.some((item) => (item.complementos || []).length > 0);
 
   return (
     <div>
@@ -127,6 +131,56 @@ export default function PasoVariantes({
         mostrarMuestra
       />
 
+      {tiposComplemento.length > 0 && (
+        <section className="border rounded p-3 mb-3" aria-label="Complementos">
+          <h5 className="mb-1">Complementos</h5>
+          <div className="small text-muted mb-2">
+            Partes que se eligen aparte, cada una con su modelo y su color. Se crea un producto por cada combinación.
+          </div>
+          {tiposComplemento.map((tipo) => {
+            const grupo = grupoComplemento(tipo.id);
+            const nombre = tipo.nombre.toLowerCase();
+            return (
+              <div key={tipo.id} className="mt-2">
+                <div className="form-check form-switch">
+                  <input
+                    id={`lleva-complemento-${tipo.id}`}
+                    type="checkbox"
+                    className="form-check-input"
+                    checked={grupo.activo}
+                    onChange={(event) => onCambiarComplemento(tipo.id, { activo: event.target.checked })}
+                  />
+                  <label className="form-check-label fw-semibold" htmlFor={`lleva-complemento-${tipo.id}`}>
+                    Lleva {nombre}
+                  </label>
+                </div>
+                {grupo.activo && (
+                  <div className="mt-2 ms-md-4">
+                    <GrupoOpciones
+                      titulo={`Modelos de ${nombre}`}
+                      opciones={tipo.opciones}
+                      seleccion={grupo.modelos}
+                      onCambiar={(valor) => onCambiarComplemento(tipo.id, { modelos: valor })}
+                      onNuevo={() => onNuevo(`complemento:${tipo.id}`)}
+                      textoNuevo={`Nuevo modelo de ${nombre}`}
+                    />
+                    <GrupoOpciones
+                      titulo={`Colores de ${nombre}`}
+                      opciones={opcionesColor}
+                      seleccion={grupo.colores}
+                      onCambiar={(valor) => onCambiarComplemento(tipo.id, { colores: valor })}
+                      onNuevo={() => onNuevo(`colorComplemento:${tipo.id}`)}
+                      textoNuevo="Nuevo color"
+                      mostrarMuestra
+                    />
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </section>
+      )}
+
       <div className="d-flex flex-wrap align-items-baseline justify-content-between gap-2 mt-4 mb-2">
         <h5 className="mb-0">Productos que se van a crear</h5>
         <strong data-testid="total-a-crear">
@@ -141,7 +195,7 @@ export default function PasoVariantes({
 
       {combinaciones.length === 0 ? (
         <div className="text-muted border rounded p-3 bg-light">
-          Elige al menos un nivel/tamaño, un material y un color para ver los productos.
+          Elige al menos un nivel/tamaño, un material y un color (y modelo y color de cada complemento que lleve) para ver los productos.
         </div>
       ) : (
         <div className="table-responsive border rounded" style={{ maxHeight: "420px" }}>
@@ -152,6 +206,7 @@ export default function PasoVariantes({
                 <th>Nivel/Tamaño</th>
                 <th>Material</th>
                 <th>Color</th>
+                {conComplementos && <th>Complementos</th>}
                 <th>Nombre del producto</th>
               </tr>
             </thead>
@@ -179,6 +234,20 @@ export default function PasoVariantes({
                       />
                       {combinacion.color.nombre}
                     </td>
+                    {conComplementos && (
+                      <td>
+                        {(combinacion.complementos || []).length === 0 ? "-" : combinacion.complementos.map((item) => (
+                          <div key={item.tipo.id} className="text-nowrap">
+                            <span className="text-muted">{item.tipo.nombre}:</span> {item.modelo.nombre}{" "}
+                            <span
+                              className="d-inline-block rounded-circle border ms-1 me-1 align-middle"
+                              style={{ width: "12px", height: "12px", backgroundColor: item.color.hex || "#ccc" }}
+                            />
+                            {item.color.nombre}
+                          </div>
+                        ))}
+                      </td>
+                    )}
                     <td>
                       {combinacion.nombre}
                       {combinacion.existe && <span className="badge text-bg-secondary ms-2">Ya existe</span>}
