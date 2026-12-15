@@ -180,3 +180,19 @@ export function exportarInsumosExcel(filtros = {}) {
 
   return request(endpoint, { responseType: "blob" });
 }
+
+/** Plantilla para dar de alta o modificar insumos; con conInsumos trae el catálogo actual para editarlo. */
+export function descargarPlantillaInsumos(conInsumos = false) {
+  return request(`${API_PATHS.INSUMOS}/importacion/plantilla?conInsumos=${conInsumos}`, { responseType: "blob" });
+}
+
+/** Revisa (confirmar=false) o aplica (confirmar=true) una carga de insumos desde Excel. */
+export function procesarImportacionInsumos(archivo, { confirmar = false, ajustarExistencias = false } = {}) {
+  const datos = new FormData();
+  datos.append("archivo", archivo);
+  datos.append("ajustarExistencias", String(ajustarExistencias));
+  return request(`${API_PATHS.INSUMOS}/importacion${confirmar ? "" : "/vista-previa"}`, {
+    method: "POST",
+    body: datos,
+  });
+}

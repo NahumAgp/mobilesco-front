@@ -111,6 +111,7 @@ export function useInsumos({
     error,
     eliminarInsumo,
     actualizarEstadoInsumo,
-    ajustarStock
+    ajustarStock,
+    recargar: cargar
   };
 }

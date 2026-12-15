@@ -16,6 +16,7 @@ import {
   puedeGestionarCostosInsumos
 } from "../utils/costosPermisos.js";
 import InsumosTable from "./InsumosTable.jsx";
+import CargaMasivaInsumosDialog from "../components/CargaMasivaInsumosDialog.jsx";
 import PageHeader from "../../../components/Sistema/PageHeader.jsx";
 import Toast from "../../../components/ui/Toast.jsx";
 import "./InsumosPage.css";
@@ -190,6 +191,7 @@ export default function InsumosPage() {
   const [generandoCatalogoPdf, setGenerandoCatalogoPdf] = useState(false);
   const [ajusteStock, setAjusteStock] = useState(null);
   const [guardandoAjuste, setGuardandoAjuste] = useState(false);
+  const [mostrarCarga, setMostrarCarga] = useState(false);
 
   useEffect(() => {
     if (stockBajoDesdeUrl) {
@@ -246,7 +248,8 @@ export default function InsumosPage() {
     loadingLista,
     error,
     actualizarEstadoInsumo,
-    ajustarStock
+    ajustarStock,
+    recargar
   } = useInsumos({
     page,
     size: tamanoPagina,
@@ -516,6 +519,17 @@ export default function InsumosPage() {
               <i className="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>
               {generandoCatalogoPdf ? "Generando PDF..." : "Catálogo PDF con códigos de barras"}
             </button>
+            {puedeGestionarInsumos && (
+              <button
+                type="button"
+                className="btn btn-outline-success me-2"
+                onClick={() => setMostrarCarga(true)}
+                title="Dar de alta o modificar muchos insumos con una plantilla de Excel"
+              >
+                <i className="bi bi-file-earmark-arrow-up me-1" aria-hidden="true"></i>
+                Carga desde Excel
+              </button>
+            )}
             {puedeGestionarInsumos && (
               <button
                 className="btn insumos-brand-primary"
@@ -882,6 +896,17 @@ export default function InsumosPage() {
             </div>
           </div>
         </>
+      )}
+      {mostrarCarga && (
+        <CargaMasivaInsumosDialog
+          puedeAjustarStock={puedeAjustarStock}
+          onClose={() => setMostrarCarga(false)}
+          onImport={(datos) => {
+            setToastType(datos.errores ? "warning" : "success");
+            setToastMessage(`Carga desde Excel: ${datos.aplicados} insumos guardados${datos.errores ? `, ${datos.errores} con error` : ""}.`);
+            void recargar();
+          }}
+        />
       )}
     </>
   );
