@@ -63,7 +63,7 @@ const cargarCatalogoYFamiliasActivas = async (parametros) => {
 };
 
 const cargarProductosFamiliaCatalogo = async (familia) => {
-  const modelos = getLista(await obtenerModelosCatalogoPublico({ familiaId: familia.id }));
+  const modelos = getLista(await obtenerModelosCatalogoPublico({ familiaId: familia.id, incluirSinImagen: true }));
   const fichas = await Promise.all(modelos
     .filter((modelo) => modelo.modeloId != null)
     .map((modelo) => obtenerFichaCatalogoPublico(modelo.modeloId)));
@@ -333,6 +333,14 @@ const getImagenPrincipalModelo = (productos) => {
 
 const getImagenModelo = (productos) => getImagenPrincipalModelo(productos)
   || getImagenesProducto(productos[0] || {})[0] || null;
+
+const getColorKey = (producto) => listarColoresModelo([producto])[0]?.key;
+
+// Variante del modelo con ese color, de preferencia una que tenga foto.
+const getProductoDelColor = (modelo, colorKey) => {
+  const delColor = modelo.productos.filter((producto) => getColorKey(producto) === colorKey);
+  return delColor.find((producto) => getImagenesProducto(producto).length) || delColor[0] || null;
+};
 
 const construirModelos = (productos) => {
   const mapa = new Map();
@@ -660,6 +668,7 @@ function CatalogoFamiliasPage() {
   const [mensajePdf, setMensajePdf] = useState("");
   const [vistaPrevia, setVistaPrevia] = useState(null);
   const [modeloParaAgregar, setModeloParaAgregar] = useState(null);
+  const [colorPorModelo, setColorPorModelo] = useState({});
   const [resultadosBusqueda, setResultadosBusqueda] = useState([]);
   const [buscandoCatalogo, setBuscandoCatalogo] = useState(false);
   const [busquedaAbierta, setBusquedaAbierta] = useState(false);
@@ -915,24 +924,34 @@ function CatalogoFamiliasPage() {
             </div>}
             <div className="producto-catalogo-model-grid">
               {subfamilia.modelos.map((modelo) => {
-                const productoCarrito = modelo.productos[0];
+                const colorElegido = colorPorModelo[modelo.key];
+                const productoCarrito = (colorElegido && getProductoDelColor(modelo, colorElegido)) || modelo.productos[0];
                 const imagenTarjeta = getImagenesProducto(productoCarrito)[0] || modelo.imagen;
                 const productoIdCarrito = getProductoId(productoCarrito);
                 const agregando = validandoIds.has(String(productoIdCarrito));
+                const abrirProducto = () => productoIdCarrito && navigate(`/productos/catalogo/${productoIdCarrito}`);
                 return <article key={modelo.key} className="producto-catalogo-model-card">
-                <div className="producto-catalogo-model-card-image">
+                <button type="button" className="producto-catalogo-model-card-image" onClick={abrirProducto}
+                  disabled={!productoIdCarrito} aria-label={`Ver ${modelo.modelo}`} title="Ver producto">
                   {imagenTarjeta?.url ? <img src={imagenTarjeta.url} alt={modelo.modelo} loading="lazy" /> : <i className="bi bi-image" aria-hidden="true"></i>}
-                </div>
+                  <span className="producto-catalogo-model-card-ver" aria-hidden="true"><i className="bi bi-zoom-in"></i> Ver producto</span>
+                </button>
                 <div className="producto-catalogo-model-card-info">
-                  <h4>{modelo.modelo}</h4>
+                  <h4><button type="button" className="producto-catalogo-model-card-title" onClick={abrirProducto}
+                    disabled={!productoIdCarrito}>{modelo.modelo}</button></h4>
                   <div className="producto-catalogo-model-options" aria-label={`Variantes disponibles de ${modelo.modelo}`}>
                     <div className="producto-catalogo-model-option">
                       <span className="producto-catalogo-model-option-label">Colores</span>
                       <div className="producto-catalogo-model-option-values producto-catalogo-model-color-values">
-                        {modelo.colores.map((color) => <span className="producto-catalogo-model-color" key={color.key}
-                          title={color.nombre} aria-label={color.nombre}>
-                          <i aria-hidden="true" style={{ backgroundColor: color.hex }}></i>
-                        </span>)}
+                        {modelo.colores.map((color) => {
+                          const elegido = getColorKey(productoCarrito) === color.key;
+                          return <button type="button" key={color.key}
+                            className={`producto-catalogo-model-color${elegido ? " is-active" : ""}`}
+                            title={color.nombre} aria-label={`Ver en ${color.nombre}`} aria-pressed={elegido}
+                            onClick={() => setColorPorModelo((actual) => ({ ...actual, [modelo.key]: color.key }))}>
+                            <i aria-hidden="true" style={{ backgroundColor: color.hex }}></i>
+                          </button>;
+                        })}
                       </div>
                     </div>
                     <div className="producto-catalogo-model-option">
@@ -944,7 +963,7 @@ function CatalogoFamiliasPage() {
                   </div>
                   {puedeCotizar && <button type="button" className="producto-catalogo-add-cart"
                     disabled={!productoCarrito?.activo || !productoIdCarrito || agregando}
-                    onClick={() => setModeloParaAgregar(modelo)}>
+                    onClick={() => setModeloParaAgregar({ ...modelo, productoInicial: productoCarrito })}>
                     <i className={`bi ${agregando ? "bi-hourglass-split" : "bi-bag-plus"}`} aria-hidden="true"></i>
                     {agregando ? "Validando costos..." : "Agregar"}
                   </button>}
@@ -976,7 +995,7 @@ function CatalogoFamiliasPage() {
       {puedeCotizar && modeloParaAgregar && <CatalogoAgregarModal
         key={modeloParaAgregar.key}
         modelo={modeloParaAgregar}
-        initialProduct={modeloParaAgregar.productos[0]}
+        initialProduct={modeloParaAgregar.productoInicial || modeloParaAgregar.productos[0]}
         onClose={() => setModeloParaAgregar(null)}
         onAdd={agregar}
         validandoIds={validandoIds}
@@ -1155,9 +1174,12 @@ function ProductoCatalogoDetalle() {
     "color"
   );
 
+  // Primero las fotos de la variante elegida (cambian al elegir otro color); la del modelo va al final.
   const imagenes = useMemo(() => {
+    const lista = getImagenesProducto(productoSeleccionado || {});
     const principal = getImagenPrincipalModelo(productosDelModelo);
-    return principal ? [principal] : getImagenesProducto(productoSeleccionado || {});
+    if (principal && !lista.some((imagen) => imagen.url === principal.url)) lista.push(principal);
+    return lista;
   }, [productoSeleccionado, productosDelModelo]);
   const imagenActual = imagenes[imagenSeleccionada] || imagenes[0] || null;
 

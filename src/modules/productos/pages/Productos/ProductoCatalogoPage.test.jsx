@@ -60,7 +60,10 @@ describe("catálogo visual", () => {
 
     const cotizar = await screen.findByRole("button", { name: "Agregar a mi cotización" }, { timeout: 5000 });
     const galeria = screen.getByRole("region", { name: "Galeria del producto" });
-    expect(within(galeria).getAllByRole("img").every((imagen) => imagen.getAttribute("src").includes("/uploads/modelo.jpg"))).toBe(true);
+    // La foto del color elegido va primero; la del modelo queda en la galería.
+    const fuentes = within(galeria).getAllByRole("img").map((imagen) => imagen.getAttribute("src"));
+    expect(fuentes[0]).toContain("/uploads/variante-roja.jpg");
+    expect(fuentes.some((src) => src.includes("/uploads/modelo.jpg"))).toBe(true);
     await user.click(cotizar);
     const selector = await screen.findByRole("dialog");
     expect(within(selector).getByText("SILLA-ROJA")).toBeInTheDocument();
@@ -151,6 +154,38 @@ describe("catálogo visual", () => {
     expect(await screen.findByRole("heading", { name: "Concha uno" })).toBeInTheDocument();
     expect(screen.queryByText("Sin subfamilia")).not.toBeInTheDocument();
     expect(screen.queryByText("SUBFAMILIA")).not.toBeInTheDocument();
+  });
+
+  it("en la tarjeta, el color elegido cambia la foto y la foto abre el producto", async () => {
+    obtenerFamiliasActivasCatalogo.mockResolvedValue([{ id: 2, nombre: "SILLAS", lineaNombre: "ESCOLAR" }]);
+    obtenerModelosCatalogoPublico.mockResolvedValue([{ modeloId: 11 }]);
+    obtenerFichaCatalogoPublico.mockResolvedValue({
+      modeloId: 11, nombre: "Concha uno", familiaId: 2, familiaNombre: "SILLAS",
+      variantes: [
+        { productoId: 1, sku: "CONCHA-AZUL", activo: true, colorId: 7, colorNombre: "Azul", imagenPrincipalUrl: "/uploads/azul.jpg" },
+        { productoId: 2, sku: "CONCHA-ROJA", activo: true, colorId: 8, colorNombre: "Rojo", imagenPrincipalUrl: "/uploads/roja.jpg" },
+      ],
+    });
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={["/productos/catalogo/familias/sillas-escolares"]}>
+        <Routes>
+          <Route path="/productos/catalogo/familias/:familiaSlug" element={<ProductoCatalogoPage />} />
+          <Route path="/productos/catalogo/:id" element={<div>Ficha abierta</div>} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    const abrir = await screen.findByRole("button", { name: "Ver Concha uno" });
+    expect(within(abrir).getByRole("img").getAttribute("src")).toContain("/uploads/azul.jpg");
+    expect(obtenerModelosCatalogoPublico).toHaveBeenCalledWith({ familiaId: 2, incluirSinImagen: true });
+
+    await user.click(screen.getByRole("button", { name: "Ver en Rojo" }));
+    expect(within(abrir).getByRole("img").getAttribute("src")).toContain("/uploads/roja.jpg");
+    expect(screen.getByRole("button", { name: "Ver en Rojo" })).toHaveAttribute("aria-pressed", "true");
+
+    await user.click(abrir);
+    expect(await screen.findByText("Ficha abierta")).toBeInTheDocument();
   });
 
   it("omite el selector de subfamilia en la ficha si no hay ninguna", async () => {

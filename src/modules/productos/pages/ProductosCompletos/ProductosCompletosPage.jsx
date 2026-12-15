@@ -10,6 +10,8 @@ import { activarProducto, crearProductoCompleto, obtenerProductos, eliminarProdu
 import { obtenerModelos } from "../../../modelos/services/modelos";
 import { obtenerNiveles } from "../../services/niveles";
 import { obtenerColores } from "../../../colores/services/color";
+import { obtenerFamiliasActivas } from "../../../familias/services/familias";
+import { obtenerLineasActivas } from "../../../lineas-producto/services/lineaProducto";
 import { obtenerMaterialesActivos } from "../../../materiales/services/materiales";
 import ProductosListadoTable from "./components/ProductosListadoTable";
 import PageHeader from "../../../../components/Sistema/PageHeader";
@@ -20,7 +22,7 @@ import { getUser, hasPermission } from "../../../auth/services/authService.js";
 import SkuRevalidationModal from "./components/SkuRevalidationModal.jsx";
 import "./ProductosCompletosPage.css";
 import { FiltroBusqueda, FiltroOpciones, FiltrosBarra } from "../../../../components/ui/FiltrosBarra.jsx";
-import { Boxes, CircleDot, Layers, Palette } from "lucide-react";
+import { Boxes, CircleDot, FolderTree, Layers, Palette, Rows3 } from "lucide-react";
 import useFilasPorPantalla, { paginaEquivalente } from "../../../../hooks/useFilasPorPantalla.js";
 
 const PAGE_SIZE = 10;
@@ -33,6 +35,8 @@ const PAGE_INFO_DEFAULT = {
 const FILTROS_DEFAULT = {
   busqueda: "",
   filtroEstatus: "TODOS",
+  filtroLinea: "",
+  filtroFamilia: "",
   filtroModelo: "",
   filtroNivel: "",
   filtroColor: "",
@@ -163,6 +167,8 @@ export default function ProductosCompletosPage({ iniciarCreacion = false }) {
   const [categoriasCatalogo, setCategoriasCatalogo] = useState([]);
   const [materialesCatalogo, setMaterialesCatalogo] = useState([]);
   const [coloresCatalogo, setColoresCatalogo] = useState([]);
+  const [lineasCatalogo, setLineasCatalogo] = useState([]);
+  const [familiasCatalogo, setFamiliasCatalogo] = useState([]);
   const [loadingLista, setLoadingLista] = useState(false);
   const [errorLista, setErrorLista] = useState("");
   const [mensaje, setMensaje] = useState("");
@@ -173,6 +179,8 @@ export default function ProductosCompletosPage({ iniciarCreacion = false }) {
   const {
     busqueda: busquedaInput,
     filtroEstatus,
+    filtroLinea = "",
+    filtroFamilia = "",
     filtroModelo,
     filtroNivel,
     filtroColor,
@@ -201,6 +209,8 @@ export default function ProductosCompletosPage({ iniciarCreacion = false }) {
         size: tamanoPagina,
         busqueda,
         activo: filtroEstatus === "TODOS" ? undefined : filtroEstatus === "ACTIVO",
+        lineaId: filtroLinea,
+        familiaId: filtroFamilia,
         modeloId: filtroModelo,
         nivelId: filtroNivel,
         colorId: filtroColor,
@@ -220,16 +230,21 @@ export default function ProductosCompletosPage({ iniciarCreacion = false }) {
     } finally {
       setLoadingLista(false);
     }
-  }, [busqueda, filtroColor, filtroEstatus, filtroModelo, filtroNivel, page, sortDirection, sortField, tamanoPagina]);
+  }, [busqueda, filtroColor, filtroEstatus, filtroFamilia, filtroLinea, filtroModelo, filtroNivel, page, sortDirection, sortField, tamanoPagina]);
 
   const cargarCatalogos = async () => {
     try {
-      const [modelosResp, categoriasResp, materialesResp, coloresResp] = await Promise.all([
+      const [modelosResp, categoriasResp, materialesResp, coloresResp, lineasResp, familiasResp] = await Promise.all([
         obtenerModelos(),
         obtenerNiveles(),
         obtenerMaterialesActivos(),
-        obtenerColores()
+        obtenerColores(),
+        obtenerLineasActivas().catch(() => []),
+        obtenerFamiliasActivas().catch(() => [])
       ]);
+
+      setLineasCatalogo(getLista(lineasResp));
+      setFamiliasCatalogo(getLista(familiasResp));
 
       setModelosCatalogo(getLista(modelosResp));
       setCategoriasCatalogo(getLista(categoriasResp));
@@ -649,14 +664,30 @@ export default function ProductosCompletosPage({ iniciarCreacion = false }) {
     [productos, enriquecerProducto]
   );
 
+  const lineasDisponibles = useMemo(() => lineasCatalogo
+    .filter((linea) => linea?.id && linea?.nombre)
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, "es")), [lineasCatalogo]);
+
+  // La familia y el modelo se acotan a la línea/familia elegida para no ofrecer combinaciones vacías.
+  const familiasDisponibles = useMemo(() => familiasCatalogo
+    .filter((familia) => familia?.id && familia?.nombre)
+    .filter((familia) => !filtroLinea || String(familia.lineaId) === String(filtroLinea))
+    .map((familia) => ({
+      id: familia.id,
+      nombre: !filtroLinea && familia.lineaNombre ? `${familia.nombre} · ${familia.lineaNombre}` : familia.nombre
+    }))
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, "es")), [familiasCatalogo, filtroLinea]);
+
   const modelosDisponibles = useMemo(() => {
     const opciones = modelosCatalogo
+      .filter((modelo) => !filtroLinea || String(modelo?.lineaId) === String(filtroLinea))
+      .filter((modelo) => !filtroFamilia || String(modelo?.familiaId) === String(filtroFamilia))
       .map((modelo) => ({ id: modelo?.id, nombre: modelo?.nombre }))
       .filter((modelo) => modelo.id && modelo.nombre);
 
     return uniqueOptionsByLabel(opciones, (modelo) => modelo.nombre)
       .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
-  }, [modelosCatalogo]);
+  }, [filtroFamilia, filtroLinea, modelosCatalogo]);
 
   const nivelesDisponibles = useMemo(() => {
     const opciones = categoriasCatalogo
@@ -680,8 +711,8 @@ export default function ProductosCompletosPage({ iniciarCreacion = false }) {
   const totalPages = pageInfo.totalPages || 0;
   const paginaActual = totalPages > 0 ? Math.min(page, totalPages - 1) : 0;
   const productosPaginados = productosEnriquecidos;
-  const hayFiltrosActivos = Boolean(busquedaInput.trim()) || filtroEstatus !== "TODOS" || Boolean(filtroModelo) || Boolean(filtroNivel) || Boolean(filtroColor);
-  const mostrarVacio = !loadingLista && !errorLista && productos.length === 0;
+  const hayFiltrosActivos = Boolean(busquedaInput.trim()) || filtroEstatus !== "TODOS" || Boolean(filtroLinea) || Boolean(filtroFamilia) || Boolean(filtroModelo) || Boolean(filtroNivel) || Boolean(filtroColor);
+  const mostrarVacio = !loadingLista && !errorLista && productos.length === 0 && !hayFiltrosActivos;
   const mostrarSinCoincidencias = !loadingLista && !errorLista && productos.length === 0 && hayFiltrosActivos;
 
   useEffect(() => {
@@ -754,8 +785,10 @@ export default function ProductosCompletosPage({ iniciarCreacion = false }) {
       {errorLista && <div className="alert alert-danger">{errorLista}</div>}
 
       <div className="mb-3">
-      <FiltrosBarra hayFiltros={Boolean(busquedaInput || filtroModelo || filtroNivel || filtroColor || filtroEstatus !== "TODOS")} onLimpiar={() => actualizarFiltros(FILTROS_DEFAULT)}>
+      <FiltrosBarra hayFiltros={Boolean(busquedaInput || filtroLinea || filtroFamilia || filtroModelo || filtroNivel || filtroColor || filtroEstatus !== "TODOS")} onLimpiar={() => actualizarFiltros(FILTROS_DEFAULT)}>
         <FiltroBusqueda etiqueta="Buscar producto" placeholder="SKU, producto, modelo, nivel o color" value={busquedaInput} onChange={(v) => actualizarFiltros({ busqueda: v })} />
+        <FiltroOpciones etiqueta="Línea" icono={Rows3} value={filtroLinea} opciones={lineasDisponibles.map((l) => ({ value: String(l.id), label: l.nombre }))} onChange={(v) => actualizarFiltros({ filtroLinea: v, filtroFamilia: "", filtroModelo: "" })} />
+        <FiltroOpciones etiqueta="Familia" icono={FolderTree} value={filtroFamilia} opciones={familiasDisponibles.map((f) => ({ value: String(f.id), label: f.nombre }))} onChange={(v) => actualizarFiltros({ filtroFamilia: v, filtroModelo: "" })} />
         <FiltroOpciones etiqueta="Modelo" icono={Boxes} value={filtroModelo} opciones={modelosDisponibles.map((m) => ({ value: String(m.id), label: m.nombre }))} onChange={(v) => actualizarFiltros({ filtroModelo: v })} />
         <FiltroOpciones etiqueta="Nivel/Tamaño" icono={Layers} value={filtroNivel} opciones={nivelesDisponibles.map((n) => ({ value: String(n.id), label: n.nombre }))} onChange={(v) => actualizarFiltros({ filtroNivel: v })} />
         <FiltroOpciones etiqueta="Color" icono={Palette} value={filtroColor} opciones={coloresDisponibles.map((c) => ({ value: String(c.id), label: c.nombre }))} onChange={(v) => actualizarFiltros({ filtroColor: v })} />

@@ -4,6 +4,7 @@ import { CircleDot, ShieldCheck } from "lucide-react";
 
 import useDebouncedValue from "../../../hooks/useDebouncedValue.js";
 import usePersistedState from "../../../hooks/usePersistedState.js";
+import useFilasPorPantalla, { paginaEquivalente } from "../../../hooks/useFilasPorPantalla.js";
 import PageHeader from "../../../components/Sistema/PageHeader.jsx";
 import { FiltroBusqueda, FiltroOpciones, FiltrosBarra } from "../../../components/ui/FiltrosBarra.jsx";
 import { getUser, hasPermission } from "../../auth/services/authService.js";
@@ -11,7 +12,6 @@ import { importarFacturasXml, obtenerFacturasCfdi } from "../services/cfdi.js";
 import { ESTADOS_FACTURA, ESTADOS_SAT, folioFactura, formatoMoneda } from "../utils/cfdi.js";
 
 const FILTROS_DEFAULT = { busqueda: "", estado: "", estadoSat: "" };
-const TAMANO_PAGINA = 20;
 
 export default function FacturasCfdiPage() {
   const navigate = useNavigate();
@@ -21,6 +21,7 @@ export default function FacturasCfdiPage() {
   const [filtros, setFiltros] = usePersistedState("compras-facturas:filtros", FILTROS_DEFAULT);
   const busqueda = useDebouncedValue(filtros.busqueda, 350);
   const [page, setPage] = useState(0);
+  const tamanoPagina = useFilasPorPantalla({ onCambio: (nuevo, anterior) => setPage((actual) => paginaEquivalente(actual, anterior, nuevo)) });
   const [resultado, setResultado] = useState({ content: [], totalElements: 0, totalPages: 0 });
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
@@ -34,7 +35,7 @@ export default function FacturasCfdiPage() {
       setError("");
       const data = await obtenerFacturasCfdi({
         page,
-        size: TAMANO_PAGINA,
+        size: tamanoPagina,
         busqueda: busqueda.trim(),
         estado: filtros.estado,
         estadoSat: filtros.estadoSat
@@ -45,7 +46,7 @@ export default function FacturasCfdiPage() {
     } finally {
       setCargando(false);
     }
-  }, [busqueda, filtros.estado, filtros.estadoSat, page]);
+  }, [busqueda, filtros.estado, filtros.estadoSat, page, tamanoPagina]);
 
   useEffect(() => {
     cargar();
