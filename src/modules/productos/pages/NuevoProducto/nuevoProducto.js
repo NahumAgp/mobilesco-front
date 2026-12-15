@@ -11,47 +11,32 @@ export const getLista = (respuesta) => {
   return [];
 };
 
-/** Ruta legible de un modelo o clasificación: "Línea › Familia › Subfamilia". */
-export const rutaClasificacion = ({ lineaNombre, familiaNombre, subfamiliaNombre } = {}) =>
-  [lineaNombre, familiaNombre, subfamiliaNombre].map(texto).filter(Boolean).join(" › ");
+/** Ruta legible de un modelo o clasificación: "Línea › Familia". */
+export const rutaClasificacion = ({ lineaNombre, familiaNombre } = {}) =>
+  [lineaNombre, familiaNombre].map(texto).filter(Boolean).join(" › ");
 
-export const valorClasificacion = (familiaId, subfamiliaId = "") => `${familiaId || ""}::${subfamiliaId || ""}`;
+export const valorClasificacion = (familiaId) => String(familiaId || "");
 
+// Acepta también el formato anterior "familia::subfamilia" de borradores guardados.
 export const leerClasificacion = (valor = "") => {
-  const [familiaId = "", subfamiliaId = ""] = String(valor || "").split("::");
-  return { familiaId, subfamiliaId };
+  const [familiaId = ""] = String(valor || "").split("::");
+  return { familiaId };
 };
 
-/**
- * Una opción por familia y otra por cada subfamilia, para elegir la clasificación
- * en un solo buscador.
- */
-export const construirOpcionesClasificacion = (familias = [], subfamilias = []) => {
-  const opciones = [];
-  familias.forEach((familia) => {
-    const familiaId = familia.id ?? familia.ref;
-    const base = {
-      familiaId,
-      familiaNombre: familia.nombre,
-      lineaNombre: familia.lineaNombre || familia.linea?.nombre || "",
-      pendiente: Boolean(familia._pending)
-    };
-    opciones.push({ ...base, value: valorClasificacion(familiaId), subfamiliaId: "", subfamiliaNombre: "" });
-    subfamilias
-      .filter((subfamilia) => String(subfamilia.familiaId ?? subfamilia.familiaRef ?? subfamilia.familia?.id ?? "") === String(familiaId))
-      .forEach((subfamilia) => {
-        const subfamiliaId = subfamilia.id ?? subfamilia.ref;
-        opciones.push({
-          ...base,
-          value: valorClasificacion(familiaId, subfamiliaId),
-          subfamiliaId,
-          subfamiliaNombre: subfamilia.nombre,
-          pendiente: base.pendiente || Boolean(subfamilia._pending)
-        });
-      });
-  });
-  return opciones.sort((a, b) => rutaClasificacion(a).localeCompare(rutaClasificacion(b), "es"));
-};
+/** Una opción por familia, con su línea, para elegir la clasificación en un solo buscador. */
+export const construirOpcionesClasificacion = (familias = []) =>
+  familias
+    .map((familia) => {
+      const familiaId = familia.id ?? familia.ref;
+      return {
+        value: valorClasificacion(familiaId),
+        familiaId,
+        familiaNombre: familia.nombre,
+        lineaNombre: familia.lineaNombre || familia.linea?.nombre || "",
+        pendiente: Boolean(familia._pending)
+      };
+    })
+    .sort((a, b) => rutaClasificacion(a).localeCompare(rutaClasificacion(b), "es"));
 
 /**
  * Categorías que se pueden elegir. En un modelo existente primero van las que ya tiene
@@ -142,7 +127,7 @@ export const construirSolicitud = ({
   }
 
   const esNuevo = modo === "nuevo";
-  const { familiaId, subfamiliaId } = leerClasificacion(modeloNuevo.clasificacion);
+  const { familiaId } = leerClasificacion(modeloNuevo.clasificacion);
   const esRef = (valor) => String(valor || "").startsWith("draft-");
 
   const categoriasUsadas = new Map();
@@ -162,11 +147,7 @@ export const construirSolicitud = ({
     activo: true
   });
 
-  const familiaBorradores = (borradores.familias || []).filter((item) =>
-    item.ref === familiaId
-    || (borradores.subfamilias || []).some((sub) => sub.ref === subfamiliaId && sub.familiaRef === item.ref)
-  );
-  const subfamiliaBorradores = (borradores.subfamilias || []).filter((item) => item.ref === subfamiliaId);
+  const familiaBorradores = (borradores.familias || []).filter((item) => item.ref === familiaId);
   const lineaBorradores = (borradores.lineas || []).filter((linea) =>
     familiaBorradores.some((familia) => familia.lineaRef === linea.ref)
   );
@@ -187,16 +168,6 @@ export const construirSolicitud = ({
           lineaRef: item.lineaRef || undefined
         }))
       : [],
-    subfamilias: esNuevo
-      ? subfamiliaBorradores.map((item) => ({
-          ref: item.ref,
-          codigo: item.codigo,
-          nombre: item.nombre,
-          descripcion: item.descripcion,
-          familiaId: item.familiaId || undefined,
-          familiaRef: item.familiaRef || undefined
-        }))
-      : [],
     modelo: esNuevo
       ? {
           ref: MODELO_NUEVO_REF,
@@ -206,8 +177,6 @@ export const construirSolicitud = ({
           activo: true,
           familiaId: esRef(familiaId) ? undefined : Number(familiaId),
           familiaRef: esRef(familiaId) ? familiaId : undefined,
-          subfamiliaId: !subfamiliaId || esRef(subfamiliaId) ? undefined : Number(subfamiliaId),
-          subfamiliaRef: esRef(subfamiliaId) ? subfamiliaId : undefined,
           insumos: [],
           operaciones: [],
           categorias: [...categoriasUsadas.values()].map(categoriaBorrador)

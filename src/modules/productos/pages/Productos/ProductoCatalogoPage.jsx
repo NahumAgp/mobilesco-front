@@ -83,8 +83,6 @@ const cargarProductosFamiliaCatalogo = async (familia) => {
       familiaId: ficha.familiaId,
       familiaNombre: ficha.familiaNombre || familia.nombre,
       lineaNombre: familia.lineaNombre,
-      subfamiliaId: ficha.subfamiliaId,
-      subfamiliaNombre: ficha.subfamiliaNombre,
       colorId: variante.colorId,
       colorNombre: variante.colorNombre,
       colorHex: variante.colorHex,
@@ -225,7 +223,6 @@ const getModeloInfo = (productos) => {
     titulo: modelo || base?.nombre || "Modelo",
     modelo: modelo || "Sin modelo",
     familia: getTexto(base?.familiaNombre, base?.familia?.nombre, base?.modelo?.familia?.nombre),
-    subfamilia: getSubfamiliaNombre(base),
     linea: getTexto(base?.lineaNombre, base?.linea?.nombre, base?.modelo?.familia?.linea?.nombre)
   };
 };
@@ -918,10 +915,6 @@ function CatalogoFamiliasPage() {
           <div className="producto-catalogo-empty">Esta familia no existe en el catálogo.</div>}
         {!cargandoPagina && !error && paginaActual && <>
           {subfamilias.map((subfamilia) => <section key={subfamilia.key} className="producto-catalogo-subfamily-section">
-            {subfamilia.nombre && <div className="producto-catalogo-subfamily-heading">
-              <div><span>SUBFAMILIA</span><h3>{subfamilia.nombre}</h3></div>
-              <small>{subfamilia.modelos.length} modelos</small>
-            </div>}
             <div className="producto-catalogo-model-grid">
               {subfamilia.modelos.map((modelo) => {
                 const colorElegido = colorPorModelo[modelo.key];
@@ -1118,7 +1111,6 @@ function ProductoCatalogoDetalle() {
   const productosFamilia = useMemo(() => familiaActual?.productos || [], [familiaActual]);
   const modelosFamilia = useMemo(() => construirModelos(productosFamilia), [productosFamilia]);
   const subfamilias = useMemo(() => familiaActual?.subfamilias || [], [familiaActual]);
-  const totalSubfamilias = subfamilias.filter((subfamilia) => subfamilia.nombre).length;
 
   useEffect(() => {
     if (!subfamilias.length) {
@@ -1190,17 +1182,6 @@ function ProductoCatalogoDetalle() {
   const cambiarProducto = (producto) => {
     const productoId = getProductoId(producto);
     if (productoId) navigate(`/productos/catalogo/${productoId}`);
-  };
-
-  const cambiarSubfamilia = (subfamilia) => {
-    setSubfamiliaSeleccionada(subfamilia.key);
-    const primerProducto = subfamilia.modelos[0]?.productos?.[0] || subfamilia.productos[0];
-    if (primerProducto) cambiarProducto(primerProducto);
-  };
-
-  const cambiarSubfamiliaPorKey = (key) => {
-    const subfamilia = subfamilias.find((item) => item.key === key);
-    if (subfamilia) cambiarSubfamilia(subfamilia);
   };
 
   const cambiarModeloPorKey = (key) => {
@@ -1276,7 +1257,7 @@ function ProductoCatalogoDetalle() {
           />
         </div>
         <div className="producto-catalogo-count">
-          {familias.length} familias{totalSubfamilias > 0 ? ` / ${totalSubfamilias} subfamilias` : ""} / {modelos.length} modelos / {productosSubfamilia.length} productos
+          {familias.length} familias / {modelos.length} modelos / {productosSubfamilia.length} productos
         </div>
       </section>
 
@@ -1343,21 +1324,6 @@ function ProductoCatalogoDetalle() {
             </div>
 
             <div className="producto-catalogo-nav-selectors">
-              {subfamilias.length > 1 && <div className="producto-catalogo-nav-field">
-                <label htmlFor="catalogo-subfamilia">Subfamilia</label>
-                <select
-                  id="catalogo-subfamilia"
-                  value={subfamiliaSeleccionada}
-                  onChange={(event) => cambiarSubfamiliaPorKey(event.target.value)}
-                >
-                  {subfamilias.map((subfamilia) => (
-                    <option key={subfamilia.key} value={subfamilia.key}>
-                      {subfamilia.nombre || "Otros modelos"}
-                    </option>
-                  ))}
-                </select>
-              </div>}
-
               <div className="producto-catalogo-nav-field">
                 <label htmlFor="catalogo-modelo">Modelo</label>
                 <select id="catalogo-modelo" value={modeloSeleccionadoKey} onChange={(event) => cambiarModeloPorKey(event.target.value)}>
@@ -1375,10 +1341,6 @@ function ProductoCatalogoDetalle() {
                 <span>Familias</span>
                 <strong>{familias.length}</strong>
               </div>
-              {totalSubfamilias > 0 && <div>
-                <span>Subfamilias</span>
-                <strong>{totalSubfamilias}</strong>
-              </div>}
               <div>
                 <span>Modelos</span>
                 <strong>{modelos.length}</strong>
@@ -1404,7 +1366,7 @@ function ProductoCatalogoDetalle() {
                 <span>Modelo</span>
                 <strong>{modeloSeleccionado?.modelo || "-"}</strong>
                 <small>
-                  {[modeloSeleccionado?.linea, modeloSeleccionado?.familia, modeloSeleccionado?.subfamilia].filter(Boolean).join(" - ") || "Sin clasificacion"}
+                  {[modeloSeleccionado?.linea, modeloSeleccionado?.familia].filter(Boolean).join(" - ") || "Sin clasificacion"}
                 </small>
               </div>
               <div className="producto-catalogo-model-stats">
@@ -1490,10 +1452,6 @@ function ProductoCatalogoDetalle() {
                 <div>
                   <span>Familia</span>
                   <strong>{modeloSeleccionado?.familia || "-"}</strong>
-                </div>
-                <div>
-                  <span>Subfamilia</span>
-                  <strong>{modeloSeleccionado?.subfamilia || "-"}</strong>
                 </div>
                 <div>
                   <span>Modelo</span>

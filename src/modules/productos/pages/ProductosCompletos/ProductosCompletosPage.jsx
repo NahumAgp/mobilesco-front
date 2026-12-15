@@ -472,12 +472,10 @@ export default function ProductosCompletosPage({ iniciarCreacion = false }) {
       const refsMaterial = new Set(variantesNuevas.map((item) => item?.materialId).filter(esRef).map(String));
       const refsColor = new Set(variantesNuevas.map((item) => item?.colorId).filter(esRef).map(String));
       const familiaBorrador = (borradores?.familias || []).find((item) => String(item.ref) === String(modelo?.familiaRef));
-      const subfamiliaBorrador = (borradores?.subfamilias || []).find((item) => String(item.ref) === String(modelo?.subfamiliaRef));
-      const familiaRefNecesaria = modelo?.familiaRef || subfamiliaBorrador?.familiaRef;
+      const familiaRefNecesaria = modelo?.familiaRef;
       const familiaNecesaria = familiaBorrador || (borradores?.familias || []).find((item) => String(item.ref) === String(familiaRefNecesaria));
       const refsLinea = new Set(familiaNecesaria?.lineaRef ? [String(familiaNecesaria.lineaRef)] : []);
       const refsFamilia = new Set(familiaRefNecesaria ? [String(familiaRefNecesaria)] : []);
-      const refsSubfamilia = new Set(modelo?.subfamiliaRef ? [String(modelo.subfamiliaRef)] : []);
 
       if (variantesNuevas.length === 0) {
         throw new Error("Las combinaciones marcadas ya existen. Agrega al menos una variante nueva para guardar.");
@@ -497,16 +495,6 @@ export default function ProductosCompletosPage({ iniciarCreacion = false }) {
             lineaId: item.lineaId || undefined,
             lineaRef: item.lineaRef || undefined
           })),
-        subfamilias: (borradores?.subfamilias || [])
-          .filter((item) => refsSubfamilia.has(String(item.ref)))
-          .map((item) => ({
-            ref: item.ref,
-            codigo: item.codigo,
-            nombre: item.nombre,
-            descripcion: item.descripcion,
-            familiaId: item.familiaId || undefined,
-            familiaRef: item.familiaRef || undefined
-          })),
         modelo: modelo?._pending
           ? {
               ref: modelo.ref,
@@ -517,8 +505,6 @@ export default function ProductosCompletosPage({ iniciarCreacion = false }) {
               activo: modelo.activo !== false,
               familiaId: modelo.familiaId || undefined,
               familiaRef: modelo.familiaRef || undefined,
-              subfamiliaId: modelo.subfamiliaId || undefined,
-              subfamiliaRef: modelo.subfamiliaRef || undefined,
               insumos: (modelo.insumos || []).map((item) => Number(item?.id ?? item?.insumoId ?? item)).filter(Number.isFinite),
               operaciones: (modelo.operaciones || []).map((item) => Number(item?.id ?? item?.operacionId ?? item)).filter(Number.isFinite),
               categorias: [...(modelo.categorias || [])].sort(ordenarCategoriasPorCodigo).map((item) => ({

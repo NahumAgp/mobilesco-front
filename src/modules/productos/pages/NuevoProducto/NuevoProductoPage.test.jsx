@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   obtenerFamiliasActivas: vi.fn(),
-  obtenerSubfamiliasActivas: vi.fn(),
   obtenerLineasActivas: vi.fn(),
   obtenerModelosActivos: vi.fn(),
   obtenerModelosBuscador: vi.fn(),
@@ -17,7 +16,6 @@ const mocks = vi.hoisted(() => ({
   obtenerProductosPorModelo: vi.fn(),
 }));
 vi.mock("../../../familias/services/familias.js", () => ({ obtenerFamiliasActivas: mocks.obtenerFamiliasActivas }));
-vi.mock("../../../subfamilias/services/subfamilias.js", () => ({ obtenerSubfamiliasActivas: mocks.obtenerSubfamiliasActivas }));
 vi.mock("../../../lineas-producto/services/lineaProducto.js", () => ({ obtenerLineasActivas: mocks.obtenerLineasActivas }));
 vi.mock("../../../modelos/services/modelos.js", () => ({
   obtenerModelosActivos: mocks.obtenerModelosActivos,
@@ -72,7 +70,6 @@ describe("asistente de nuevo producto", () => {
     Object.values(mocks).forEach((mock) => mock.mockReset());
     mocks.obtenerLineasActivas.mockResolvedValue([{ id: 1, nombre: "Escolar" }]);
     mocks.obtenerFamiliasActivas.mockResolvedValue([{ id: 3, nombre: "Sillas", lineaNombre: "Escolar" }]);
-    mocks.obtenerSubfamiliasActivas.mockResolvedValue([]);
     mocks.obtenerModelosActivos.mockResolvedValue([{ id: 12, codigo: "ARP", nombre: "Silla arpa", familiaNombre: "Sillas" }]);
     mocks.obtenerModelosBuscador.mockResolvedValue([
       { id: 12, codigo: "ARP", nombre: "Silla arpa", familiaNombre: "Sillas", urlImagen: "/uploads/arpa.jpg", skus: ["SARP01", "SARP02"] },
@@ -89,7 +86,7 @@ describe("asistente de nuevo producto", () => {
     renderPagina();
 
     await user.type(await screen.findByLabelText(/Nombre del modelo/), "Silla nova");
-    await user.click(screen.getByPlaceholderText("Línea › Familia › Subfamilia"));
+    await user.click(screen.getByPlaceholderText("Línea › Familia"));
     await user.click(screen.getByRole("button", { name: "Escolar › Sillas" }));
     await user.click(screen.getByRole("button", { name: /Siguiente/ }));
 

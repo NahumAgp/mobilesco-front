@@ -19,11 +19,6 @@ vi.mock("../services/modelos.js", () => ({
 vi.mock("../../familias/services/familias.js", () => ({
   obtenerFamilias: vi.fn().mockResolvedValue([{ id: 4, codigo: "SP", nombre: "Sillas con paleta" }])
 }));
-vi.mock("../../subfamilias/services/subfamilias.js", () => ({
-  crearSubfamilia: vi.fn(),
-  obtenerCodigoSubfamiliaSugerido: vi.fn(),
-  obtenerSubfamiliasActivas: vi.fn().mockResolvedValue([])
-}));
 vi.mock("../../productos/services/productos.js", () => ({ obtenerProductos: vi.fn().mockResolvedValue([]) }));
 vi.mock("../../materiales/services/materialGateway.js", () => ({
   materialGateway: { obtenerMaterialesActivos: vi.fn().mockResolvedValue([]) }
