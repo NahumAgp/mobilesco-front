@@ -4,7 +4,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { obtenerFamiliasActivas } from "../../../familias/services/familias.js";
 import { obtenerSubfamiliasActivas } from "../../../subfamilias/services/subfamilias.js";
 import { obtenerLineasActivas } from "../../../lineas-producto/services/lineaProducto.js";
-import { obtenerModeloPorId, obtenerModelosActivos } from "../../../modelos/services/modelos.js";
+import { obtenerModeloPorId, obtenerModelosActivos, obtenerModelosBuscador } from "../../../modelos/services/modelos.js";
 import { obtenerMaterialesActivos } from "../../../materiales/services/materiales.js";
 import { obtenerColores } from "../../../colores/services/color.js";
 import { crearProductoCompleto, obtenerProductosPorModelo } from "../../services/productos";
@@ -76,7 +76,8 @@ export default function NuevoProductoPage() {
       cargarLista(obtenerLineasActivas()),
       cargarLista(obtenerFamiliasActivas()),
       cargarLista(obtenerSubfamiliasActivas()),
-      cargarLista(obtenerModelosActivos()),
+      // Con SKU y foto para buscar el modelo; si el servidor aún no lo ofrece, la lista simple.
+      cargarLista(obtenerModelosBuscador().catch(() => obtenerModelosActivos())),
       cargarLista(obtenerMaterialesActivos()),
       cargarLista(obtenerColores())
     ]).then(([lineas, familias, subfamilias, modelos, materiales, colores]) => {

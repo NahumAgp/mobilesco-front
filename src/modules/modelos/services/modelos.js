@@ -184,3 +184,8 @@ export function exportarModelosExcel(filtros = {}) {
 
   return request(endpoint, { responseType: "blob" });
 }
+
+/** Modelos activos con los SKU de sus productos y una foto, para buscar a cuál agregar productos. */
+export function obtenerModelosBuscador() {
+  return request(`${API_PATHS.MODELOS}/buscador`);
+}
