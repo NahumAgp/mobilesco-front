@@ -7,7 +7,7 @@ Cómo se clasifica el catálogo, cómo se da de alta un producto y cómo se calc
 
 Un producto sólo se puede cotizar cuando su costo está completo. Sigue este orden:
 
-1. Pulsa **Nuevo Producto** y crea el modelo con sus productos en el asistente (ver [Crear productos](#productos)). Ahí mismo puedes crear la familia, subfamilia, categorías, materiales y colores que falten.
+1. Pulsa **Nuevo Producto** y crea el modelo con sus productos en el asistente (ver [Crear productos](#productos)). Ahí mismo puedes crear la familia, categorías, materiales y colores que falten.
 2. En la ficha del [modelo](#modelos) captura medidas, insumos, operaciones e imágenes.
 3. Revisa la [hoja de costos](#hoja-de-costos).
 4. Cuando la ficha diga que el producto está **Lista para cotizar**, ya aparece en el [catálogo visual](#catalogo-visual).
@@ -33,14 +33,6 @@ Agrupan modelos dentro de una línea.
 1. Pulsa **Nueva familia**.
 2. Elige la línea, escribe el nombre y guarda.
 3. Filtra por **Línea** para revisar cómo quedó clasificada.
-
-## Subfamilias
-<!-- ruta: /subfamilias | permiso: VIEW_SUBFAMILIES | icono: bi-diagram-2 -->
-
-Son una división opcional dentro de una familia.
-
-1. Pulsa **Nueva subfamilia**.
-2. Elige la familia, escribe el nombre y guarda.
 
 ## Materiales
 <!-- ruta: /materiales | permiso: VIEW_MATERIALS | icono: bi-layers -->
@@ -88,7 +80,7 @@ Cada producto es una variante concreta: un modelo con su nivel, material y color
 2. Cambia información, clasificación o imágenes. Cada sección tiene su propio botón de guardar.
 3. Si cambias la clasificación, revisa el SKU que resulta.
 
-**Validar códigos** revisa los SKU del catálogo. Úsalo si hay códigos duplicados o inválidos.
+**Validar códigos** revisa los SKU del catálogo. Úsalo si hay códigos duplicados o inválidos. Los SKU creados antes de quitar las subfamilias conservan su letra (por ejemplo EPSCP-01-P-NE) y se toman como correctos.
 
 ## Insumos del producto
 <!-- permiso: ACTION_PRODUCTS_BOM | icono: bi-card-checklist -->

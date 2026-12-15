@@ -2,9 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { obtenerFamiliasActivas } from "../../../familias/services/familias.js";
-import { obtenerSubfamiliasActivas } from "../../../subfamilias/services/subfamilias.js";
 import { obtenerLineasActivas } from "../../../lineas-producto/services/lineaProducto.js";
-import { obtenerModeloPorId, obtenerModelosActivos } from "../../../modelos/services/modelos.js";
+import { obtenerModeloPorId, obtenerModelosActivos, obtenerModelosBuscador } from "../../../modelos/services/modelos.js";
 import { obtenerMaterialesActivos } from "../../../materiales/services/materiales.js";
 import { obtenerColores } from "../../../colores/services/color.js";
 import { crearProductoCompleto, obtenerProductosPorModelo } from "../../services/productos";
@@ -31,7 +30,7 @@ const PASO_IMAGENES = 2;
 const PASO_REVISAR = 3;
 
 const SELECCION_VACIA = { categorias: [], materiales: [], colores: [] };
-const BORRADORES_VACIOS = { lineas: [], familias: [], subfamilias: [], categorias: [], materiales: [], colores: [] };
+const BORRADORES_VACIOS = { lineas: [], familias: [], categorias: [], materiales: [], colores: [] };
 const MODELO_NUEVO_VACIO = { nombre: "", clasificacion: "", descripcionCorta: "" };
 const IMAGENES_VACIAS = { modelo: null, variantes: {} };
 
@@ -52,7 +51,7 @@ export default function NuevoProductoPage() {
   const [errores, setErrores] = useState({});
 
   const [catalogos, setCatalogos] = useState({
-    lineas: [], familias: [], subfamilias: [], modelos: [], categorias: [], materiales: [], colores: []
+    lineas: [], familias: [], modelos: [], categorias: [], materiales: [], colores: []
   });
   const [borradores, setBorradores] = useState(BORRADORES_VACIOS);
 
@@ -75,16 +74,15 @@ export default function NuevoProductoPage() {
     Promise.all([
       cargarLista(obtenerLineasActivas()),
       cargarLista(obtenerFamiliasActivas()),
-      cargarLista(obtenerSubfamiliasActivas()),
-      cargarLista(obtenerModelosActivos()),
+      // Con SKU y foto para buscar el modelo; si el servidor aún no lo ofrece, la lista simple.
+      cargarLista(obtenerModelosBuscador().catch(() => obtenerModelosActivos())),
       cargarLista(obtenerMaterialesActivos()),
       cargarLista(obtenerColores())
-    ]).then(([lineas, familias, subfamilias, modelos, materiales, colores]) => {
+    ]).then(([lineas, familias, modelos, materiales, colores]) => {
       if (!activo) return;
       setCatalogos({
         lineas,
         familias,
-        subfamilias,
         modelos,
         materiales,
         colores: colores.filter((color) => color.activo !== false)
@@ -135,11 +133,8 @@ export default function NuevoProductoPage() {
   }, [modo, modeloId]);
 
   const opcionesClasificacion = useMemo(
-    () => construirOpcionesClasificacion(
-      [...catalogos.familias, ...borradores.familias],
-      [...catalogos.subfamilias, ...borradores.subfamilias]
-    ),
-    [catalogos.familias, catalogos.subfamilias, borradores.familias, borradores.subfamilias]
+    () => construirOpcionesClasificacion([...catalogos.familias, ...borradores.familias]),
+    [catalogos.familias, borradores.familias]
   );
 
   const opcionesCategoria = useMemo(
@@ -265,14 +260,9 @@ export default function NuevoProductoPage() {
   };
 
   const guardarBorrador = (borrador) => {
-    const { familiaId } = leerClasificacion(modeloNuevo.clasificacion);
     if (modal === "familia") {
       agregarBorrador("familias", borrador);
       setModeloNuevo((prev) => ({ ...prev, clasificacion: valorClasificacion(borrador.ref) }));
-    } else if (modal === "subfamilia") {
-      agregarBorrador("subfamilias", borrador);
-      const padre = borrador.familiaRef || borrador.familiaId || familiaId;
-      setModeloNuevo((prev) => ({ ...prev, clasificacion: valorClasificacion(padre, borrador.ref) }));
     } else {
       const seccion = { categoria: "categorias", material: "materiales", color: "colores" }[modal];
       agregarBorrador(seccion, borrador);
@@ -298,14 +288,12 @@ export default function NuevoProductoPage() {
     const usados = (campo) => new Set(aCrear.map((combinacion) => combinacion[campo].key));
     const nombres = [];
     if (modo === "nuevo") {
-      const { familiaId, subfamiliaId } = leerClasificacion(modeloNuevo.clasificacion);
-      const familiasNuevas = borradores.familias.filter((item) => item.ref === familiaId
-        || borradores.subfamilias.some((sub) => sub.ref === subfamiliaId && sub.familiaRef === item.ref));
+      const { familiaId } = leerClasificacion(modeloNuevo.clasificacion);
+      const familiasNuevas = borradores.familias.filter((item) => item.ref === familiaId);
       borradores.lineas
         .filter((linea) => familiasNuevas.some((familia) => familia.lineaRef === linea.ref))
         .forEach((item) => nombres.push(`línea ${item.nombre}`));
       borradores.familias.filter((item) => item.ref === familiaId).forEach((item) => nombres.push(`familia ${item.nombre}`));
-      borradores.subfamilias.filter((item) => item.ref === subfamiliaId).forEach((item) => nombres.push(`subfamilia ${item.nombre}`));
     }
     const categorias = usados("categoria");
     const materiales = usados("material");
@@ -317,7 +305,6 @@ export default function NuevoProductoPage() {
   }, [aCrear, borradores, modo, modeloNuevo.clasificacion]);
 
   const propsModal = (() => {
-    const { familiaId } = leerClasificacion(modeloNuevo.clasificacion);
     switch (modal) {
       case "familia":
         return {
@@ -325,12 +312,6 @@ export default function NuevoProductoPage() {
           existingItems: [...catalogos.familias, ...borradores.familias],
           forcedLineaId: lineaParaFamilia,
           onCreateLinea: () => setModalLinea(true)
-        };
-      case "subfamilia":
-        return {
-          familias: [...catalogos.familias, ...borradores.familias],
-          existingItems: [...catalogos.subfamilias, ...borradores.subfamilias],
-          forcedFamiliaId: familiaId || ""
         };
       case "categoria":
         return { existingItems: opcionesCategoria };
@@ -390,7 +371,6 @@ export default function NuevoProductoPage() {
               cargandoModelo={cargandoModelo}
               errores={errores}
               onNuevaFamilia={() => setModal("familia")}
-              onNuevaSubfamilia={() => setModal("subfamilia")}
             />
           )}
           {paso === 1 && (

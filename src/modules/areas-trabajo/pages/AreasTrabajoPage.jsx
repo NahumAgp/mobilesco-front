@@ -13,6 +13,7 @@ import {
   crearAreaTrabajo,
   desactivarAreaTrabajo,
   obtenerCodigoSugeridoAreaTrabajo,
+  obtenerEmpleadosActivosParaAreas,
   obtenerAreasTrabajo
 } from "../services/areasTrabajo.js";
 import "./AreasTrabajoPage.css";
@@ -31,8 +32,35 @@ const initialForm = {
   codigo: "",
   nombre: "",
   descripcion: "",
-  activo: true
+  activo: true,
+  responsableEmpleadoId: "",
+  suplenteEmpleadoId: ""
 };
+
+/** Lista de empleados con los del área primero; conserva al asignado aunque ya no esté activo. */
+function SelectorEmpleado({ id, etiqueta, value, onChange, empleados, areaId, asignado, excluir }) {
+  const lista = empleados.filter((empleado) => String(empleado.id) !== String(excluir));
+  if (asignado?.id && !lista.some((empleado) => empleado.id === asignado.id)) {
+    lista.push({ id: asignado.id, nombre: `${asignado.nombre} (dado de baja)`, areaId: null });
+  }
+  const delArea = lista.filter((empleado) => empleado.areaId === areaId);
+  const otros = lista.filter((empleado) => empleado.areaId !== areaId);
+  const opcion = (empleado) => (
+    <option key={empleado.id} value={empleado.id}>
+      {empleado.nombre}{empleado.area && empleado.areaId !== areaId ? ` · ${empleado.area}` : ""}
+    </option>
+  );
+  return (
+    <div>
+      <label className="form-label" htmlFor={id}>{etiqueta}</label>
+      <select id={id} className="form-select" value={value} onChange={(event) => onChange(event.target.value)}>
+        <option value="">Sin asignar</option>
+        {delArea.length > 0 && <optgroup label="De esta área">{delArea.map(opcion)}</optgroup>}
+        {otros.length > 0 && <optgroup label={delArea.length ? "Otras áreas" : "Empleados"}>{otros.map(opcion)}</optgroup>}
+      </select>
+    </div>
+  );
+}
 const FILTROS_DEFAULT = {
   busqueda: "",
   soloActivas: false
@@ -52,6 +80,13 @@ export default function AreasTrabajoPage() {
   const [loading, setLoading] = useState(false);
   const [toastMessage, setToastMessage] = useState("");
   const [toastType, setToastType] = useState("success");
+  const [empleados, setEmpleados] = useState([]);
+
+  useEffect(() => {
+    obtenerEmpleadosActivosParaAreas()
+      .then((lista) => setEmpleados(Array.isArray(lista) ? lista : []))
+      .catch(() => setEmpleados([]));
+  }, []);
   const { codigoGenerado, generandoCodigo } = useGeneratedCatalogCode(
     form.nombre,
     !editando,
@@ -107,7 +142,9 @@ export default function AreasTrabajoPage() {
       if (editando) {
         await actualizarAreaTrabajo(editando.id, {
           ...payload,
-          codigo: form.codigo?.trim() || ""
+          codigo: form.codigo?.trim() || "",
+          responsableEmpleadoId: form.responsableEmpleadoId ? Number(form.responsableEmpleadoId) : null,
+          suplenteEmpleadoId: form.suplenteEmpleadoId ? Number(form.suplenteEmpleadoId) : null
         });
         setToastMessage("Area actualizada correctamente.");
       } else {
@@ -133,7 +170,9 @@ export default function AreasTrabajoPage() {
       codigo: area.codigo || "",
       nombre: area.nombre || "",
       descripcion: area.descripcion || "",
-      activo: area.activo ?? true
+      activo: area.activo ?? true,
+      responsableEmpleadoId: area.responsableId ? String(area.responsableId) : "",
+      suplenteEmpleadoId: area.suplenteId ? String(area.suplenteId) : ""
     });
   };
 
@@ -188,6 +227,7 @@ export default function AreasTrabajoPage() {
                     <th>Codigo</th>
                     <th>Area</th>
                     <th>Descripcion</th>
+                    <th>Registra avances</th>
                     <th>Estado</th>
                     <th className="text-end">Acciones</th>
                   </tr>
@@ -198,6 +238,14 @@ export default function AreasTrabajoPage() {
                       <td><span className="badge text-bg-light border">{area.codigo}</span></td>
                       <td className="fw-semibold">{area.nombre}</td>
                       <td className="text-muted">{area.descripcion || "-"}</td>
+                      <td>
+                        {area.responsableNombre || area.suplenteNombre ? (
+                          <>
+                            <div>{area.responsableNombre || "Sin responsable"}</div>
+                            {area.suplenteNombre && <small className="text-muted">Suplente: {area.suplenteNombre}</small>}
+                          </>
+                        ) : <span className="text-muted">Cualquiera del área</span>}
+                      </td>
                       <td>
                         <span className={`badge ${area.activo ? "text-bg-success" : "text-bg-secondary"}`}>
                           {area.activo ? "Activa" : "Inactiva"}
@@ -228,7 +276,7 @@ export default function AreasTrabajoPage() {
                     </tr>
                   )) : (
                     <tr>
-                      <td colSpan="5" className="text-center text-muted py-5">
+                      <td colSpan="6" className="text-center text-muted py-5">
                         No hay areas para mostrar
                       </td>
                     </tr>
@@ -291,6 +339,22 @@ export default function AreasTrabajoPage() {
                     placeholder="Area interna de trabajo"
                   />
                 </div>
+                {editando && (
+                  <fieldset className="d-grid gap-2">
+                    <legend className="form-label mb-0">Quién registra los avances</legend>
+                    <SelectorEmpleado id="areaResponsable" etiqueta="Responsable" value={form.responsableEmpleadoId}
+                      empleados={empleados} areaId={editando.id} excluir={form.suplenteEmpleadoId}
+                      asignado={editando.responsableId && { id: editando.responsableId, nombre: editando.responsableNombre }}
+                      onChange={(valor) => setForm((prev) => ({ ...prev, responsableEmpleadoId: valor }))} />
+                    <SelectorEmpleado id="areaSuplente" etiqueta="Suplente" value={form.suplenteEmpleadoId}
+                      empleados={empleados} areaId={editando.id} excluir={form.responsableEmpleadoId}
+                      asignado={editando.suplenteId && { id: editando.suplenteId, nombre: editando.suplenteNombre }}
+                      onChange={(valor) => setForm((prev) => ({ ...prev, suplenteEmpleadoId: valor }))} />
+                    <div className="form-text">
+                      Sólo ellos registran los avances del área. Sin ninguno, los registra cualquiera del área.
+                    </div>
+                  </fieldset>
+                )}
                 {editando && (
                   <div className="form-check form-switch">
                     <input

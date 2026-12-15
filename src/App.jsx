@@ -34,8 +34,6 @@ const UnidadesMedidaPage = lazy(() => import("./modules/unidades-medida/pages/Un
 const UnidadMedidaFormPage = lazy(() => import("./modules/unidades-medida/pages/UnidadMedidaFormPage.jsx"));
 const FamiliasPage = lazy(() => import("./modules/familias/pages/FamiliasPage.jsx"));
 const FamiliaFormPage = lazy(() => import("./modules/familias/pages/FamiliaFormPage.jsx"));
-const SubfamiliasPage = lazy(() => import("./modules/subfamilias/pages/SubfamiliasPage.jsx"));
-const SubfamiliaFormPage = lazy(() => import("./modules/subfamilias/pages/SubfamiliaFormPage.jsx"));
 const LineaProductoPage = lazy(() => import("./modules/lineas-producto/pages/LineaProductoPage.jsx"));
 const LineaProductoFormPage = lazy(() => import("./modules/lineas-producto/pages/LineaProductoFormPage.jsx"));
 const MaterialesPage = lazy(() => import("./modules/materiales/pages/MaterialesPage.jsx"));
@@ -207,11 +205,6 @@ export default function App() {
         <Route path="/familias" element={withPermission(<FamiliasPage />, "VIEW_FAMILIES")} />
         <Route path="/familias/nuevo" element={withPermission(<FamiliaFormPage />, ["VIEW_FAMILIES", "ACTION_FAMILIES_CREATE"])} />
         <Route path="/familias/:id" element={withPermission(<FamiliaFormPage />, ["VIEW_FAMILIES", "ACTION_FAMILIES_EDIT"])} />
-
-        {/* SUBFAMILIAS */}
-        <Route path="/subfamilias" element={withPermission(<SubfamiliasPage />, "VIEW_SUBFAMILIES")} />
-        <Route path="/subfamilias/nuevo" element={withPermission(<SubfamiliaFormPage />, ["VIEW_SUBFAMILIES", "ACTION_SUBFAMILIES_CREATE"])} />
-        <Route path="/subfamilias/:id" element={withPermission(<SubfamiliaFormPage />, ["VIEW_SUBFAMILIES", "ACTION_SUBFAMILIES_EDIT"])} />
 
         {/* LINEA - PRODUCTO */}
         <Route path="/lineas-producto" element={withPermission(<LineaProductoPage />, "VIEW_PRODUCT_LINES")} />

@@ -64,7 +64,7 @@ export default function TableroAreaPage() {
               <ul className="op-card tablero-area-recientes">
                 {resumen.recientes.map((avance) => (
                   <li key={avance.id}>
-                    <span><strong>{avance.operacion}: {numero(avance.cantidad)} {Number(avance.cantidad) === 1 ? "pieza" : "piezas"}</strong><small>{avance.ordenFolio} · {avance.producto}</small></span>
+                    <span><strong>{avance.operacion}: {numero(avance.cantidad)} {Number(avance.cantidad) === 1 ? "pieza" : "piezas"}</strong><small>{avance.ordenFolio} · {avance.producto}{avance.trabajador && ` · ${avance.trabajador}`}</small></span>
                     <time>{new Date(avance.fecha).toLocaleString("es-MX", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</time>
                   </li>
                 ))}

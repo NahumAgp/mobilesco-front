@@ -52,3 +52,7 @@ export function desactivarAreaTrabajo(id) {
     method: "PATCH"
   });
 }
+
+export function obtenerEmpleadosActivosParaAreas() {
+  return request(`${API_PATHS.AREAS_TRABAJO}/empleados-activos`);
+}

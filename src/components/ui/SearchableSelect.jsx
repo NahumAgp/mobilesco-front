@@ -34,7 +34,8 @@ export default function SearchableSelect({
   actionNode = null,
   keepOpenOnSelect = false,
   closeOnSelect = true,
-  className = ""
+  className = "",
+  inputId
 }) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
@@ -79,6 +80,7 @@ export default function SearchableSelect({
       <div className="d-flex gap-2 align-items-stretch">
         <div className="position-relative flex-grow-1">
           <input
+            id={inputId}
             type="text"
             className={`form-control ${error ? "is-invalid" : ""}`}
             value={open ? query : selectedOption ? getOptionLabel(selectedOption) : ""}

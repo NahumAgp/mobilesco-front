@@ -73,16 +73,13 @@ const construirCodigoMaterial = (material) => {
   return construirCodigoCatalogo(material, (iniciales || "MAT").slice(0, 3).padEnd(3, "X"));
 };
 
-const construirSku = ({ linea, familia, subfamilia, modelo, categoria, material, color }) => {
+// SKU de un producto nuevo: LÍNEA+FAMILIA+MODELO-NIVEL-MATERIAL-COLOR (sin subfamilia desde V47).
+const construirSku = ({ linea, familia, modelo, categoria, material, color }) => {
   const codigoLinea = construirCodigoCatalogo(linea, "X");
   const codigoFamilia = construirCodigoCatalogo(familia, "X");
-  const subfamiliaSku = subfamilia || modelo?.subfamilia;
-  const codigoSubfamilia = subfamiliaSku
-    ? construirCodigoCatalogo(subfamiliaSku, "")
-    : limpiarCodigo(modelo?.subfamiliaCodigo || modelo?.subfamilia_codigo || "");
   const codigoModelo = construirCodigoCatalogo(modelo, "X");
 
-  return `${codigoLinea}${codigoFamilia}${codigoSubfamilia}${codigoModelo}-${construirCodigoCategoria(categoria)}-${construirCodigoMaterial(material)}-${construirCodigoColor(color)}`;
+  return `${codigoLinea}${codigoFamilia}${codigoModelo}-${construirCodigoCategoria(categoria)}-${construirCodigoMaterial(material)}-${construirCodigoColor(color)}`;
 };
 
 const getParKey = (categoriaId, materialId, colorId) => `${categoriaId}::${materialId}::${colorId}`;
@@ -856,7 +853,6 @@ export default function VariantesStep({
           const sku = construirSku({
             linea: lineaActual,
             familia: familiaActual,
-            subfamilia: data?.modelo?.subfamilia || null,
             modelo: data?.modelo,
             categoria,
             material,

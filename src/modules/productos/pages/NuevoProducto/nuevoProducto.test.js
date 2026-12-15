@@ -5,20 +5,26 @@ import {
   construirOpcionesCatalogo,
   construirOpcionesCategoria,
   construirOpcionesClasificacion,
-  construirSolicitud
+  construirSolicitud,
+  leerClasificacion
 } from "./nuevoProducto.js";
 
 const materiales = construirOpcionesCatalogo("mat", [{ id: 1, nombre: "Metal" }, { id: 2, nombre: "Madera" }]);
 const colores = construirOpcionesCatalogo("col", [{ id: 5, nombre: "Negro" }], [{ ref: "draft-color-1", nombre: "Arena", codigo: "AR", hex: "#ddc" }]);
 
 describe("asistente de nuevo producto", () => {
-  it("ofrece familias y subfamilias como una sola ruta de clasificación", () => {
-    const opciones = construirOpcionesClasificacion(
-      [{ id: 3, nombre: "Sillas", lineaNombre: "Escolar" }],
-      [{ id: 9, nombre: "Apilables", familiaId: 3 }]
-    );
-    expect(opciones.map((opcion) => opcion.value)).toEqual(["3::", "3::9"]);
-    expect(opciones[1]).toMatchObject({ lineaNombre: "Escolar", familiaNombre: "Sillas", subfamiliaNombre: "Apilables" });
+  it("ofrece cada familia con su línea como ruta de clasificación", () => {
+    const opciones = construirOpcionesClasificacion([
+      { id: 3, nombre: "Sillas", lineaNombre: "Escolar" },
+      { id: 4, nombre: "Bancas", lineaNombre: "Escolar" }
+    ]);
+    expect(opciones.map((opcion) => opcion.value)).toEqual(["4", "3"]);
+    expect(opciones[1]).toMatchObject({ lineaNombre: "Escolar", familiaNombre: "Sillas" });
+  });
+
+  it("lee la familia también del formato anterior con subfamilia", () => {
+    expect(leerClasificacion("3::9")).toEqual({ familiaId: "3" });
+    expect(leerClasificacion("3")).toEqual({ familiaId: "3" });
   });
 
   it("en un modelo existente no repite las categorías globales que ya tiene", () => {
@@ -65,7 +71,6 @@ describe("asistente de nuevo producto", () => {
       ref: MODELO_NUEVO_REF,
       nombre: "Silla arpa",
       familiaId: 3,
-      subfamiliaId: 9,
       categorias: [{ ref: "cat-7", categoriaId: 7, nombre: "Base", activo: true }]
     });
     expect(solicitud.colores).toEqual([{ ref: "draft-color-1", codigo: "AR", nombre: "Arena", descripcion: undefined, hex: "#ddc" }]);
@@ -113,10 +118,10 @@ describe("asistente de nuevo producto", () => {
       modo: "nuevo",
       modeloNuevo: { nombre: "Banca", clasificacion: "draft-familia-1::" },
       combinaciones,
-      borradores: { familias: [{ ref: "draft-familia-1", nombre: "Bancas", codigo: "BA", lineaId: 2 }], subfamilias: [] }
+      borradores: { familias: [{ ref: "draft-familia-1", nombre: "Bancas", codigo: "BA", lineaId: 2 }] }
     });
     expect(solicitud.familias).toEqual([{ ref: "draft-familia-1", codigo: "BA", nombre: "Bancas", descripcion: undefined, lineaId: 2 }]);
-    expect(solicitud.modelo).toMatchObject({ familiaId: undefined, familiaRef: "draft-familia-1", subfamiliaId: undefined });
+    expect(solicitud.modelo).toMatchObject({ familiaId: undefined, familiaRef: "draft-familia-1" });
     expect(solicitud.lineas).toEqual([]);
   });
 
@@ -132,8 +137,7 @@ describe("asistente de nuevo producto", () => {
           { ref: "draft-linea-1", nombre: "Escolar", codigo: "ES" },
           { ref: "draft-linea-2", nombre: "Sin usar", codigo: "SU" }
         ],
-        familias: [{ ref: "draft-familia-1", nombre: "Bancas", codigo: "BA", lineaRef: "draft-linea-1" }],
-        subfamilias: []
+        familias: [{ ref: "draft-familia-1", nombre: "Bancas", codigo: "BA", lineaRef: "draft-linea-1" }]
       }
     });
     expect(solicitud.lineas).toEqual([{ ref: "draft-linea-1", codigo: "ES", nombre: "Escolar", descripcion: undefined }]);

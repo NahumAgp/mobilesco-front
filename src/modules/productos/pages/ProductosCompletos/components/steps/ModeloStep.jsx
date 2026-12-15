@@ -88,11 +88,9 @@ const getNombreLinea = (modelo = {}) =>
 const getNombreFamilia = (modelo = {}) =>
   modelo?.familia?.nombre || modelo?.familiaNombre || "";
 
-const getNombreSubfamilia = (modelo = {}) =>
-  modelo?.subfamilia?.nombre || modelo?.subfamiliaNombre || "";
 
 const getModeloLabel = (modelo = {}) => {
-  const ruta = [getNombreLinea(modelo), getNombreFamilia(modelo), getNombreSubfamilia(modelo), modelo?.nombre || "-"].filter(Boolean).join(" / ");
+  const ruta = [getNombreLinea(modelo), getNombreFamilia(modelo), modelo?.nombre || "-"].filter(Boolean).join(" / ");
   return `${modelo.codigo ? `[${modelo.codigo}] ` : ""}${ruta}`;
 };
 
@@ -133,14 +131,8 @@ export default function ModeloStep({ data, onUpdate, borradores, onUpsertDraft }
       descripcion: opcion?.descripcion || "",
       descripcionCorta: opcion?.descripcionCorta || "",
       familiaId: opcion?.familiaId || opcion?.familia?.id || "",
-      subfamiliaId: opcion?.subfamiliaId || opcion?.subfamilia?.id || "",
       familiaRef: undefined,
       familia: opcion?.familia || null,
-      subfamilia: opcion?.subfamilia || (opcion?.subfamiliaNombre ? {
-        id: opcion.subfamiliaId,
-        nombre: opcion.subfamiliaNombre,
-        codigo: opcion.subfamiliaCodigo
-      } : null),
       linea: opcion?.linea || null,
       categorias: Array.isArray(opcion?.categorias) ? opcion.categorias : [],
       materiales: Array.isArray(opcion?.materiales) ? opcion.materiales : [],
@@ -229,7 +221,7 @@ export default function ModeloStep({ data, onUpdate, borradores, onUpsertDraft }
                   {modelo?._pending && <span className="badge text-bg-warning ms-2">Pendiente</span>}
                 </div>
                 <div className="small text-muted">
-                  {[visible.codigo, [getNombreLinea(visible), getNombreFamilia(visible), visible?.subfamilia?.nombre || visible?.subfamiliaNombre].filter(Boolean).join(" / ")].filter(Boolean).join(" - ")}
+                  {[visible.codigo, [getNombreLinea(visible), getNombreFamilia(visible)].filter(Boolean).join(" / ")].filter(Boolean).join(" - ")}
                 </div>
               </div>
               <span className="badge text-bg-light ms-auto">{(visible.categorias || []).length} categorias</span>

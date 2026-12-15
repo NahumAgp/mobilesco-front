@@ -4,10 +4,6 @@ import { createPortal } from "react-dom";
 import { useGeneratedCatalogCode } from "../../../../hooks/useGeneratedCatalogCode.js";
 import { lineaProductoGateway } from "../../../lineas-producto/services/lineaProductoGateway.js";
 import { familiaGateway } from "../../../familias/services/familiaGateway.js";
-import {
-  crearSubfamilia,
-  obtenerCodigoSubfamiliaSugerido,
-} from "../../../subfamilias/services/subfamilias.js";
 
 const CONFIG = {
   linea: {
@@ -24,13 +20,6 @@ const CONFIG = {
     placeholder: "Ej. Pupitre",
     description: "La familia se creará dentro de la línea seleccionada.",
   },
-  subfamilia: {
-    title: "Nueva subfamilia",
-    eyebrow: "Clasificación específica",
-    icon: "bi-tags",
-    placeholder: "Ej. Mesabanco",
-    description: "La subfamilia se creará dentro de la familia seleccionada.",
-  },
 };
 
 const getBackendError = (error, field) =>
@@ -43,8 +32,6 @@ export default function ClasificacionCatalogCreateModal({
   tipo,
   lineaId,
   lineaNombre,
-  familiaId,
-  familiaNombre,
   onClose,
   onCreated,
 }) {
@@ -55,14 +42,12 @@ export default function ClasificacionCatalogCreateModal({
 
   const obtenerCodigo = useCallback((nombre) => {
     if (tipo === "linea") return lineaProductoGateway.obtenerCodigoSugerido(nombre);
-    if (tipo === "familia") return familiaGateway.obtenerCodigoSugerido(nombre, lineaId);
-    return obtenerCodigoSubfamiliaSugerido(nombre, familiaId);
-  }, [familiaId, lineaId, tipo]);
+    return familiaGateway.obtenerCodigoSugerido(nombre, lineaId);
+  }, [lineaId, tipo]);
 
   const codigoHabilitado = Boolean(
     tipo === "linea"
     || (tipo === "familia" && lineaId)
-    || (tipo === "subfamilia" && familiaId)
   );
   const { codigoGenerado, generandoCodigo } = useGeneratedCatalogCode(
     formData.nombre,
@@ -102,10 +87,6 @@ export default function ClasificacionCatalogCreateModal({
       setErrores({ general: "Selecciona primero una línea." });
       return;
     }
-    if (tipo === "subfamilia" && !familiaId) {
-      setErrores({ general: "Selecciona primero una familia." });
-      return;
-    }
 
     try {
       setGuardando(true);
@@ -118,17 +99,12 @@ export default function ClasificacionCatalogCreateModal({
       let creado;
       if (tipo === "linea") {
         creado = await lineaProductoGateway.crearLineaProducto(base);
-      } else if (tipo === "familia") {
+      } else {
         const parentId = Number(lineaId);
         creado = await familiaGateway.crearFamilia({
           ...base,
           lineaId: parentId,
           linea_id: parentId,
-        });
-      } else {
-        creado = await crearSubfamilia({
-          ...base,
-          familia_id: Number(familiaId),
         });
       }
       await onCreated({ tipo, creado, nombre });
@@ -183,7 +159,7 @@ export default function ClasificacionCatalogCreateModal({
             {tipo !== "linea" && (
               <div className="producto-catalog-parent">
                 <span>{tipo === "familia" ? "Línea seleccionada" : "Familia seleccionada"}</span>
-                <strong>{tipo === "familia" ? lineaNombre : familiaNombre}</strong>
+                <strong>{lineaNombre}</strong>
               </div>
             )}
 

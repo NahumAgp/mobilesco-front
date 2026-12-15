@@ -5,9 +5,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   obtenerFamiliasActivas: vi.fn(),
-  obtenerSubfamiliasActivas: vi.fn(),
   obtenerLineasActivas: vi.fn(),
   obtenerModelosActivos: vi.fn(),
+  obtenerModelosBuscador: vi.fn(),
   obtenerModeloPorId: vi.fn(),
   obtenerCategoriasGlobalesActivas: vi.fn(),
   obtenerMaterialesActivos: vi.fn(),
@@ -16,10 +16,10 @@ const mocks = vi.hoisted(() => ({
   obtenerProductosPorModelo: vi.fn(),
 }));
 vi.mock("../../../familias/services/familias.js", () => ({ obtenerFamiliasActivas: mocks.obtenerFamiliasActivas }));
-vi.mock("../../../subfamilias/services/subfamilias.js", () => ({ obtenerSubfamiliasActivas: mocks.obtenerSubfamiliasActivas }));
 vi.mock("../../../lineas-producto/services/lineaProducto.js", () => ({ obtenerLineasActivas: mocks.obtenerLineasActivas }));
 vi.mock("../../../modelos/services/modelos.js", () => ({
   obtenerModelosActivos: mocks.obtenerModelosActivos,
+  obtenerModelosBuscador: mocks.obtenerModelosBuscador,
   obtenerModeloPorId: mocks.obtenerModeloPorId,
 }));
 vi.mock("../../../modelos/services/categoriasGlobales.js", () => ({
@@ -70,8 +70,11 @@ describe("asistente de nuevo producto", () => {
     Object.values(mocks).forEach((mock) => mock.mockReset());
     mocks.obtenerLineasActivas.mockResolvedValue([{ id: 1, nombre: "Escolar" }]);
     mocks.obtenerFamiliasActivas.mockResolvedValue([{ id: 3, nombre: "Sillas", lineaNombre: "Escolar" }]);
-    mocks.obtenerSubfamiliasActivas.mockResolvedValue([]);
     mocks.obtenerModelosActivos.mockResolvedValue([{ id: 12, codigo: "ARP", nombre: "Silla arpa", familiaNombre: "Sillas" }]);
+    mocks.obtenerModelosBuscador.mockResolvedValue([
+      { id: 12, codigo: "ARP", nombre: "Silla arpa", familiaNombre: "Sillas", urlImagen: "/uploads/arpa.jpg", skus: ["SARP01", "SARP02"] },
+      { id: 13, codigo: "BAN", nombre: "Banco", familiaNombre: "Bancos", urlImagen: null, skus: ["BAN01"] },
+    ]);
     mocks.obtenerCategoriasGlobalesActivas.mockResolvedValue([{ id: 7, nombre: "Base" }, { id: 8, nombre: "Ejecutiva" }]);
     mocks.obtenerMaterialesActivos.mockResolvedValue([{ id: 1, nombre: "Metal" }]);
     mocks.obtenerColores.mockResolvedValue([{ id: 5, nombre: "Negro" }, { id: 6, nombre: "Azul" }, { id: 9, nombre: "Viejo", activo: false }]);
@@ -83,7 +86,7 @@ describe("asistente de nuevo producto", () => {
     renderPagina();
 
     await user.type(await screen.findByLabelText(/Nombre del modelo/), "Silla nova");
-    await user.click(screen.getByPlaceholderText("Línea › Familia › Subfamilia"));
+    await user.click(screen.getByPlaceholderText("Línea › Familia"));
     await user.click(screen.getByRole("button", { name: "Escolar › Sillas" }));
     await user.click(screen.getByRole("button", { name: /Siguiente/ }));
 
@@ -162,5 +165,24 @@ describe("asistente de nuevo producto", () => {
     expect(solicitud.modelo).toBeUndefined();
     expect(solicitud.variantes).toEqual([expect.objectContaining({ modeloId: 12, categoriaId: 40, materialId: 1, colorId: 6 })]);
     expect(await screen.findByText(/ficha \/modelos\/12 Se creó 1 producto/)).toBeInTheDocument();
+  });
+
+  it("busca el modelo existente por SKU y muestra su foto", async () => {
+    const user = userEvent.setup();
+    mocks.obtenerModeloPorId.mockResolvedValue({ id: 12, nombre: "Silla arpa", categorias: [], materiales: [] });
+    mocks.obtenerProductosPorModelo.mockResolvedValue([]);
+    const { container } = renderPagina();
+
+    await user.click(await screen.findByLabelText(/Agregar a un modelo existente/));
+    const buscador = screen.getByRole("textbox", { name: /^Modelo/ });
+    await user.click(buscador);
+    await user.type(buscador, "sarp02");
+
+    expect(screen.queryByText("Banco")).not.toBeInTheDocument();
+    expect(screen.getByText("SKU: SARP02")).toBeInTheDocument();
+    await user.click(screen.getByText("Silla arpa"));
+
+    await waitFor(() => expect(mocks.obtenerModeloPorId).toHaveBeenCalledWith(12));
+    expect(container.querySelector('img[src$="/uploads/arpa.jpg"]')).toBeInTheDocument();
   });
 });

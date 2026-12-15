@@ -98,7 +98,8 @@
 .ruta-paso-captura .btn,
 .ruta-paso-captura .form-control,
 .captura-barra .btn,
-.captura-barra .form-control { min-height: 44px; }
+.captura-barra .form-control,
+.captura-barra .form-select { min-height: 44px; }
 
 .captura-barra {
   position: sticky;
@@ -118,6 +119,7 @@
 .captura-barra p { flex: 1 0 100%; margin: 0; color: var(--ms-ok-tx); }
 .captura-barra p.es-error { color: var(--ms-dng-tx); }
 .captura-barra .form-control { flex: 1 1 200px; width: auto; }
+.captura-barra .form-select { flex: 0 1 260px; width: auto; }
 
 .tarea-area-barra {
   display: block;
