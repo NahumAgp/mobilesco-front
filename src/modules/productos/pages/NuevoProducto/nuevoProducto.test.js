@@ -50,6 +50,66 @@ describe("asistente de nuevo producto", () => {
     expect(combinaciones[1].existe).toBe(false);
   });
 
+  it("con varios complementos multiplica por modelo y color de cada uno y reconoce los que ya existen", () => {
+    const categorias = construirOpcionesCategoria({ categoriasModelo: [{ id: 40, nombre: "Base" }] });
+    const paleta = { id: 1, nombre: "PALETA" };
+    const asiento = { id: 2, nombre: "ASIENTO" };
+    const paletas = construirOpcionesCatalogo("comp", [{ id: 70, codigo: "GF", nombre: "GOTA FORMAICA" }], [
+      { ref: "draft-complemento-1", tipoId: 1, codigo: "CP", nombre: "PALETA CUADRADA PP" }
+    ]);
+    const asientos = construirOpcionesCatalogo("comp", [{ id: 80, codigo: "AC", nombre: "ACOJINADO" }]);
+    const combinaciones = construirCombinaciones({
+      categorias,
+      materiales: materiales.slice(0, 1),
+      colores: colores.slice(0, 1),
+      gruposComplemento: [
+        { tipo: paleta, modelos: paletas, colores: colores.slice(0, 1) },
+        { tipo: asiento, modelos: asientos, colores }
+      ],
+      // Así llegan del servidor: id_nivel, id_material... y la lista de complementos.
+      productosExistentes: [{
+        id_nivel: 40, id_material: 1, id_color: 5,
+        complementos: [{ tipoId: 2, complementoId: 80, colorId: 5 }, { tipoId: 1, complementoId: 70, colorId: 5 }]
+      }],
+      modeloNombre: "Concha"
+    });
+
+    // 2 paletas × 1 color × 1 asiento × 2 colores
+    expect(combinaciones).toHaveLength(4);
+    expect(combinaciones[0]).toMatchObject({
+      existe: true,
+      nombre: "CONCHA BASE METAL NEGRO PALETA GOTA FORMAICA NEGRO ASIENTO ACOJINADO NEGRO"
+    });
+    // Si el modelo ya empieza con el tipo no se repite.
+    expect(combinaciones[2].nombre).toBe("CONCHA BASE METAL NEGRO PALETA CUADRADA PP NEGRO ASIENTO ACOJINADO NEGRO");
+    expect(combinaciones.filter((item) => item.existe)).toHaveLength(1);
+
+    const solicitud = construirSolicitud({ modo: "existente", modelo: { id: 12, nombre: "Concha" }, combinaciones, borradores: {} });
+    expect(solicitud.complementos).toEqual([
+      { ref: "draft-complemento-1", tipoId: 1, codigo: "CP", nombre: "PALETA CUADRADA PP", descripcion: undefined }
+    ]);
+    expect(solicitud.variantes).toHaveLength(3);
+    expect(solicitud.variantes[0].complementos).toEqual([
+      { complementoId: 70, complementoRef: undefined, colorId: 5, colorRef: undefined },
+      { complementoId: 80, complementoRef: undefined, colorId: undefined, colorRef: "draft-color-1" }
+    ]);
+    expect(solicitud.colores).toEqual([expect.objectContaining({ ref: "draft-color-1" })]);
+    expect(solicitud.variantes[1].complementos[0]).toMatchObject({ complementoRef: "draft-complemento-1", colorId: 5 });
+  });
+
+  it("sin complementos manda la lista vacía", () => {
+    const categorias = construirOpcionesCategoria({ categoriasModelo: [{ id: 40, nombre: "Base" }] });
+    const combinaciones = construirCombinaciones({
+      categorias,
+      materiales: materiales.slice(0, 1),
+      colores: colores.slice(0, 1)
+    });
+    expect(combinaciones).toHaveLength(1);
+    const solicitud = construirSolicitud({ modo: "existente", modelo: { id: 12 }, combinaciones, borradores: {} });
+    expect(solicitud.variantes[0].complementos).toEqual([]);
+    expect(solicitud.complementos).toEqual([]);
+  });
+
   it("arma la solicitud de un modelo nuevo con sus categorías y catálogos nuevos usados", () => {
     const categorias = construirOpcionesCategoria({ categoriasGlobales: [{ id: 7, nombre: "Base" }, { id: 8, nombre: "Ejecutiva" }] });
     const combinaciones = construirCombinaciones({

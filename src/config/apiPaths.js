@@ -40,6 +40,7 @@ export const API_PATHS = {
 
   PRODUCTOS: `${API_VERSION}/productos`,
   MATERIALES: `${API_VERSION}/materiales`,
+  COMPLEMENTOS_PRODUCTO: `${API_VERSION}/complementos-producto`,
   // Insumos
   INSUMOS: `${API_VERSION}/insumos`,
   TIPOS_INSUMO: `${API_VERSION}/tipos-insumo`,

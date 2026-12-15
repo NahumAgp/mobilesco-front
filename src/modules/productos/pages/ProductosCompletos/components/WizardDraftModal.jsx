@@ -179,7 +179,8 @@ const MODAL_CONFIG = {
   familia: { titulo: "Nueva familia", icono: "bi-collection", descripcion: true },
   categoria: { titulo: "Nuevo nivel/tamaño", icono: "bi-folder", descripcion: true },
   material: { titulo: "Nuevo material", icono: "bi-box-seam", descripcion: true },
-  color: { titulo: "Nuevo color", icono: "bi-palette", descripcion: true }
+  color: { titulo: "Nuevo color", icono: "bi-palette", descripcion: true },
+  complemento: { titulo: "Nuevo complemento", icono: "bi-puzzle", descripcion: true }
 };
 
 export function SimpleDraftModal({
