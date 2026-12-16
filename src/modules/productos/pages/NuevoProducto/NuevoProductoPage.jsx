@@ -103,6 +103,29 @@ export default function NuevoProductoPage() {
     };
   }, []);
 
+  // Las familias se cargan al abrir el asistente; si se dan de alta en otra pestaña
+  // (catálogo de Familias) se vuelven a pedir al regresar, para que aparezcan sin recargar.
+  // Si la consulta falla se conserva la lista que ya había.
+  const recargarFamilias = useCallback(() => obtenerFamiliasActivas()
+    .then((respuesta) => {
+      const familias = getLista(respuesta);
+      setCatalogos((prev) => ({ ...prev, familias }));
+    })
+    .catch((err) => console.error("No se pudieron actualizar las familias:", err)), []);
+
+  useEffect(() => {
+    if (cargando) return undefined;
+    const alVolver = () => {
+      if (document.visibilityState === "visible") recargarFamilias();
+    };
+    window.addEventListener("focus", alVolver);
+    document.addEventListener("visibilitychange", alVolver);
+    return () => {
+      window.removeEventListener("focus", alVolver);
+      document.removeEventListener("visibilitychange", alVolver);
+    };
+  }, [cargando, recargarFamilias]);
+
   // Al elegir un modelo existente se cargan sus categorías y productos, y se
   // preseleccionan sus categorías y materiales: lo común es agregar colores.
   useEffect(() => {
@@ -438,7 +461,11 @@ export default function NuevoProductoPage() {
               onElegirModelo={setModeloId}
               cargandoModelo={cargandoModelo}
               errores={errores}
-              onNuevaFamilia={() => setModal("familia")}
+              onNuevaFamilia={() => {
+                // Lista al día para que el aviso de duplicados y el código propuesto sean correctos.
+                recargarFamilias();
+                setModal("familia");
+              }}
             />
           )}
           {paso === 1 && (

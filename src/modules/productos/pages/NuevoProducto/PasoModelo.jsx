@@ -140,9 +140,16 @@ export default function PasoModelo({
               searchPlaceholder="Busca por línea o familia..."
               getOptionValue={(opcion) => opcion.value}
               getOptionLabel={(opcion) => `${rutaClasificacion(opcion)}${opcion.pendiente ? " (nueva)" : ""}`}
-              getOptionSearchText={(opcion) => rutaClasificacion(opcion).toLowerCase()}
+              getOptionSearchText={(opcion) => `${rutaClasificacion(opcion)} ${opcion.codigo || ""}`}
+              renderOptionLabel={(opcion) => (
+                <>
+                  {rutaClasificacion(opcion)}
+                  {opcion.codigo && <span className="text-muted small ms-2">[{opcion.codigo}]</span>}
+                  {opcion.pendiente && " (nueva)"}
+                </>
+              )}
               error={errores.clasificacion}
-              emptyText="No hay familias activas"
+              emptyText={opcionesClasificacion.length ? "Ninguna familia coincide. Si no existe, créala con «+ Nueva familia»." : "No hay familias activas"}
             />
             <div className="d-flex gap-3 mt-1">
               <button type="button" className="btn btn-link btn-sm p-0" onClick={onNuevaFamilia}>

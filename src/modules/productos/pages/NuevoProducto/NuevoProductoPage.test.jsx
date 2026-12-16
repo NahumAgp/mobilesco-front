@@ -199,6 +199,23 @@ describe("asistente de nuevo producto", () => {
     expect(await screen.findByText(/ficha \/modelos\/30 Se crearon 3 productos/)).toBeInTheDocument();
   }, 20000);
 
+  it("encuentra la familia sin acentos y recarga la lista al pedir una nueva", async () => {
+    const user = userEvent.setup();
+    mocks.obtenerFamiliasActivas.mockResolvedValue([
+      { id: 3, nombre: "Sillas", lineaId: 1, lineaNombre: "Escolar", codigo: "S" },
+      { id: 4, nombre: "Módulos de recepción", lineaId: 1, lineaNombre: "Escolar", codigo: "M" }
+    ]);
+    renderPagina();
+
+    await user.type(await screen.findByPlaceholderText("Línea › Familia"), "modulos de recepcion");
+    expect(screen.getByRole("button", { name: /Escolar › Módulos de recepción/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Escolar › Sillas/ })).not.toBeInTheDocument();
+
+    const llamadas = mocks.obtenerFamiliasActivas.mock.calls.length;
+    await user.click(screen.getByRole("button", { name: "+ Nueva familia" }));
+    expect(mocks.obtenerFamiliasActivas.mock.calls.length).toBeGreaterThan(llamadas);
+  });
+
   it("pide nombre y clasificación antes de seguir", async () => {
     const user = userEvent.setup();
     renderPagina();

@@ -241,6 +241,11 @@ export function SimpleDraftModal({
     tipo !== "familia" || String(getLineaIdFamilia(item)) === String(form.lineaId || "");
   const nombreDuplicadoActual = buscarDuplicado(existingItems, "nombre", form.nombre, form.ref, mismoPadre);
   const codigoDuplicadoActual = buscarDuplicado(existingItems, "codigo", form.codigo, form.ref, mismoPadre);
+  // El código de familia solo es único dentro de su línea: la misma familia dada de alta en otra
+  // línea recibe el mismo código. Se avisa para no duplicarla por no haberla encontrado en la lista.
+  const familiaEnOtraLinea = tipo === "familia" && !nombreDuplicadoActual && form.nombre?.trim()
+    ? buscarDuplicado(existingItems, "nombre", form.nombre, form.ref, (item) => !mismoPadre(item))
+    : null;
 
   const guardar = (event) => {
     event.preventDefault();
@@ -370,6 +375,17 @@ export function SimpleDraftModal({
                       {nombreDuplicadoActual
                         ? `El nombre ya esta usado por ${nombreDuplicadoActual._pending ? "otro borrador" : "un registro existente"}.`
                         : `El codigo ${form.codigo} ya esta ocupado.`}
+                    </div>
+                  </div>
+                )}
+                {familiaEnOtraLinea && (
+                  <div className="col-12">
+                    <div className="alert alert-warning mb-0 py-2" role="alert">
+                      <i className="bi bi-exclamation-triangle me-2"></i>
+                      Ya existe la familia «{familiaEnOtraLinea.nombre}»
+                      {getLineaNombreFamilia(familiaEnOtraLinea) ? ` en la línea ${getLineaNombreFamilia(familiaEnOtraLinea)}` : " en otra línea"}
+                      {familiaEnOtraLinea.codigo ? ` (código ${familiaEnOtraLinea.codigo})` : ""}.
+                      {" "}Si es la misma, cancela y elígela en la lista; crearla aquí la duplicaría en esta línea.
                     </div>
                   </div>
                 )}

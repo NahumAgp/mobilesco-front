@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { familiaGateway } from "../services/familiaGateway.js";
@@ -62,6 +62,7 @@ export default function FamiliaForm({ familiaId }) {
     activo: true
   });
   const [lineas, setLineas] = useState([]);
+  const [lineaOriginalId, setLineaOriginalId] = useState("");
   const [modelosFamilia, setModelosFamilia] = useState([]);
   const [cargandoClasificacion, setCargandoClasificacion] = useState(false);
   const [errorClasificacion, setErrorClasificacion] = useState("");
@@ -117,6 +118,7 @@ export default function FamiliaForm({ familiaId }) {
           lineaId: data.lineaId || data.linea?.id || "",
           activo: data.activo ?? true
         });
+        setLineaOriginalId(String(data.lineaId || data.linea?.id || ""));
       } catch (error) {
         console.error(error);
       }
@@ -149,6 +151,16 @@ export default function FamiliaForm({ familiaId }) {
 
     cargarClasificacion();
   }, [familiaId]);
+
+  // Las familias de una línea inactiva no aparecen al crear productos: solo se ofrecen
+  // líneas activas, más la línea actual de la familia que se está editando.
+  const idLinea = (linea) => String(linea.id ?? linea.lineaId ?? "");
+  const opcionesLinea = useMemo(
+    () => lineas.filter((linea) => linea.activo === true || idLinea(linea) === lineaOriginalId),
+    [lineas, lineaOriginalId]
+  );
+  const lineaElegida = lineas.find((linea) => idLinea(linea) === String(formData.lineaId || ""));
+  const lineaElegidaInactiva = Boolean(lineaElegida) && lineaElegida.activo !== true;
 
   function handleChange(e) {
     const { name, value, type, checked } = e.target;
@@ -324,7 +336,7 @@ export default function FamiliaForm({ familiaId }) {
           <SearchableSelect
             label="Linea"
             value={formData.lineaId}
-            options={lineas}
+            options={opcionesLinea}
             onChange={(value) => handleChange({ target: { name: "lineaId", value } })}
             placeholder="Selecciona una línea..."
             searchPlaceholder="Escribe código o nombre de la línea..."
@@ -334,8 +346,14 @@ export default function FamiliaForm({ familiaId }) {
             getOptionSearchText={(linea) =>
               [linea.codigo, linea.nombre, linea.descripcion].filter(Boolean).join(" ").toLowerCase()
             }
-            renderOptionLabel={(linea) => `${linea.codigo ? `[${linea.codigo}] ` : ""}${linea.nombre || "-"}`}
+            renderOptionLabel={(linea) => `${linea.codigo ? `[${linea.codigo}] ` : ""}${linea.nombre || "-"}${linea.activo !== true ? " (inactiva)" : ""}`}
           />
+          {lineaElegidaInactiva && (
+            <div className="alert alert-warning py-2 mt-2 mb-0" role="alert">
+              La línea {lineaElegida.nombre} está inactiva: esta familia no aparece al crear productos.
+              Activa la línea en el catálogo de Líneas o mueve la familia a una línea activa.
+            </div>
+          )}
         </div>
 
         <div className="col-md-12">

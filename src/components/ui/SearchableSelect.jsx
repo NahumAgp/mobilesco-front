@@ -1,6 +1,14 @@
 import { useMemo, useState } from "react";
 
-const defaultGetValue = (option) => option?.id ?? option?.value ?? "";
+const normalizarBusqueda =(valor) =>
+  String(valor ?? "")
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+
+const defaultGetValue =(option) => option?.id ?? option?.value ?? "";
 const defaultGetLabel = (option) => option?.nombre ?? option?.name ?? "";
 const defaultGetSearchText = (option) =>
   [
@@ -46,12 +54,15 @@ export default function SearchableSelect({
   );
 
   const filteredOptions = useMemo(() => {
-    const termino = query.toLowerCase().trim();
-    const etiquetaSeleccionada = selectedOption
-      ? String(getOptionLabel(selectedOption)).toLowerCase().trim()
-      : "";
+    const termino = normalizarBusqueda(query);
+    const etiquetaSeleccionada = selectedOption ? normalizarBusqueda(getOptionLabel(selectedOption)) : "";
     if (!termino || termino === etiquetaSeleccionada) return options;
-    return options.filter((option) => getOptionSearchText(option).includes(termino));
+    // Cada palabra debe aparecer, sin importar acentos ni orden: "modulos recepcion" encuentra "Módulos de recepción".
+    const palabras = termino.split(" ");
+    return options.filter((option) => {
+      const texto = normalizarBusqueda(getOptionSearchText(option));
+      return palabras.every((palabra) => texto.includes(palabra));
+    });
   }, [options, query, selectedOption, getOptionLabel, getOptionSearchText]);
 
   const handleSelect = (option) => {

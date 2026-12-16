@@ -33,6 +33,7 @@ export const construirOpcionesClasificacion = (familias = []) =>
         value: valorClasificacion(familiaId),
         familiaId,
         familiaNombre: familia.nombre,
+        codigo: familia.codigo || "",
         lineaNombre: familia.lineaNombre || familia.linea?.nombre || "",
         pendiente: Boolean(familia._pending)
       };

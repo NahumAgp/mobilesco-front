@@ -115,6 +115,14 @@ export default function FamiliasTable({
                       familia.linea?.nombre ||
                       familia.lineaId ||
                       "-"}
+                    {familia.lineaActiva === false && (
+                      <span
+                        className="badge text-bg-warning ms-2"
+                        title="Sus familias no aparecen al crear productos"
+                      >
+                        Línea inactiva
+                      </span>
+                    )}
                   </td>
 
                   <td>{formatearFecha(familia.createdAt)}</td>
