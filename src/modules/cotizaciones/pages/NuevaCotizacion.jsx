@@ -10,6 +10,7 @@ import FleteMapa from "../components/FleteMapa";
 import TabuladorFleteModal from "../components/TabuladorFleteForm.jsx";
 import "./cotizaciones.css";
 import "./cotizacion-detalle.css";
+import { COLOR_ESTRUCTURA_DEFAULT, COLORES_ESTRUCTURA } from "../../../utils/colorEstructura";
 
 const moneda = (value) => new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" }).format(Number(value || 0));
 const duracion = (segundos) => {
@@ -79,7 +80,7 @@ export default function NuevaCotizacion() {
     obtenerCotizacion(cotizacionId).then((data) => {
       setEstadoOriginal(data.estado);
       setClienteId(borradorFormulario.clienteId ?? (data.clienteId ? String(data.clienteId) : ""));
-      setCarrito(location.state?.carritoInicial || (data.detalles || []).map((d) => ({ id: d.productoId, sku: d.sku, nombre: d.nombre, costoTotal: d.costoUnitario, cantidad: d.cantidad, utilidad: d.utilidadPorcentaje })));
+      setCarrito(location.state?.carritoInicial || (data.detalles || []).map((d) => ({ id: d.productoId, sku: d.sku, nombre: d.nombre, costoTotal: d.costoUnitario, cantidad: d.cantidad, utilidad: d.utilidadPorcentaje, colorEstructura: d.colorEstructura || COLOR_ESTRUCTURA_DEFAULT })));
       setMargen(borradorFormulario.margen ?? data.margenPorcentaje ?? 35);
       setDescuento(borradorFormulario.descuento ?? data.descuentoPorcentaje ?? 0);
       const unidades = data.unidadesFlete ?? 1;
@@ -125,6 +126,7 @@ export default function NuevaCotizacion() {
     } catch { setError("No se pudo conservar la selección para volver al catálogo."); }
   };
   const cantidad = (id, valor) => setCarrito((items) => items.map((i) => i.id === id ? { ...i, cantidad: Math.max(1, Number(valor) || 1) } : i));
+  const colorEstructura = (id, valor) => setCarrito((items) => items.map((i) => i.id === id ? { ...i, colorEstructura: valor.toUpperCase() } : i));
   const utilidad = (id, valor) => setCarrito((items) => items.map((i) => i.id === id
     ? { ...i, utilidad: Math.min(95, Math.max(0.01, Number(valor) || 0.01)) }
     : i));
@@ -236,7 +238,7 @@ export default function NuevaCotizacion() {
         descuentoPorcentaje: Number(descuento),
         flete: Number(flete), unidadesFlete: Number(unidadesFlete), ivaPorcentaje: Number(iva), notas, condiciones,
         margenPorcentaje: carrito.every((item) => item.utilidad !== undefined && item.utilidad !== null) ? null : Number(margen),
-        detalles: carrito.map((item) => ({ productoId: item.id, cantidad: item.cantidad, utilidadPorcentaje: item.utilidad ?? null })),
+        detalles: carrito.map((item) => ({ productoId: item.id, cantidad: item.cantidad, utilidadPorcentaje: item.utilidad ?? null, colorEstructura: String(item.colorEstructura || COLOR_ESTRUCTURA_DEFAULT).trim() || COLOR_ESTRUCTURA_DEFAULT })),
       };
       if (flujoPedido) {
         const pedido = await crearPedidoDesdeCatalogo(payload);
@@ -288,7 +290,7 @@ export default function NuevaCotizacion() {
       <section className="cot-card cot-section cot-client-section">
         <div className="cot-section-title"><div><h2>1. Cliente <span>{flujoPedido ? "Obligatorio" : "Opcional"}</span></h2><p>{flujoPedido ? "El pedido de venta debe estar asociado a un cliente." : "Selecciona un cliente o continúa como público general."}</p></div></div>
         <div className="cot-client-picker">
-          <select value={clienteId} onChange={(e) => seleccionarCliente(e.target.value)}>
+          <select aria-label="Cliente" value={clienteId} onChange={(e) => seleccionarCliente(e.target.value)}>
             <option value="">{flujoPedido ? "Selecciona un cliente" : "Público general / sin cliente"}</option>
             {clientes.map((c) => <option key={c.id} value={c.id}>{c.codigo} · {c.nombreVisual}</option>)}
           </select>
@@ -297,13 +299,15 @@ export default function NuevaCotizacion() {
       </section>
       <section className="cot-card cot-section"><div className="cot-section-head"><h2>2. Productos</h2>
         <button type="button" className="cot-add-client" onClick={agregarMasProductos}><Plus size={18} /> Agregar más productos</button></div>
+        <datalist id="cot-colores-estructura">{COLORES_ESTRUCTURA.map((c) => <option key={c} value={c} />)}</datalist>
         {carrito.length > 0 && <div className="cot-lines-table" role="table" aria-label="Productos de la cotización">
-          <div className="cot-row cot-row-head" role="row"><span role="columnheader">Producto</span><span role="columnheader">Cantidad</span><span role="columnheader">Utilidad</span><span role="columnheader">Total</span><span role="columnheader">Opciones</span></div>
+          <div className="cot-row cot-row-head" role="row"><span role="columnheader">Producto</span><span role="columnheader">Cantidad</span><span role="columnheader">Color estructura</span><span role="columnheader">Utilidad</span><span role="columnheader">Total</span><span role="columnheader">Opciones</span></div>
           {carrito.map((p) => {
             const editando = lineaEditandoId === p.id;
             return <div key={p.id} className={`cot-row${editando ? " cot-row-editing" : ""}`} role="row">
               <div className="cot-row-product" role="cell"><strong>{p.sku}</strong><span>{p.nombre}</span></div>
               <div role="cell">{editando ? <input aria-label={`Cantidad de ${p.nombre}`} type="number" min="1" value={p.cantidad} onChange={(e) => cantidad(p.id, e.target.value)} /> : <span>{p.cantidad}</span>}</div>
+              <div role="cell"><input aria-label={`Color de estructura de ${p.nombre}`} list="cot-colores-estructura" maxLength={60} value={p.colorEstructura ?? COLOR_ESTRUCTURA_DEFAULT} onChange={(e) => colorEstructura(p.id, e.target.value)} /></div>
               <div role="cell">{editando ? <span className="cot-input-suffix"><input aria-label={`Utilidad de ${p.nombre}`} type="number" min="0.01" max="95" step="0.01" value={p.utilidad ?? ""} onChange={(e) => utilidad(p.id, e.target.value)} />%</span> : <span>{utilidadProducto(p, margen)}%</span>}</div>
               <div role="cell"><strong>{moneda(precioUnitario(p, margen) * p.cantidad)}</strong></div>
               <div className="cot-row-options" role="cell">

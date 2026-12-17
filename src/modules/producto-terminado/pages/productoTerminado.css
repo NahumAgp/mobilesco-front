@@ -1,0 +1,9 @@
+.pt-sku{display:block;color:#64748b;font-size:.8rem}
+.pt-libre{background:#fef3c7;color:#a16207}
+.pt-acciones{display:inline-flex;gap:.35rem}
+.pt-acciones .btn{display:inline-flex;align-items:center}
+.pt-modal{width:min(620px,96vw)}
+.pt-form{display:grid;grid-template-columns:1fr 1fr;gap:.85rem}
+.pt-form label{display:flex;flex-direction:column;gap:.3rem;margin:0}
+.pt-campo-ancho{grid-column:1/-1}
+@media(max-width:760px){.pt-form{grid-template-columns:1fr}}

@@ -4,7 +4,6 @@ import {
   obtenerModeloPorId,
   crearModelo,
   actualizarModelo,
-  eliminarModelo,
   subirImagenModelo,
   eliminarImagenModelo,
   obtenerCodigoSugerido
@@ -15,8 +14,10 @@ import { materialGateway } from "../../materiales/services/materialGateway.js";
 import MaterialModal from "../../materiales/pages/MaterialModal.jsx";
 import ModeloPlantillaProductivaFields from "../components/ModeloPlantillaProductivaFields.jsx";
 import NivelesModeloEditor from "../components/NivelesModeloEditor.jsx";
+import EliminarModeloDialog from "../components/EliminarModeloDialog.jsx";
 import { API_BASE_URL } from "../../../config/apiConfig.js";
 import Toast from "../../../components/ui/Toast.jsx";
+import { getUser, hasPermission } from "../../auth/services/authService";
 import SearchableSelect from "../../../components/ui/SearchableSelect.jsx";
 import "./ModelosPage.css";
 import { useGeneratedCatalogCode } from "../../../hooks/useGeneratedCatalogCode.js";
@@ -281,6 +282,7 @@ export default function ModeloForm({
   const esEdicion = Boolean(modeloId) || Boolean(modelo);
   const [toastMessage, setToastMessage] = useState("");
   const [toastType, setToastType] = useState("success");
+  const [modeloAEliminar, setModeloAEliminar] = useState(null);
   const [erroresBackend, setErroresBackend] = useState({});
   const [familias, setFamilias] = useState([]);
   const [materialesCatalogo, setMaterialesCatalogo] = useState([]);
@@ -772,11 +774,8 @@ export default function ModeloForm({
     }
   };
 
-  const handleEliminar = async () => {
+  const handleEliminar = () => {
     if (!esEdicion || esModal) return;
-
-    const confirmado = window.confirm("¿Seguro que deseas eliminar este modelo?");
-    if (!confirmado) return;
 
     const id = modelo?.id || modeloId;
     if (!id) {
@@ -784,16 +783,19 @@ export default function ModeloForm({
       setToastMessage("No se encontro el ID del modelo para eliminar.");
       return;
     }
+    setModeloAEliminar({ id, codigo: formData.codigo, nombre: formData.nombre });
+  };
 
-    try {
-      await eliminarModelo(id);
-      setToastType("success");
-      setToastMessage("Modelo eliminado con exito");
-      setTimeout(() => navigate("/modelos"), 1200);
-    } catch (error) {
-      setToastType("danger");
-      setToastMessage(error.message || "No se pudo eliminar el modelo");
-    }
+  const alEliminarModelo = (mensaje) => {
+    setModeloAEliminar(null);
+    setToastType("success");
+    setToastMessage(mensaje);
+    setTimeout(() => navigate("/modelos"), 1200);
+  };
+
+  const alFallarEliminacion = (mensaje) => {
+    setToastType("danger");
+    setToastMessage(mensaje);
   };
 
   const cerrarSelectorMaterial = () => {
@@ -813,6 +815,14 @@ export default function ModeloForm({
   return (
     <div className={esModal ? "" : "container py-4 modelos-page-shell"}>
       {!esModal && <Toast message={toastMessage} type={toastType} onClose={() => setToastMessage("")} />}
+      {!esModal && (
+        <EliminarModeloDialog
+          modelo={modeloAEliminar}
+          onCerrar={() => setModeloAEliminar(null)}
+          onEliminado={alEliminarModelo}
+          onError={alFallarEliminacion}
+        />
+      )}
 
       {!esModal && (
         <div className="d-flex justify-content-between align-items-center mb-4">
@@ -1149,7 +1159,7 @@ export default function ModeloForm({
           )}
 
           <div className={`gap-2 d-flex ${esModal ? "ms-auto" : ""}`}>
-            {!esModal && esEdicion && (
+            {!esModal && esEdicion && hasPermission(getUser(), "ACTION_MODELS_DELETE") && (
               <button type="button" className="btn btn-outline-danger px-4" onClick={handleEliminar}>
                 Eliminar
               </button>

@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from "react";
+import { fondoColor } from "../../../../../../utils/fondoColor.js";
 
 const MAX_SIZE_BYTES = 5 * 1024 * 1024;
 
@@ -369,7 +370,7 @@ export default function ImagenesStep({ data, onUpdate }) {
               <div className="d-flex align-items-center gap-2">
                 <span
                   className="rounded-circle border"
-                  style={{ width: "18px", height: "18px", backgroundColor: variante.colorHex }}
+                  style={{ width: "18px", height: "18px", ...fondoColor({ hex: variante.colorHex, urlImagen: variante.colorImagen }) }}
                 />
                 <div>
                   <strong>

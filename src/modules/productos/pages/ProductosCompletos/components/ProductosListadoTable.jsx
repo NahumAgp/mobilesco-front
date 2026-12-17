@@ -1,3 +1,4 @@
+import { useMemo, useState } from "react";
 import "./ProductosListadoTable.css";
 import { API_BASE_URL } from "../../../../../config/apiConfig.js";
 import CatalogRowActions from "../../../../../components/ui/CatalogRowActions.jsx";
@@ -27,6 +28,10 @@ function obtenerIconoOrden(sortField, sortDirection, field) {
 
 const getProductoId = (producto) =>
   producto?.id || producto?.productoId || producto?.id_producto || null;
+
+const getModeloId = (producto) =>
+  producto?.modeloId || producto?.productoBaseId || producto?.id_modelo ||
+  producto?.id_producto_base || producto?.modelo?.id || producto?.productoBase?.id || null;
 
 const getEtiquetaEntidad = (fuentes = []) => {
   for (const fuente of fuentes) {
@@ -165,10 +170,37 @@ export default function ProductosListadoTable({
   data,
   onEditar,
   onCambiarEstado,
+  onVerModelo,
+  onAgregarVariante,
   sortField = "sku",
   sortDirection = "asc",
   onSort
 }) {
+  const [agrupado, setAgrupado] = useState(true);
+  const [expandidos, setExpandidos] = useState(() => new Set());
+  const grupos = useMemo(() => {
+    const mapa = new Map();
+    (data || []).forEach((producto) => {
+      const modeloId = getModeloId(producto);
+      const clave = modeloId ? `modelo-${modeloId}` : `producto-${getProductoId(producto) || producto.sku}`;
+      if (!mapa.has(clave)) mapa.set(clave, { clave, modeloId, productos: [] });
+      mapa.get(clave).productos.push(producto);
+    });
+    return [...mapa.values()];
+  }, [data]);
+  const filas = agrupado
+    ? grupos.flatMap((grupo) => [
+        { tipo: "grupo", grupo },
+        ...(expandidos.has(grupo.clave) ? grupo.productos.map((producto) => ({ tipo: "producto", producto })) : [])
+      ])
+    : (data || []).map((producto) => ({ tipo: "producto", producto }));
+  const alternarGrupo = (clave) => setExpandidos((actuales) => {
+    const siguientes = new Set(actuales);
+    if (siguientes.has(clave)) siguientes.delete(clave);
+    else siguientes.add(clave);
+    return siguientes;
+  });
+
   const renderHeader = (field, label) => {
     const esOrdenable = Boolean(onSort) && Object.prototype.hasOwnProperty.call(COLUMNAS_ORDENABLES, field);
     const ariaSort =
@@ -198,6 +230,16 @@ export default function ProductosListadoTable({
 
   return (
     <div className="card shadow-sm border-0 catalog-table-card variantes-table-card productos-table-card">
+      <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 p-3 border-bottom">
+        <div>
+          <strong>{agrupado ? `${grupos.length} ${grupos.length === 1 ? "modelo" : "modelos"} en esta página` : `${data?.length || 0} variantes en esta página`}</strong>
+          <div className="small text-muted">{agrupado ? "Abre un modelo para ver y gestionar sus variantes." : "Cada fila corresponde a una combinación vendible."}</div>
+        </div>
+        <div className="btn-group btn-group-sm" role="group" aria-label="Vista de productos">
+          <button type="button" className={`btn ${agrupado ? "btn-primary" : "btn-outline-primary"}`} aria-pressed={agrupado} onClick={() => setAgrupado(true)}>Por modelo</button>
+          <button type="button" className={`btn ${!agrupado ? "btn-primary" : "btn-outline-primary"}`} aria-pressed={!agrupado} onClick={() => setAgrupado(false)}>Todas las variantes</button>
+        </div>
+      </div>
       <div className="table-responsive catalog-table-scroll variantes-table-wrap productos-table-scroll">
         <table className="table table-hover align-middle mb-0 variantes-table">
           <colgroup>
@@ -232,7 +274,30 @@ export default function ProductosListadoTable({
           </thead>
           <tbody>
             {Array.isArray(data) && data.length > 0 ? (
-              data.map((producto) => {
+              filas.map((fila) => {
+                if (fila.tipo === "grupo") {
+                  const { grupo } = fila;
+                  const primero = grupo.productos[0];
+                  const abierto = expandidos.has(grupo.clave);
+                  return (
+                    <tr key={grupo.clave} className="table-light">
+                      <td colSpan="12" className="py-3 px-3">
+                        <div className="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                          <button type="button" className="btn btn-link text-start text-decoration-none p-0" aria-label={`${abierto ? "Ocultar" : "Mostrar"} variantes de ${getProductoBaseNombre(primero)}`} aria-expanded={abierto} onClick={() => alternarGrupo(grupo.clave)}>
+                            <i className={`bi ${abierto ? "bi-chevron-down" : "bi-chevron-right"} me-2`} aria-hidden="true"></i>
+                            <strong>{getProductoBaseNombre(primero)}</strong>
+                            <span className="text-muted ms-2">{getFamiliaNombre(primero)} · {grupo.productos.length} {grupo.productos.length === 1 ? "variante" : "variantes"} en esta página</span>
+                          </button>
+                          {grupo.modeloId && <div className="d-flex gap-2">
+                            {onVerModelo && <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => onVerModelo(grupo.modeloId)}>Editar modelo</button>}
+                            {onAgregarVariante && <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => onAgregarVariante(grupo.modeloId)}>Agregar variantes</button>}
+                          </div>}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                }
+                const { producto } = fila;
                 const productoId = getProductoId(producto);
                 const imagen = getImagenRepresentativa(producto);
                 const imagenUrl = toPreviewUrl(imagen?.url);

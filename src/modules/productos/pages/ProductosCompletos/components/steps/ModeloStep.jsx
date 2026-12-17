@@ -30,6 +30,7 @@ const normalizarVarianteExistente = (producto) => ({
   colorNombre: producto?.colorNombre || producto?.nombre_color || "",
   colorCodigo: producto?.colorCodigo || producto?.codigo_color || "",
   colorHex: producto?.colorHex || producto?.hexColor || producto?.hex_color || "",
+  colorImagen: producto?.colorImagen || "",
   sku: producto?.sku || "",
   descripcionCorta: producto?.descripcionCorta || "",
   ancho: producto?.ancho ?? "",

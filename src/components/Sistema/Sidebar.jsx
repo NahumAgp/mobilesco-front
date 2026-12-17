@@ -179,6 +179,8 @@ export default function Sidebar({ isOpen, toggleSidebar, closeSidebar }) {
 
   const rol = rolMap[roles[0]] || roles[0] || "";
   const puedeGestionarUsuarios = can("VIEW_USERS");
+  // Solo laboratorio: la pantalla para reiniciar, duplicar y restablecer es de administradores.
+  const puedeAdministrarLab = QA_MODE && (user?.roles || []).some((rol) => ["ADMIN", "SUPER_ADMIN"].includes(String(rol).toUpperCase().replace(/^ROLE_/, "")));
 
   const foto = user?.fotoUrl ? `${API_BASE_URL}${user.fotoUrl}` : null;
   const iniciales = `${nombre.trim().charAt(0)}${apellido.trim().charAt(0)}`.toUpperCase() || "U";
@@ -227,7 +229,8 @@ export default function Sidebar({ isOpen, toggleSidebar, closeSidebar }) {
     can("VIEW_QUOTES") && { to: "/cotizaciones", label: "Cotizaciones", shortLabel: "Cotiza.", icon: "bi-file-earmark-text", section: "Comercial" },
     can("VIEW_SALES_ORDERS") && { to: "/ventas", label: "Ventas", icon: "bi-bag-check", section: "Comercial" },
     { to: "/ayuda", label: "Ayuda", icon: "bi-question-circle", section: "General" },
-    QA_MODE && { to: "/qa", label: "QA · Pruebas", shortLabel: "QA", icon: "bi-clipboard2-check-fill", section: "Inicio" }
+    QA_MODE && { to: "/qa", label: "QA · Pruebas", shortLabel: "QA", icon: "bi-clipboard2-check-fill", section: "Inicio" },
+    puedeAdministrarLab && { to: "/laboratorio", label: "Laboratorio", shortLabel: "Lab", icon: "bi-database-gear", section: "Inicio" }
   ].filter(Boolean);
   const pinnedItems = pinnedRoutes
     .map((route) => navItems.find((item) => item.to === route))
@@ -445,6 +448,7 @@ export default function Sidebar({ isOpen, toggleSidebar, closeSidebar }) {
       <nav className="sidebar-menu-list">
         {can("VIEW_DASHBOARD") && <LinkItem to="/tablero" label="Tablero" icon="bi-speedometer2" onClick={() => handleRouteNavigation("/tablero")} />}
         {QA_MODE && <LinkItem to="/qa" label="QA · Pruebas" icon="bi-clipboard2-check-fill" onClick={() => handleRouteNavigation("/qa")} />}
+        {puedeAdministrarLab && <LinkItem to="/laboratorio" label="Laboratorio" icon="bi-database-gear" onClick={() => handleRouteNavigation("/laboratorio")} />}
 
         {puedeGestionarUsuarios && <LinkItem to="/usuarios/accesos" label="Usuarios y accesos" icon="bi-shield-check" onClick={() => handleRouteNavigation("/usuarios/accesos")} />}
         {can("VIEW_EMPLOYEES") && <LinkItem to="/empleados" label="Empleados" icon="bi-people" onClick={() => handleRouteNavigation("/empleados")} />}

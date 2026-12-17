@@ -808,6 +808,8 @@ export default function ProductosCompletosPage({ iniciarCreacion = false }) {
             <ProductosListadoTable
               data={productosPaginados}
               onEditar={(variante) => navigate(`/productos/${variante.id}`)}
+              onVerModelo={(modeloId) => navigate(`/modelos/${modeloId}`)}
+              onAgregarVariante={(modeloId) => navigate(`/productos/nuevo?modeloId=${modeloId}`)}
               onCambiarEstado={manejarCambiarEstado}
               sortField={sortField}
               sortDirection={sortDirection}
@@ -822,7 +824,7 @@ export default function ProductosCompletosPage({ iniciarCreacion = false }) {
               totalElements={totalElements}
               pageSize={tamanoPagina}
               currentCount={productosPaginados.length}
-              itemLabel="productos"
+              itemLabel="variantes"
               summary={
                 hayFiltrosActivos
                   ? `Mostrando ${productosPaginados.length} de ${totalElements} coincidencias`

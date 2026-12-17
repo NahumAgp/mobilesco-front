@@ -7,6 +7,10 @@ import {
   activarColor,
   desactivarColor,
   eliminarColor,
+  subirFotoColor,
+  quitarFotoColor,
+  subirFotoMaterialColor,
+  quitarFotoMaterialColor,
 } from "./color.js";
 
 export function createHttpColorGateway() {
@@ -19,6 +23,10 @@ export function createHttpColorGateway() {
     activarColor,
     desactivarColor,
     eliminarColor,
+    subirFotoColor,
+    quitarFotoColor,
+    subirFotoMaterialColor,
+    quitarFotoMaterialColor,
   };
 }
 

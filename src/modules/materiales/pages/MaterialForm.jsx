@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { materialGateway } from "../services/materialGateway.js";
 import Toast from "../../../components/ui/Toast.jsx";
+import "../../../styles/fichaCatalogo.css";
+import "./MaterialesPage.css";
 import { useGeneratedCatalogCode } from "../../../hooks/useGeneratedCatalogCode.js";
 
 export default function MaterialForm({ 
@@ -15,6 +17,8 @@ export default function MaterialForm({
   const [toastMessage, setToastMessage] = useState("");
   const [toastType, setToastType] = useState("success");
   const [erroresBackend, setErroresBackend] = useState({});
+  const [errorGeneral, setErrorGeneral] = useState("");
+  const [guardando, setGuardando] = useState(false);
   
   const navigate = useNavigate();
   
@@ -72,8 +76,11 @@ export default function MaterialForm({
   async function handleSubmit(e) {
     e.preventDefault();
 
+    if (guardando) return;
     try {
+      setGuardando(true);
       setErroresBackend({});
+      setErrorGeneral("");
       const payload = {
         ...formData,
         nombre: formData.nombre?.trim() || "",
@@ -106,12 +113,14 @@ export default function MaterialForm({
         setErroresBackend(error.errors);
       } else {
         if (esModal) {
-          console.error("Error en modal:", error);
+          setErrorGeneral(error.message || "No se pudo guardar el material");
         } else {
           setToastType("danger");
           setToastMessage(error.message || "Error al guardar los datos");
         }
       }
+    } finally {
+      setGuardando(false);
     }
   }
 
@@ -141,155 +150,156 @@ export default function MaterialForm({
     }
   };
 
-  return (
-    <div className={esModal ? "" : "container py-4"}>
-      {!esModal && (
-        <Toast message={toastMessage} type={toastType} onClose={() => setToastMessage("")} />
-      )}
-      
-      {!esModal && (
-        <div className="d-flex justify-content-between align-items-center mb-4">
-          <h2 className="fw-bold text-primary">{esEdicion ? 'Editar Material' : 'Nuevo Material'}</h2>
-          <span className={`badge ${formData.activo ? 'bg-success' : 'bg-secondary'}`}>
-            {formData.activo ? 'Activo' : 'Inactivo'}
-          </span>
+  const nombreVisible = formData.nombre?.trim() || "Nuevo material";
+  const codigoVisible = esEdicion ? formData.codigo : codigoGenerado;
+  const largoDescripcion = (formData.descripcion || "").length;
+
+  const campos = (
+    <div className="row g-3">
+      <div className="col-md-8">
+        <label className="form-label" htmlFor="mf-nombre">
+          Nombre <span className="text-danger">*</span>
+        </label>
+        <input
+          id="mf-nombre"
+          type="text"
+          name="nombre"
+          className={inputClass("nombre")}
+          value={formData.nombre}
+          onChange={handleChange}
+          placeholder="Ej: Formaica, Panelart, Polipropileno…"
+          autoFocus={esModal}
+        />
+        <div className="invalid-feedback">{erroresBackend.nombre || erroresExternos.nombre}</div>
+        <div className="form-text">Solo el material, sin color: el color se elige aparte en cada producto.</div>
+      </div>
+
+      <div className="col-md-4">
+        <label className="form-label" htmlFor="mf-codigo">
+          Código <span className="text-danger">*</span>
+        </label>
+        <div className="cf-code">
+          <input
+            id="mf-codigo"
+            type="text"
+            name="codigo"
+            className={`${inputClass("codigo")} ${!esEdicion ? "bg-light text-secondary" : ""}`}
+            value={codigoVisible || ""}
+            onChange={handleChange}
+            readOnly={!esEdicion}
+            maxLength="3"
+            placeholder={generandoCodigo ? "Generando..." : "Automatico"}
+          />
+          {!esEdicion && <span className="cf-code-auto"><i className="bi bi-magic me-1" aria-hidden="true"></i>Automático</span>}
         </div>
-      )}
+        <div className="invalid-feedback d-block">{erroresBackend.codigo || erroresExternos.codigo}</div>
+      </div>
+
+      <div className="col-12">
+        <label className="form-label" htmlFor="mf-descripcion">
+          Descripción <span className="text-muted fw-normal">(opcional)</span>
+        </label>
+        <textarea
+          id="mf-descripcion"
+          name="descripcion"
+          className={inputClass("descripcion")}
+          value={formData.descripcion || ""}
+          onChange={handleChange}
+          rows={esModal ? 2 : 3}
+          maxLength={500}
+          placeholder="Descripción detallada del material..."
+        />
+        <div className="invalid-feedback">{erroresBackend.descripcion || erroresExternos.descripcion}</div>
+        <div className="form-text text-end">{largoDescripcion}/500</div>
+      </div>
+
+      <div className="col-12">
+        <div className="form-check form-switch d-flex align-items-center gap-2 mb-0">
+          <input
+            className="form-check-input"
+            type="checkbox"
+            role="switch"
+            name="activo"
+            checked={formData.activo}
+            onChange={handleChange}
+            id={esModal ? "mf-activo-modal" : "mf-activo"}
+          />
+          <label className="form-check-label" htmlFor={esModal ? "mf-activo-modal" : "mf-activo"}>
+            <strong>{formData.activo ? "Activo" : "Inactivo"}</strong>
+            <span className="text-muted ms-2 small">
+              {formData.activo ? "Se puede elegir en productos y colores" : "No aparece para elegir"}
+            </span>
+          </label>
+        </div>
+      </div>
+    </div>
+  );
+
+  const botonGuardar = (
+    <button type="submit" className="btn materiales-brand-primary px-4 fw-bold" disabled={guardando}>
+      {guardando ? "Guardando..." : esEdicion ? "Guardar Cambios" : "Guardar"}
+    </button>
+  );
+
+  if (esModal) {
+    return (
+      <form onSubmit={handleSubmit} noValidate className="cf">
+        {errorGeneral && <div className="alert alert-danger py-2">{errorGeneral}</div>}
+        {campos}
+        <div className="d-flex justify-content-end gap-2 mt-4">
+          <button type="button" className="btn btn-light" onClick={handleCancel}>
+            Cancelar
+          </button>
+          {botonGuardar}
+        </div>
+      </form>
+    );
+  }
+
+  return (
+    <div className="cf container-fluid py-3">
+      <Toast message={toastMessage} type={toastType} onClose={() => setToastMessage("")} />
+
+      <header className="cf-header">
+        <div>
+          <div className="cf-eyebrow">Catálogo · Materiales</div>
+          <h1 className="cf-title">
+            <span className="cf-modo-icono" aria-hidden="true"><i className="bi bi-layers"></i></span>
+            {esEdicion ? nombreVisible : "Nuevo material"}
+            {esEdicion && (
+              <span className={`badge rounded-pill ${formData.activo ? "text-bg-success" : "text-bg-secondary"} fs-6 fw-semibold`}>
+                {formData.activo ? "Activo" : "Inactivo"}
+              </span>
+            )}
+          </h1>
+          <p className="cf-subtitle">Los materiales son los mismos en todo el sistema: productos, colores e insumos.</p>
+        </div>
+        <button type="button" className="btn btn-outline-secondary" onClick={handleCancel}>
+          <i className="bi bi-arrow-left me-1" aria-hidden="true"></i>Volver
+        </button>
+      </header>
 
       <form onSubmit={handleSubmit} noValidate>
-        <div className="card shadow-sm border-0 mb-4">
-          <div className="card-header bg-white py-3">
-            <h5 className="mb-0 text-secondary">
-              <i className="bi bi-box-seam me-2"></i>Información del Material
-            </h5>
+        <section className="cf-card" aria-labelledby="mf-datos">
+          <div className="cf-card-head">
+            <h2 className="cf-card-title" id="mf-datos"><i className="bi bi-box-seam" aria-hidden="true"></i>Datos del material</h2>
           </div>
-          <div className="card-body">
-            <div className="row g-3">
-              <div className="col-md-6">
-                <label className="form-label fw-semibold">
-                  Nombre del Material <span className="text-danger">*</span>
-                </label>
-                <input
-                  type="text"
-                  name="nombre"
-                  className={inputClass("nombre")}
-                  value={formData.nombre}
-                  onChange={handleChange}
-                  placeholder="Ej: Acero Inoxidable, PVC, Madera..."
-                />
-                <div className="invalid-feedback">{erroresBackend.nombre || erroresExternos.nombre}</div>
-              </div>
+          {campos}
+        </section>
 
-              <div className="col-md-6">
-                <label className="form-label fw-semibold">
-                  Codigo generado <span className="text-danger">*</span>
-                </label>
-                <input
-                  type="text"
-                  name="codigo"
-                  className={`${inputClass("codigo")} ${!esEdicion ? "bg-light text-secondary" : ""}`}
-                  value={esEdicion ? formData.codigo : codigoGenerado}
-                  onChange={handleChange}
-                  readOnly={!esEdicion}
-                  maxLength="3"
-                  placeholder={generandoCodigo ? "Generando..." : "Automatico"}
-                />
-                <div className="invalid-feedback">{erroresBackend.codigo || erroresExternos.codigo}</div>
-              </div>
-
-              
-
-              <div className="col-md-12">
-                <label className="form-label fw-semibold">Descripción</label>
-                <textarea
-                  name="descripcion"
-                  className={inputClass("descripcion")}
-                  value={formData.descripcion || ""}
-                  onChange={handleChange}
-                  rows="4"
-                  placeholder="Descripción detallada del material..."
-                />
-                <div className="invalid-feedback">{erroresBackend.descripcion || erroresExternos.descripcion}</div>
-                <div className="form-text text-muted">
-                  Máximo 500 caracteres
-                </div>
-              </div>
-
-              <div className="col-md-12">
-                <div className="border-top pt-3 mt-2">
-                  <div className="d-flex align-items-center">
-                    <div className="form-check form-switch mb-0">
-                      <input 
-                        className="form-check-input" 
-                        type="checkbox" 
-                        name="activo" 
-                        checked={formData.activo} 
-                        onChange={handleChange} 
-                        id="activoSwitch" 
-                        style={{ width: "40px", height: "20px", cursor: "pointer" }}
-                      />
-                    </div>
-                    <div className="ms-3">
-                      <label className="form-check-label fw-semibold d-block" htmlFor="activoSwitch" style={{ cursor: "pointer" }}>
-                        Material {formData.activo ? 'Activo' : 'Inactivo'}
-                      </label>
-                      <small className="text-muted">
-                        {formData.activo 
-                          ? 'El material está habilitado y disponible para su uso' 
-                          : 'El material está deshabilitado y no estará disponible'}
-                      </small>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="d-flex justify-content-between align-items-center bg-white p-3 rounded shadow-sm">
-          {esModal && (
-            <div className="form-check form-switch">
-              <input 
-                className="form-check-input" 
-                type="checkbox" 
-                name="activo" 
-                checked={formData.activo} 
-                onChange={handleChange} 
-                id="switchActivoModal" 
-              />
-              <label className="form-check-label fw-semibold" htmlFor="switchActivoModal">
-                Material {formData.activo ? 'Activo' : 'Inactivo'}
-              </label>
-            </div>
+        <div className="cf-acciones">
+          <span className="cf-acciones-estado">
+            {esEdicion ? `Código ${formData.codigo || "—"}` : "El código se genera con el nombre"}
+          </span>
+          {esEdicion && (
+            <button type="button" className="btn btn-outline-danger" onClick={handleEliminar}>
+              <i className="bi bi-trash3 me-1" aria-hidden="true"></i>Eliminar
+            </button>
           )}
-
-          {!esModal && esEdicion ? (
-            <button
-              type="button"
-              className="btn btn-outline-danger px-4"
-              onClick={handleEliminar}
-            >
-              Eliminar
-            </button>
-          ) : (
-            <span />
-          )}
-          
-          <div className={`gap-2 d-flex ${esModal ? 'ms-auto' : ''}`}>
-            <button 
-              type="button" 
-              className="btn btn-light px-4" 
-              onClick={handleCancel}
-            >
-              Cancelar
-            </button>
-            <button 
-              type="submit" 
-              className="btn btn-primary px-5 fw-bold"
-            >
-              {esEdicion ? 'Guardar Cambios' : 'Guardar'}
-            </button>
-          </div>
+          <button type="button" className="btn btn-light" onClick={handleCancel}>
+            Cancelar
+          </button>
+          {botonGuardar}
         </div>
       </form>
     </div>

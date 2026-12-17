@@ -79,6 +79,11 @@ export default function QaPage() {
           <button type="button" className="btn btn-outline-success" onClick={exportar} disabled={!estado}>
             <i className="bi bi-download me-2"></i>Exportar CSV
           </button>
+          {estado?.usuario?.admin && (
+            <Link to="/laboratorio" className="btn btn-outline-secondary">
+              <i className="bi bi-database-gear me-2"></i>Laboratorio
+            </Link>
+          )}
           {estado?.usuario?.coordinador && (
             <button type="button" className="btn btn-outline-secondary" onClick={nuevaRonda}>
               <i className="bi bi-arrow-repeat me-2"></i>Nueva ronda

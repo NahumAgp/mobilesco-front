@@ -26,6 +26,11 @@ export function getColorHex(producto) {
   return COLORES_CONOCIDOS.find(([patron]) => patron.test(nombre))?.[1] || "#9ca3af";
 }
 
+/** Ruta de la foto del color (tela, chapa…), si el color se dio de alta con foto. */
+export function getColorImagen(producto) {
+  return String(producto?.colorImagen || producto?.color?.urlImagen || "").trim();
+}
+
 export function getColorRgb(producto) {
   const hex = getColorHex(producto).slice(1);
   return [0, 2, 4].map((inicio) => parseInt(hex.slice(inicio, inicio + 2), 16));
@@ -37,7 +42,11 @@ export function listarColoresModelo(productos) {
     const nombre = String(producto?.colorNombre || producto?.nombre_color || producto?.color?.nombre || "Sin color").trim();
     const id = producto?.colorId ?? producto?.id_color ?? producto?.color?.id;
     const key = id == null ? normalizar(nombre) : String(id);
-    if (!colores.has(key)) colores.set(key, { key, nombre, hex: getColorHex(producto), productoId: producto.id });
+    const actual = colores.get(key);
+    // Si el color está en varias variantes, se muestra con la que tenga foto (textura).
+    if (!actual || (!actual.imagen && getColorImagen(producto))) {
+      colores.set(key, { key, nombre, hex: getColorHex(producto), imagen: getColorImagen(producto), productoId: actual?.productoId ?? producto.id });
+    }
   });
   return [...colores.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, "es", { sensitivity: "base" }));
 }

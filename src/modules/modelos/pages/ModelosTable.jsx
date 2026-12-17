@@ -22,7 +22,8 @@ const getModeloImagenUrl = (modelo) => {
 export default function TiposProductoTable({
   data,
   onEditar,
-  onCambiarEstado
+  onCambiarEstado,
+  onEliminar
 }) {
   return (
     <div className="card shadow-sm border-0 catalog-table-card modelos-table-card">
@@ -85,6 +86,20 @@ export default function TiposProductoTable({
                         onEdit={onEditar}
                         onToggle={onCambiarEstado}
                       />
+                      {onEliminar && (
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-danger ms-1"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            onEliminar(tipo);
+                          }}
+                          title="Eliminar modelo"
+                          aria-label={`Eliminar modelo ${tipo.nombre || tipo.codigo || tipo.id}`}
+                        >
+                          <i className="bi bi-trash"></i>
+                        </button>
+                      )}
                     </td>
                     <td>
                       <div className="d-flex align-items-center gap-2">

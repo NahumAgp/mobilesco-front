@@ -50,11 +50,11 @@ describe("formulario del catálogo", () => {
     renderFormulario("pedido");
 
     expect(screen.getByRole("heading", { name: "Generar pedido" })).toBeInTheDocument();
-    await user.selectOptions(await screen.findByRole("combobox"), "2");
+    await user.selectOptions(await screen.findByRole("combobox", { name: "Cliente" }), "2");
     await user.click(screen.getAllByRole("button", { name: "Generar pedido" })[0]);
 
     expect(crearPedidoDesdeCatalogo).toHaveBeenCalledWith(expect.objectContaining({
-      clienteId: 2, estado: "PENDIENTE", detalles: [{ productoId: 9, cantidad: 2, utilidadPorcentaje: 35 }],
+      clienteId: 2, estado: "PENDIENTE", detalles: [{ productoId: 9, cantidad: 2, utilidadPorcentaje: 35, colorEstructura: "NEGRO" }],
     }));
     expect(await screen.findByText("Destino: /ventas/15")).toBeInTheDocument();
     expect(localStorage.getItem("catalogo:carrito-cotizacion")).toBeNull();
@@ -130,7 +130,7 @@ describe("formulario del catálogo", () => {
 
     expect(crearCotizacion).toHaveBeenCalledWith(expect.objectContaining({
       margenPorcentaje: null,
-      detalles: [{ productoId: 9, cantidad: 2, utilidadPorcentaje: 53.85 }],
+      detalles: [{ productoId: 9, cantidad: 2, utilidadPorcentaje: 53.85, colorEstructura: "NEGRO" }],
     }));
   });
 });

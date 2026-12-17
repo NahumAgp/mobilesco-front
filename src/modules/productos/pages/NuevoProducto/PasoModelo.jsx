@@ -77,6 +77,14 @@ export default function PasoModelo({
   onNuevaFamilia
 }) {
   const actualizar = (campo) => (event) => onCambiarModeloNuevo({ [campo]: event.target.value });
+  const elegirClasificacion = (valor) => {
+    const clasificacion = valor || "";
+    const familia = opcionesClasificacion.find((opcion) => opcion.value === clasificacion);
+    onCambiarModeloNuevo({
+      clasificacion,
+      ...(!modeloNuevo.nombre.trim() && familia?.familiaNombre ? { nombre: familia.familiaNombre } : {})
+    });
+  };
   const [busquedaModelo, setBusquedaModelo] = useState("");
   const modeloElegido = modelos.find((modelo) => String(modelo.id) === String(modeloId)) || null;
 
@@ -115,27 +123,11 @@ export default function PasoModelo({
       {modo === "nuevo" ? (
         <div className="row g-3">
           <div className="col-md-6">
-            <label className="form-label fw-semibold" htmlFor="modelo-nombre">
-              Nombre del modelo <span className="text-danger">*</span>
-            </label>
-            <input
-              id="modelo-nombre"
-              className={`form-control ${errores.nombre ? "is-invalid" : ""}`}
-              value={modeloNuevo.nombre}
-              onChange={actualizar("nombre")}
-              maxLength={200}
-              placeholder="Ej. Silla Arpa"
-              autoFocus
-            />
-            {errores.nombre && <div className="invalid-feedback">{errores.nombre}</div>}
-          </div>
-
-          <div className="col-md-6">
             <SearchableSelect
-              label={<>Clasificación <span className="text-danger">*</span></>}
+              label={<>Familia del producto <span className="text-danger">*</span></>}
               value={modeloNuevo.clasificacion}
               options={opcionesClasificacion}
-              onChange={(valor) => onCambiarModeloNuevo({ clasificacion: valor || "" })}
+              onChange={elegirClasificacion}
               placeholder="Línea › Familia"
               searchPlaceholder="Busca por línea o familia..."
               getOptionValue={(opcion) => opcion.value}
@@ -156,6 +148,23 @@ export default function PasoModelo({
                 + Nueva familia
               </button>
             </div>
+            <div className="form-text">La familia agrupa artículos parecidos, por ejemplo Pupitres.</div>
+          </div>
+
+          <div className="col-md-6">
+            <label className="form-label fw-semibold" htmlFor="modelo-nombre">
+              Nombre del modelo <span className="text-danger">*</span>
+            </label>
+            <input
+              id="modelo-nombre"
+              className={`form-control ${errores.nombre ? "is-invalid" : ""}`}
+              value={modeloNuevo.nombre}
+              onChange={actualizar("nombre")}
+              maxLength={200}
+              placeholder="Ej. Pupitre, Pupitre con paleta"
+            />
+            {errores.nombre && <div className="invalid-feedback">{errores.nombre}</div>}
+            <div className="form-text">Se propone el nombre de la familia. Puedes dejarlo igual si solo hay un modelo o distinguirlo si hay varios.</div>
           </div>
 
           <div className="col-12">

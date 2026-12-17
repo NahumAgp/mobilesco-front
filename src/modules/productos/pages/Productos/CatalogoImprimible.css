@@ -96,7 +96,7 @@
 .catalogo-imp-etiquetas, .catalogo-imp-colores { display: flex; flex-wrap: wrap; gap: 1.5mm; align-items: center; }
 .catalogo-imp-etiquetas span { padding: 1mm 2mm; border-radius: 2mm; background: #eaf0ed; color: #24463f; font-size: 8pt; line-height: 1.1; }
 .catalogo-imp-color { display: inline-flex; align-items: center; gap: 1mm; padding: .7mm 1.5mm; border: 1px solid #e3e9e5; border-radius: 3mm; color: #354c45; font-size: 8pt; line-height: 1.1; }
-.catalogo-imp-color i { flex: none; width: 3mm; height: 3mm; border: .25mm solid #acb7b1; border-radius: 50%; }
+.catalogo-imp-color i { flex: none; width: 5mm; height: 5mm; border: .25mm solid #acb7b1; border-radius: 50%; }
 .catalogo-imp-interior footer { display: flex; justify-content: space-between; color: #586c63; font-size: 7pt; }
 
 @media (max-width: 880px) {

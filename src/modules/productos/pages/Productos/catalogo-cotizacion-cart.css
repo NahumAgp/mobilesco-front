@@ -574,9 +574,10 @@
 .catalogo-add-chips button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 31px; padding: 5px 9px; border: 1px solid #e4d9d1; border-radius: 999px; background: #fff; color: #466158; font-size: .73rem; font-weight: 750; }
 .catalogo-add-chips button:hover { border-color: #bd713c; }
 .catalogo-add-chips button.is-selected { border-color: #24463f; background: #24463f; color: #fff; box-shadow: 0 3px 10px rgba(36, 70, 63, .16); }
-.catalogo-add-chips.is-colors button { width: 30px; min-width: 30px; height: 30px; min-height: 30px; padding: 0; border-radius: 50%; }
+.catalogo-add-chips.is-colors button { width: 40px; min-width: 40px; height: 40px; min-height: 40px; padding: 0; border-radius: 50%; }
 .catalogo-add-chips.is-colors button.is-selected { background: #fff; box-shadow: 0 0 0 2px #24463f; }
 .catalogo-add-chips button > span { width: 17px; height: 17px; border: 1px solid rgba(21, 38, 33, .2); border-radius: 50%; }
+.catalogo-add-chips.is-colors button > span { width: 32px; height: 32px; }
 
 .catalogo-add-quantity {
   display: flex;

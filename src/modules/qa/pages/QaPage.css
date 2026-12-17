@@ -154,3 +154,16 @@
   .qa-caso-cuerpo { padding-left: 1rem; }
   .qa-caso-etiquetas { margin-left: 0; }
 }
+
+/* Pantalla Laboratorio: salida del ejecutor */
+.qa-lab-bitacora {
+  max-height: 320px;
+  overflow: auto;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  background: #1F2421;
+  color: #E7E3DC;
+  font-size: 0.8rem;
+  white-space: pre-wrap;
+}

@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useParams, useNavigate } from "react-router-dom";
 import ModelosForm from "./ModelosForm.jsx";
-import { obtenerAvanceModelo, obtenerProductos } from "../../productos/services/productos.js";
+import { desactivarProducto, obtenerAvanceModelo, obtenerProductosPorModelo } from "../../productos/services/productos.js";
+import { getUser, hasPermission } from "../../auth/services/authService.js";
 import { API_BASE_URL } from "../../../config/apiConfig.js";
 import "./ModelosPage.css";
 
@@ -119,6 +120,10 @@ export default function ModelosFormPage() {
   const [loadingProductos, setLoadingProductos] = useState(false);
   const [errorProductos, setErrorProductos] = useState("");
   const [avance, setAvance] = useState(null);
+  const [seleccionados, setSeleccionados] = useState(() => new Set());
+  const [desactivando, setDesactivando] = useState(false);
+  const [mensajeProductos, setMensajeProductos] = useState("");
+  const puedeDesactivar = hasPermission(getUser(), "ACTION_PRODUCTS_DELETE");
 
   const cargarProductosDelModelo = useCallback(
     async (debeContinuar = () => true) => {
@@ -137,13 +142,7 @@ export default function ModelosFormPage() {
         }
 
         const [respuesta, avanceModelo] = await Promise.all([
-          obtenerProductos({
-            page: 0,
-            size: 100,
-            modeloId: id,
-            sortBy: "sku",
-            direction: "asc"
-          }),
+          obtenerProductosPorModelo(id),
           // El avance es informativo: si falla, el listado se muestra igual.
           obtenerAvanceModelo(id).catch((error) => {
             console.error("Error cargando el avance del modelo:", error);
@@ -156,7 +155,8 @@ export default function ModelosFormPage() {
         );
 
         if (debeContinuar()) {
-          setProductos(filtrados);
+          setProductos(filtrados.sort((a, b) => String(a.sku || "").localeCompare(String(b.sku || ""), "es")));
+          setSeleccionados(new Set());
           setAvance(avanceModelo);
         }
       } catch (error) {
@@ -185,6 +185,28 @@ export default function ModelosFormPage() {
   }, [cargarProductosDelModelo]);
 
   const totalProductos = useMemo(() => productos.length, [productos]);
+  const activos = productos.filter((producto) => producto.activo && producto.id);
+  const todosSeleccionados = activos.length > 0 && activos.every((producto) => seleccionados.has(producto.id));
+  const alternarSeleccion = (productoId) => setSeleccionados((actuales) => {
+    const siguientes = new Set(actuales);
+    if (siguientes.has(productoId)) siguientes.delete(productoId);
+    else siguientes.add(productoId);
+    return siguientes;
+  });
+  const desactivarSeleccionados = async () => {
+    const elegidos = activos.filter((producto) => seleccionados.has(producto.id));
+    if (elegidos.length === 0 || desactivando) return;
+    if (!window.confirm(`¿Desactivar ${elegidos.length} ${elegidos.length === 1 ? "variante" : "variantes"} de este modelo? Dejarán de estar disponibles en el catálogo.`)) return;
+    setDesactivando(true);
+    setMensajeProductos("");
+    const resultados = await Promise.allSettled(elegidos.map((producto) => desactivarProducto(producto.id)));
+    const fallidas = resultados.filter((resultado) => resultado.status === "rejected").length;
+    await cargarProductosDelModelo();
+    setMensajeProductos(fallidas
+      ? `${elegidos.length - fallidas} variantes desactivadas; ${fallidas} no se pudieron desactivar.`
+      : `${elegidos.length} ${elegidos.length === 1 ? "variante desactivada" : "variantes desactivadas"}.`);
+    setDesactivando(false);
+  };
 
   const avancePorProducto = useMemo(
     () => new Map((avance?.variantes || []).map((variante) => [String(variante.productoId), variante])),
@@ -219,6 +241,9 @@ export default function ModelosFormPage() {
             <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
               <h5 className="mb-0">Productos de este modelo</h5>
               <div className="d-flex align-items-center gap-2">
+                {puedeDesactivar && seleccionados.size > 0 && <button type="button" className="btn btn-sm btn-outline-danger" disabled={desactivando} onClick={desactivarSeleccionados}>
+                  {desactivando ? "Desactivando..." : `Desactivar ${seleccionados.size} seleccionadas`}
+                </button>}
                 {avance && avance.totalVariantes > 0 && (
                   <span
                     className={`badge ${
@@ -243,6 +268,8 @@ export default function ModelosFormPage() {
               </div>
             </div>
 
+            {mensajeProductos && <div className="alert alert-info py-2" role="status">{mensajeProductos}</div>}
+
             {loadingProductos ? (
               <div className="text-muted">Cargando productos...</div>
             ) : errorProductos ? (
@@ -252,6 +279,9 @@ export default function ModelosFormPage() {
                 <table className="table table-hover align-middle mb-0">
                   <thead className="table-light">
                     <tr>
+                      {puedeDesactivar && <th>
+                        <input type="checkbox" className="form-check-input" aria-label="Seleccionar todas las variantes activas" checked={todosSeleccionados} disabled={desactivando || activos.length === 0} onChange={(event) => setSeleccionados(event.target.checked ? new Set(activos.map((producto) => producto.id)) : new Set())} />
+                      </th>}
                       <th>SKU</th>
                       <th>Nombre</th>
                       <th>Nivel/Tamaño</th>
@@ -269,6 +299,9 @@ export default function ModelosFormPage() {
                         style={{ cursor: "pointer" }}
                         onClick={() => navigate(`/productos/${producto.id}`)}
                       >
+                        {puedeDesactivar && <td onClick={(event) => event.stopPropagation()}>
+                          <input type="checkbox" className="form-check-input" aria-label={`Seleccionar ${producto.sku || producto.nombre || producto.id}`} checked={seleccionados.has(producto.id)} disabled={!producto.activo || desactivando} onChange={() => alternarSeleccion(producto.id)} />
+                        </td>}
                         <td>
                           <span className="badge bg-secondary">{producto.sku || "-"}</span>
                         </td>

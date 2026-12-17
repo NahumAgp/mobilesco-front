@@ -150,6 +150,18 @@ export function eliminarModelo(id) {
   });
 }
 
+/** Cuántos productos se borrarían con el modelo y qué movimientos impiden borrarlo. */
+export function revisarEliminacionModelo(id) {
+  return request(`${API_PATHS.MODELOS}/${id}/eliminacion`);
+}
+
+/** Para modelos con ventas: queda inactivo y deja de aparecer en la lista, sin perder su historial. */
+export function quitarModeloDeLista(id) {
+  return request(`${API_PATHS.MODELOS}/${id}/lista`, {
+    method: "DELETE",
+  });
+}
+
 export function obtenerModelosActivos() {
   const url = `${API_PATHS.MODELOS}/activos`;
   return request(url);

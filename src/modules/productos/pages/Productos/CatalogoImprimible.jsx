@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { obtenerLogoDocumentoUrl } from "../../../../utils/documentLogo.js";
 import "./CatalogoImprimible.css";
+import { fondoColor } from "../../../../utils/fondoColor.js";
 
 const totalModelos = (paginas) => paginas.reduce((total, pagina) => total + pagina.productos.length, 0);
 
@@ -30,7 +31,7 @@ function TarjetaModelo({ producto }) {
         <strong>Colores disponibles</strong>
         <div className="catalogo-imp-colores">
           {producto.colores.length ? producto.colores.map((color) => <span key={color.key} className="catalogo-imp-color">
-            <i style={{ backgroundColor: color.hex }} aria-hidden="true" />{color.nombre}
+            <i style={fondoColor(color)} aria-hidden="true" />{color.nombre}
           </span>) : <small>No especificados</small>}
         </div>
       </div>

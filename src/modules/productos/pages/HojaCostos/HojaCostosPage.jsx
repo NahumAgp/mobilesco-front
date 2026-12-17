@@ -51,6 +51,7 @@ import {
 import CopiarVariantesModal from "./CopiarVariantesModal.jsx";
 import PegarEstructuraModal from "./PegarEstructuraModal.jsx";
 import "./HojaCostosPage.css";
+import { fondoColor } from "../../../../utils/fondoColor.js";
 
 const VACIO = { insumos: [], operaciones: [] };
 const CLAVE_FIRMAS = "hojaCostos.firmas";
@@ -87,7 +88,7 @@ function SelectorVariantes({ producto, variantes, onCambiar }) {
                   title={`${v.sku}${v.activo === false ? " (inactiva)" : ""}`}
                   onClick={() => !activa && onCambiar(v.id)}
                 >
-                  <span className="hc-color-punto" style={{ background: v.colorHex || "#ccc" }} />
+                  <span className="hc-color-punto" style={fondoColor({ hex: v.colorHex, urlImagen: v.colorImagen }, "#ccc")} />
                   {v.colorNombre || v.sku}
                 </button>
               );

@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Copy } from "lucide-react";
 import { aplicarInsumosAVariantes, aplicarOperacionesAVariantes } from "../../services/productos.js";
 import { agruparVariantes } from "../../utils/hojaCostos.js";
+import { fondoColor } from "../../../../utils/fondoColor.js";
 
 /**
  * Copia los insumos y operaciones guardados de la variante abierta a otras variantes del mismo modelo.
@@ -101,7 +102,7 @@ export default function CopiarVariantesModal({ producto, variantes, filas, onClo
                       <label key={v.id} className="form-check ms-3">
                         <input className="form-check-input" type="checkbox" checked={destinos.has(v.id)} onChange={() => alternar(destinos, setDestinos, v.id)} />
                         <span className="form-check-label">
-                          <span className="hc-color-punto" style={{ background: v.colorHex || "#ccc" }} /> {v.colorNombre || "Sin color"} <span className="text-muted">· {v.sku}</span>
+                          <span className="hc-color-punto" style={fondoColor({ hex: v.colorHex, urlImagen: v.colorImagen }, "#ccc")} /> {v.colorNombre || "Sin color"} <span className="text-muted">· {v.sku}</span>
                         </span>
                       </label>
                     ))}

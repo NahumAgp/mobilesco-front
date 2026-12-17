@@ -50,6 +50,35 @@ describe("asistente de nuevo producto", () => {
     expect(combinaciones[1].existe).toBe(false);
   });
 
+  it("omite un SKU existente aunque los IDs históricos de la variante no coincidan", () => {
+    const categorias = construirOpcionesCategoria({
+      categoriasModelo: [{ id: 40, nombre: "De dos plazas", codigo: "01" }],
+      borradores: [{ ref: "draft-nivel-2", nombre: "Dos plazas" }]
+    });
+    const materialesConCodigo = construirOpcionesCatalogo("mat", [{ id: 1, nombre: "Plástico", codigo: "P" }]);
+    const coloresConCodigo = construirOpcionesCatalogo("col", [
+      { id: 5, nombre: "Azul eléctrico", codigo: "AZE" },
+      { id: 6, nombre: "Negro", codigo: "NE" }
+    ]);
+    const combinaciones = construirCombinaciones({
+      categorias,
+      materiales: materialesConCodigo,
+      colores: coloresConCodigo,
+      productosExistentes: [
+        { sku: "MTD-01-P-AZE", id_nivel: 99, id_material: 8, id_color: 17 },
+        { sku: "MTD-01-P-NE", id_nivel: 99, id_material: 8, id_color: 18 }
+      ],
+      modeloNombre: "Mod. Stack"
+    });
+
+    expect(combinaciones).toHaveLength(4);
+    expect(combinaciones.filter((item) => item.existe)).toHaveLength(2);
+    const solicitud = construirSolicitud({ modo: "existente", modelo: { id: 12, nombre: "Mod. Stack" }, combinaciones });
+    expect(solicitud.categorias).toEqual([expect.objectContaining({ ref: "draft-nivel-2", nombre: "Dos plazas" })]);
+    expect(solicitud.variantes).toHaveLength(2);
+    expect(solicitud.variantes.every((variante) => variante.categoriaRef === "draft-nivel-2")).toBe(true);
+  });
+
   it("con varios complementos multiplica por modelo y color de cada uno y reconoce los que ya existen", () => {
     const categorias = construirOpcionesCategoria({ categoriasModelo: [{ id: 40, nombre: "Base" }] });
     const paleta = { id: 1, nombre: "PALETA" };

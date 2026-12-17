@@ -1,3 +1,5 @@
+import { fondoColor } from "../../../../../../utils/fondoColor.js";
+
 const getImagenesModeloyVariantes = (imagenes) => {
   if (Array.isArray(imagenes)) {
     const modelo = imagenes.find((img) => img?.principal) || imagenes[0] || null;
@@ -114,7 +116,7 @@ export default function ResumenStep({ data }) {
                       <div className="d-flex gap-2 align-items-center">
                         <div
                           className="rounded-circle border"
-                          style={{ width: "16px", height: "16px", backgroundColor: variante.colorHex || "#ccc" }}
+                          style={{ width: "16px", height: "16px", ...fondoColor({ hex: variante.colorHex, urlImagen: variante.colorImagen }, "#ccc") }}
                         ></div>
                         <span>
                           {variante.colorCodigo ? `[${variante.colorCodigo}] ` : ""}
@@ -169,7 +171,7 @@ export default function ResumenStep({ data }) {
                 <div className="mb-2 d-flex gap-2 align-items-center">
                   <span
                     className="rounded-circle border"
-                    style={{ width: "16px", height: "16px", backgroundColor: variante.colorHex }}
+                    style={{ width: "16px", height: "16px", ...fondoColor({ hex: variante.colorHex, urlImagen: variante.colorImagen }) }}
                   />
                   <strong>{variante.sku}</strong>
                   <span className="text-muted">{variante.categoriaNombre} / {variante.materialNombre} / {variante.colorNombre} ({lista.length} imagenes)</span>

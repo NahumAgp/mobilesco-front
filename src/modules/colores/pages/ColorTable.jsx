@@ -1,6 +1,7 @@
 import CatalogRowActions from "../../../components/ui/CatalogRowActions";
 import CatalogStatusBadge from "../../../components/ui/CatalogStatusBadge";
 import CatalogTable, { CatalogEmptyState } from "../../../components/ui/CatalogTable.jsx";
+import ColorMuestra from "../../../components/ui/ColorMuestra.jsx";
 
 export default function ColorTable({ data, onEditar, onCambiarEstado }) {
   return (
@@ -14,6 +15,7 @@ export default function ColorTable({ data, onEditar, onCambiarEstado }) {
               <th>Descripción</th>
               <th>Hex</th>
               <th>Muestra</th>
+              <th>Fotos por material</th>
               <th>Estado</th>
               <th>Acciones</th>
             </tr>
@@ -35,18 +37,18 @@ export default function ColorTable({ data, onEditar, onCambiarEstado }) {
                   <td className="text-truncate" style={{ maxWidth: 220 }}>
                     {color.descripcion || "-"}
                   </td>
-                  <td>{color.hex || "-"}</td>
+                  <td>{color.urlImagen ? <span className="text-muted">Foto</span> : color.hex || "-"}</td>
                   <td>
-                    <span
-                      style={{
-                        display: "inline-block",
-                        width: 28,
-                        height: 18,
-                        borderRadius: 4,
-                        border: "1px solid #ccc",
-                        background: color.hex || "#ffffff"
-                      }}
+                    <ColorMuestra
+                      hex={color.hex}
+                      urlImagen={color.urlImagen}
+                      nombre={color.nombre}
+                      width={color.urlImagen ? 36 : 28}
+                      height={color.urlImagen ? 24 : 18}
                     />
+                  </td>
+                  <td className="small text-muted">
+                    {(color.imagenesPorMaterial || []).map((foto) => foto.materialNombre).join(", ") || "-"}
                   </td>
                   <td>
                     <CatalogStatusBadge active={color.activo} />
@@ -63,7 +65,7 @@ export default function ColorTable({ data, onEditar, onCambiarEstado }) {
               ))
             ) : (
               <CatalogEmptyState
-                colSpan={8}
+                colSpan={9}
                 icon="bi-palette"
                 title="No hay colores registrados"
                 description="Ajusta la búsqueda o crea un nuevo color."

@@ -96,6 +96,7 @@ const HojaCostosPage = lazy(() => import("./modules/productos/pages/HojaCostos/H
 // Solo en el laboratorio: con QA_MODE=false Vite descarta estos imports del bundle.
 const QaPage = QA_MODE ? lazy(() => import("./modules/qa/pages/QaPage.jsx")) : null;
 const QaModuloPage = QA_MODE ? lazy(() => import("./modules/qa/pages/QaModuloPage.jsx")) : null;
+const LaboratorioPage = QA_MODE ? lazy(() => import("./modules/qa/pages/LaboratorioPage.jsx")) : null;
 
 function RouteFallback() {
   return (
@@ -152,6 +153,7 @@ export default function App() {
         <Route path="/ayuda/:slug" element={<AyudaTemaPage />} />
         {QA_MODE && <Route path="/qa" element={<QaPage />} />}
         {QA_MODE && <Route path="/qa/:moduloId" element={<QaModuloPage />} />}
+        {QA_MODE && <Route path="/laboratorio" element={<LaboratorioPage />} />}
 
 
         <Route path="/unidadMedida" element={withPermission(<UnidadMedida />, "VIEW_INVENTORY")} />

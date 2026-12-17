@@ -1,12 +1,15 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { obtenerProductos, obtenerAvanceModelo } = vi.hoisted(() => ({
-  obtenerProductos: vi.fn(),
+const { obtenerProductosPorModelo, obtenerAvanceModelo, desactivarProducto } = vi.hoisted(() => ({
+  obtenerProductosPorModelo: vi.fn(),
   obtenerAvanceModelo: vi.fn(),
+  desactivarProducto: vi.fn(),
 }));
-vi.mock("../../productos/services/productos.js", () => ({ obtenerProductos, obtenerAvanceModelo }));
+vi.mock("../../productos/services/productos.js", () => ({ obtenerProductosPorModelo, obtenerAvanceModelo, desactivarProducto }));
+vi.mock("../../auth/services/authService.js", () => ({ getUser: () => ({}), hasPermission: () => true }));
 vi.mock("./ModelosForm.jsx", () => ({ default: () => <div>formulario del modelo</div> }));
 
 import ModelosFormPage from "./ModelosFormPage.jsx";
@@ -22,14 +25,13 @@ const renderPagina = () =>
 
 describe("avance del modelo", () => {
   beforeEach(() => {
-    obtenerProductos.mockReset();
+    obtenerProductosPorModelo.mockReset();
     obtenerAvanceModelo.mockReset();
-    obtenerProductos.mockResolvedValue({
-      content: [
+    desactivarProducto.mockReset();
+    obtenerProductosPorModelo.mockResolvedValue([
         { id: 1, sku: "SARP-A", nombre: "Silla A", modeloId: 7, activo: true },
         { id: 2, sku: "SARP-B", nombre: "Silla B", modeloId: 7, activo: true },
-      ],
-    });
+    ]);
   });
 
   it("muestra cuántas variantes están listas y qué le falta a cada una", async () => {
@@ -59,5 +61,23 @@ describe("avance del modelo", () => {
     expect(await screen.findByText("Silla A")).toBeInTheDocument();
     expect(screen.getAllByText("Activo")).toHaveLength(2);
     expect(screen.queryByTestId("modelo-avance-resumen")).not.toBeInTheDocument();
+  });
+
+  it("desactiva varias variantes seleccionadas del modelo", async () => {
+    const user = userEvent.setup();
+    obtenerAvanceModelo.mockResolvedValue(null);
+    desactivarProducto.mockResolvedValue(undefined);
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    renderPagina();
+
+    await screen.findByText("Silla A");
+    await user.click(screen.getByRole("checkbox", { name: "Seleccionar todas las variantes activas" }));
+    await user.click(screen.getByRole("button", { name: "Desactivar 2 seleccionadas" }));
+
+    expect(desactivarProducto).toHaveBeenCalledTimes(2);
+    expect(desactivarProducto).toHaveBeenCalledWith(1);
+    expect(desactivarProducto).toHaveBeenCalledWith(2);
+    expect(window.confirm).toHaveBeenCalled();
+    vi.restoreAllMocks();
   });
 });

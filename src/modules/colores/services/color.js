@@ -40,6 +40,36 @@ export function actualizarColor(id, data) {
   });
 }
 
+export function subirFotoColor(id, archivo) {
+  const formData = new FormData();
+  formData.append("archivo", archivo);
+  return request(`${API_PATHS.COLORES}/${id}/imagen`, {
+    method: "POST",
+    body: formData
+  });
+}
+
+export function quitarFotoColor(id) {
+  return request(`${API_PATHS.COLORES}/${id}/imagen`, {
+    method: "DELETE"
+  });
+}
+
+export function subirFotoMaterialColor(id, materialId, archivo) {
+  const formData = new FormData();
+  formData.append("archivo", archivo);
+  return request(`${API_PATHS.COLORES}/${id}/materiales/${materialId}/imagen`, {
+    method: "POST",
+    body: formData
+  });
+}
+
+export function quitarFotoMaterialColor(id, materialId) {
+  return request(`${API_PATHS.COLORES}/${id}/materiales/${materialId}/imagen`, {
+    method: "DELETE"
+  });
+}
+
 export function activarColor(id) {
   return request(`${API_PATHS.COLORES}/${id}/activar`, {
     method: "PATCH"

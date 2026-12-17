@@ -16,10 +16,11 @@ import {
   obtenerProductos
 } from "../../services/productos";
 import { agruparPaginasCatalogo, organizarFamiliasCatalogo } from "../../utils/catalogoFamilias.js";
-import { getColorHex, listarColoresModelo } from "../../utils/catalogoColores.js";
+import { getColorHex, getColorImagen, listarColoresModelo } from "../../utils/catalogoColores.js";
 import { prepararPaginasCatalogo } from "../../utils/catalogoPdf.js";
 import CatalogoImprimible from "./CatalogoImprimible.jsx";
 import "./ProductoCatalogoPage.css";
+import { fondoColor } from "../../../../utils/fondoColor.js";
 
 const LOAD_SIZE = 100;
 const FILTROS_DEFAULT = {
@@ -86,6 +87,7 @@ const cargarProductosFamiliaCatalogo = async (familia) => {
       colorId: variante.colorId,
       colorNombre: variante.colorNombre,
       colorHex: variante.colorHex,
+      colorImagen: variante.colorImagen,
       nivelId: variante.nivelId,
       nivelNombre: variante.nivelNombre,
       materialId: variante.materialId,
@@ -333,6 +335,16 @@ const getImagenModelo = (productos) => getImagenPrincipalModelo(productos)
 
 const getColorKey = (producto) => listarColoresModelo([producto])[0]?.key;
 
+// Muestra del color para elegir: la foto (textura) que tiene en el material elegido; si no, la de
+// otra variante con ese color, y si ninguna tiene foto, su hex.
+function muestraColorEnMaterial(productos, colorKey, materialKey) {
+  const conColor = productos.filter((item) => getAtributo(item, "color").key === colorKey);
+  const producto = conColor.find((item) => getAtributo(item, "material").key === materialKey && getColorImagen(item))
+    || conColor.find((item) => getColorImagen(item))
+    || conColor[0];
+  return fondoColor({ hex: getColorHex(producto), urlImagen: getColorImagen(producto) });
+}
+
 // Variante del modelo con ese color, de preferencia una que tenga foto.
 const getProductoDelColor = (modelo, colorKey) => {
   const delColor = modelo.productos.filter((producto) => getColorKey(producto) === colorKey);
@@ -432,6 +444,7 @@ async function prepararVistaCatalogo() {
     colorId: producto.colorId || producto.id_color || producto.color?.id,
     colorNombre: getTexto(producto.colorNombre, producto.nombre_color, producto.color?.nombre),
     colorHex: producto.colorHex || producto.color?.hex || "",
+    colorImagen: producto.colorImagen || producto.color?.urlImagen || "",
   }));
   const paginas = prepararPaginasCatalogo(productosPdf);
   if (!paginas.length) throw new Error("No hay productos activos para incluir en el catálogo.");
@@ -577,7 +590,7 @@ function CatalogoAgregarModal({ modelo, initialProduct, onClose, onAdd, validand
                       aria-label={`${tipo === "color" ? "Color" : tipo === "nivel" ? "Nivel o tamaño" : "Material"}: ${opcion.nombre}`}
                       title={opcion.nombre} aria-pressed={activo} onClick={() => cambiarAtributo(tipo, opcion.key)}>
                       {tipo === "color"
-                        ? <span style={{ backgroundColor: getColorHex(productos.find((item) => getAtributo(item, "color").key === opcion.key)) }} aria-hidden="true" />
+                        ? <span style={muestraColorEnMaterial(productos, opcion.key, getAtributo(productoSeleccionado, "material").key)} aria-hidden="true" />
                         : opcion.nombre}
                     </button>;
                   })}
@@ -942,7 +955,7 @@ function CatalogoFamiliasPage() {
                             className={`producto-catalogo-model-color${elegido ? " is-active" : ""}`}
                             title={color.nombre} aria-label={`Ver en ${color.nombre}`} aria-pressed={elegido}
                             onClick={() => setColorPorModelo((actual) => ({ ...actual, [modelo.key]: color.key }))}>
-                            <i aria-hidden="true" style={{ backgroundColor: color.hex }}></i>
+                            <i aria-hidden="true" style={fondoColor(color)}></i>
                           </button>;
                         })}
                       </div>
@@ -1309,7 +1322,7 @@ function ProductoCatalogoDetalle() {
                   <strong>{modelo.modelo}</strong>
                   <em>{modelo.colores.length} colores disponibles</em>
                   <span className="producto-catalogo-overview-swatches" aria-hidden="true">
-                    {modelo.colores.map((color) => <span key={color.key} style={{ backgroundColor: color.hex }} />)}
+                    {modelo.colores.map((color) => <span key={color.key} style={fondoColor(color)} />)}
                   </span>
                 </span>
               </button>

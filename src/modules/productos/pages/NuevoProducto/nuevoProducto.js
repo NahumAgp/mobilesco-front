@@ -101,6 +101,22 @@ const firmaProducto = (producto) => [
   firmaComplementos((producto?.complementos || []).map((item) => [item.complementoId, item.colorId]))
 ].join("|");
 
+// El SKU es la clave única real en el servidor. Algunos productos históricos
+// conservan IDs de catálogos distintos aunque su código ya esté ocupado.
+const firmaSkuProducto = (sku) => {
+  const partes = texto(sku).toUpperCase().split("-");
+  return partes.length >= 4 ? partes.slice(1).join("-") : "";
+};
+
+const firmaSkuCombinacion = (categoria, material, color, complementos) => {
+  const base = [categoria.codigo, material.codigo, color.codigo];
+  const extras = [...complementos]
+    .sort((a, b) => (a.tipo.orden ?? 0) - (b.tipo.orden ?? 0) || Number(a.tipo.id) - Number(b.tipo.id))
+    .flatMap((item) => [item.modelo.codigo, item.color.codigo]);
+  const partes = [...base, ...extras];
+  return partes.every((codigo) => texto(codigo)) ? partes.map((codigo) => texto(codigo).toUpperCase()).join("-") : "";
+};
+
 /** Complementos que ya usan los productos del modelo, agrupados por tipo: { tipoId: { modelos, colores } }. */
 export const complementosDeProductos = (productos = []) => {
   const porTipo = {};
@@ -117,8 +133,15 @@ export const complementosDeProductos = (productos = []) => {
 
 export const materialDeProducto = (producto) => idDe(producto, "materialId", "id_material");
 
+/** Clave de la foto de un color en un material (BLANCO en FORMAICA). */
+export const claveFotoColorMaterial = (color, material) => `${color?.key}|${material?.key}`;
+
 /**
- * Todas las combinaciones de lo seleccionado. Cada grupo de complemento ({ tipo, modelos, colores })
+ * Todas las combinaciones de lo seleccionado. `versionDe(material, color)` da la versión del color
+ * (el material de cuya foto sale: BLANCO formaica en un producto de polipropileno); sin ella, el
+ * del producto. Queda en `colorMaterial`. Si llega `coloresPorMaterial` ({ [materialKey]: [color] }),
+ * cada material se combina sólo con sus colores (FORMAICA con los blancos de formaica,
+ * POLIPROPILENO con los suyos); si no, todos los materiales con `colores`. Cada grupo de complemento ({ tipo, modelos, colores })
  * multiplica las combinaciones por sus modelos × colores. Las que el modelo ya tiene se marcan
  * como existentes para no duplicarlas.
  */
@@ -126,11 +149,15 @@ export const construirCombinaciones = ({
   categorias = [],
   materiales = [],
   colores = [],
+  coloresPorMaterial,
+  versionDe,
   gruposComplemento = [],
   productosExistentes = [],
   modeloNombre = ""
 }) => {
+  const coloresDe = (material) => (coloresPorMaterial ? coloresPorMaterial[material.key] || [] : colores);
   const existentes = new Set(productosExistentes.map(firmaProducto));
+  const skusExistentes = new Set(productosExistentes.map((producto) => firmaSkuProducto(producto.sku)).filter(Boolean));
   // Producto cartesiano de los complementos: [[paleta1, asiento1], [paleta1, asiento2], ...].
   const opcionesComplementos = gruposComplemento.reduce(
     (acumulado, { tipo, modelos, colores: coloresComplemento }) => acumulado.flatMap((previos) =>
@@ -140,7 +167,7 @@ export const construirCombinaciones = ({
   const combinaciones = [];
   categorias.forEach((categoria) => {
     materiales.forEach((material) => {
-      colores.forEach((color) => {
+      coloresDe(material).forEach((color) => {
         opcionesComplementos.forEach((complementos) => {
           const conIds = Boolean(categoria.nivelId && material.id && color.id)
             && complementos.every((item) => item.modelo.id && item.color.id);
@@ -155,9 +182,11 @@ export const construirCombinaciones = ({
             categoria,
             material,
             color,
+            colorMaterial: versionDe?.(material, color) || material,
             complementos,
             nombre: nombreProducto(modeloNombre, categoria, material, color, complementos),
-            existe: conIds && existentes.has(firma)
+            existe: (conIds && existentes.has(firma))
+              || skusExistentes.has(firmaSkuCombinacion(categoria, material, color, complementos))
           });
         });
       });
@@ -193,9 +222,10 @@ export const construirSolicitud = ({
   const materialesUsados = new Map();
   const coloresUsados = new Map();
   const complementosUsados = new Map();
-  seleccionadas.forEach(({ categoria, material, color, complementos = [] }) => {
+  seleccionadas.forEach(({ categoria, material, colorMaterial, color, complementos = [] }) => {
     categoriasUsadas.set(categoria.key, categoria);
     materialesUsados.set(material.key, material);
+    if (colorMaterial) materialesUsados.set(colorMaterial.key, colorMaterial);
     coloresUsados.set(color.key, color);
     complementos.forEach((item) => {
       complementosUsados.set(item.modelo.key, item.modelo);
@@ -266,9 +296,11 @@ export const construirSolicitud = ({
         nombre: borrador.nombre,
         descripcion: borrador.descripcion || undefined
       })),
-    variantes: seleccionadas.map(({ key, categoria, material, color, complementos = [], nombre }) => {
+    variantes: seleccionadas.map(({ key, categoria, material, colorMaterial, color, complementos = [], nombre }) => {
       const materialRef = idOReferencia(material);
       const colorRef = idOReferencia(color);
+      // La versión del color sólo se manda si es de otro material.
+      const versionRef = colorMaterial && colorMaterial.key !== material.key ? idOReferencia(colorMaterial) : {};
       return {
         clientRef: key,
         nombre,
@@ -283,6 +315,8 @@ export const construirSolicitud = ({
         materialRef: materialRef.ref,
         colorId: colorRef.id,
         colorRef: colorRef.ref,
+        colorMaterialId: versionRef.id,
+        colorMaterialRef: versionRef.ref,
         complementos: complementos.map((item) => {
           const modeloRef = idOReferencia(item.modelo);
           const colorComplementoRef = idOReferencia(item.color);

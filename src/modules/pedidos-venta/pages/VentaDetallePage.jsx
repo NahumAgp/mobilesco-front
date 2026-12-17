@@ -118,7 +118,7 @@ export default function VentaDetallePage() {
       <div className="table-responsive"><table className="table align-middle mb-0">
         <thead><tr><th>Producto</th><th className="text-end">Pedidas</th><th className="text-end">Listas</th><th className="text-end">Entregadas</th>{hayListas && <th>Entregar ahora</th>}</tr></thead>
         <tbody>{venta.detalles.map((d) => <tr key={d.id}>
-          <td><strong>{d.nombre}</strong><small>{d.sku}</small></td>
+          <td><strong>{d.nombre}</strong><small>{d.sku}{d.colorEstructura ? ` · Estructura ${d.colorEstructura}` : ""}</small></td>
           <td className="text-end">{cantidad(d.cantidadSolicitada)}</td><td className="text-end">{cantidad(d.cantidadReservada)}</td><td className="text-end">{cantidad(d.cantidadEntregada)}</td>
           {hayListas && <td>{Number(d.cantidadReservada) > 0 && <input type="number" className="form-control form-control-sm vt-cantidad" min="0" max={Number(d.cantidadReservada)} step="1"
             aria-label={`Piezas a entregar de ${d.nombre}`} value={entregarAhora(d)} onChange={(e) => setPorEntregar((c) => ({ ...c, [d.id]: e.target.value }))} />}</td>}

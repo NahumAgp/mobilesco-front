@@ -7,6 +7,7 @@ import { obtenerFamiliaPorId } from "../../../../../familias/services/familias.j
 import { obtenerLineaProductoPorId } from "../../../../../lineas-producto/services/lineaProducto.js";
 import SearchableSelect from "../../../../../../components/ui/SearchableSelect.jsx";
 import { SimpleDraftModal, crearRefBorrador } from "../WizardDraftModal.jsx";
+import { fondoColor, fotoColorEnMaterial } from "../../../../../../utils/fondoColor.js";
 
 const getLista = (respuesta) => {
   if (Array.isArray(respuesta)) return respuesta;
@@ -883,6 +884,7 @@ export default function VariantesStep({
             colorNombre: color.nombre || "",
             colorCodigo: color.codigo || "",
             colorHex: color.hex || "",
+            colorImagen: fotoColorEnMaterial(color, material.id),
             sku,
             descripcionCorta: existente?.descripcionCorta || data?.modelo?.descripcionCorta || "",
             pesoVolumetrico: existente?.pesoVolumetrico ?? "",
@@ -1381,7 +1383,7 @@ export default function VariantesStep({
                                         >
                                           <span
                                             className="d-inline-block rounded-circle border me-1"
-                                            style={{ width: "12px", height: "12px", backgroundColor: color.hex || "#ccc" }}
+                                            style={{ width: "12px", height: "12px", ...fondoColor(color, "#ccc") }}
                                           />
                                           {color.codigo ? `[${color.codigo}] ` : ""}
                                           {color.nombre}
@@ -1468,7 +1470,7 @@ export default function VariantesStep({
                         <td>
                           <span
                             className="d-inline-block rounded-circle border me-2"
-                            style={{ width: "14px", height: "14px", backgroundColor: variante.colorHex || "#ccc" }}
+                            style={{ width: "14px", height: "14px", ...fondoColor({ hex: variante.colorHex, urlImagen: variante.colorImagen }, "#ccc") }}
                           />
                           {variante.colorCodigo ? `[${variante.colorCodigo}] ` : ""}
                           {variante.colorNombre || "Sin color"}

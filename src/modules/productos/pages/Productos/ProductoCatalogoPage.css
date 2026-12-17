@@ -2065,11 +2065,12 @@
   font-weight: 500;
 }
 
+/* Muestras grandes para que se vea la textura cuando el color tiene foto (formaica, tela…). */
 .producto-catalogo-model-card-info .producto-catalogo-model-color {
   display: inline-grid;
-  width: 22px;
-  height: 22px;
-  flex: 0 0 22px;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
   place-items: center;
   padding: 2px;
   border: 1px solid #d9e0dc;

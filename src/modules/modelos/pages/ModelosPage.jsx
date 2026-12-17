@@ -8,6 +8,7 @@ import { useModelos } from "../hooks/useModelos.js";
 import { exportarModelosExcel } from "../services/modelos.js";
 import { familiaGateway } from "../../familias/services/familiaGateway.js";
 import ModelosTable from "./ModelosTable.jsx";
+import EliminarModeloDialog from "../components/EliminarModeloDialog.jsx";
 
 import PageHeader from "../../../components/Sistema/PageHeader.jsx";
 import CatalogPagination from "../../../components/ui/CatalogPagination.jsx";
@@ -45,6 +46,8 @@ export default function ModelosPage() {
   // El modelo se crea junto con sus productos, así que también se necesita poder crear productos.
   const canCreate = hasPermission(getUser(), "ACTION_MODELS_CREATE") && hasPermission(getUser(), "ACTION_PRODUCTS_CREATE");
   const canExport = hasPermission(getUser(), "ACTION_MODELS_EXPORT");
+  const canDelete = hasPermission(getUser(), "ACTION_MODELS_DELETE");
+  const [modeloAEliminar, setModeloAEliminar] = useState(null);
 
   const [toastMessage, setToastMessage] = useState("");
   const [toastType, setToastType] = useState("success");
@@ -70,7 +73,8 @@ export default function ModelosPage() {
     pageInfo,
     loadingLista,
     error,
-    cambiarEstadoModelo
+    cambiarEstadoModelo,
+    recargarModelos
   } = useModelos({
     page,
     size: tamanoPagina,
@@ -207,6 +211,18 @@ export default function ModelosPage() {
     }
   };
 
+  const alEliminarModelo = async (mensaje) => {
+    setModeloAEliminar(null);
+    setToastType("success");
+    setToastMessage(mensaje);
+    await recargarModelos();
+  };
+
+  const alFallarEliminacion = (mensaje) => {
+    setToastType("danger");
+    setToastMessage(mensaje);
+  };
+
   const exportarExcel = async () => {
     try {
       setExportandoExcel(true);
@@ -281,6 +297,12 @@ export default function ModelosPage() {
         type={toastType}
         onClose={() => setToastMessage("")}
       />
+      <EliminarModeloDialog
+        modelo={modeloAEliminar}
+        onCerrar={() => setModeloAEliminar(null)}
+        onEliminado={alEliminarModelo}
+        onError={alFallarEliminacion}
+      />
 
       <PageHeader
         title="Modelos"
@@ -349,6 +371,7 @@ export default function ModelosPage() {
               data={modelos}
               onEditar={abrirEditar}
               onCambiarEstado={manejarCambioEstado}
+              onEliminar={canDelete ? setModeloAEliminar : undefined}
             />
           )}
 

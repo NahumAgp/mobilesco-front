@@ -1,4 +1,7 @@
 import { useMemo, useState } from "react";
+import { fondoColor } from "../../../../utils/fondoColor.js";
+import { fotoDeCombinacion } from "./subirImagenes.js";
+import ColoresConVariantes from "./ColoresConVariantes.jsx";
 
 const normalizar = (valor = "") =>
   valor.toString().normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
@@ -58,7 +61,7 @@ function GrupoOpciones({ titulo, ayuda, opciones, seleccion, onCambiar, onNuevo,
                 {mostrarMuestra && (
                   <span
                     className="d-inline-block rounded-circle border me-1 align-middle"
-                    style={{ width: "12px", height: "12px", backgroundColor: opcion.hex || "#ccc" }}
+                    style={{ width: "12px", height: "12px", ...fondoColor(opcion, "#ccc") }}
                   />
                 )}
                 {opcion.nombre}
@@ -88,6 +91,12 @@ export default function PasoVariantes({
   excluidas,
   onAlternarCombinacion,
   onNuevo,
+  coloresPorMaterial = {},
+  onNuevoColorEn = () => {},
+  onAlternarVariante = () => {},
+  onElegirVersion = () => {},
+  versionColor = {},
+  previasFotos = {},
   modeloExistente = false,
   error
 }) {
@@ -100,7 +109,7 @@ export default function PasoVariantes({
     <div>
       <h4 className="mb-1">¿Qué combinaciones vas a vender?</h4>
       <p className="text-muted mb-4">
-        Marca niveles/tamaños, materiales y colores. Se crea un producto por cada combinación; si alguna no existe, quítale la marca en la lista.
+        Marca niveles/tamaños y materiales; luego elige los colores de cada material en su caja. Se crea un producto por cada combinación; si alguna no existe, quítale la marca en la lista.
       </p>
 
       <GrupoOpciones
@@ -121,14 +130,16 @@ export default function PasoVariantes({
         onNuevo={() => onNuevo("material")}
         textoNuevo="Nuevo material"
       />
-      <GrupoOpciones
-        titulo="Colores"
-        opciones={opcionesColor}
-        seleccion={seleccion.colores}
-        onCambiar={(valor) => onCambiarSeleccion({ colores: valor })}
-        onNuevo={() => onNuevo("color")}
-        textoNuevo="Nuevo color"
-        mostrarMuestra
+      <ColoresConVariantes
+        opcionesColor={opcionesColor}
+        opcionesMaterial={opcionesMaterial}
+        materialesElegidos={seleccion.materiales}
+        coloresPorMaterial={coloresPorMaterial}
+        previasFotos={previasFotos}
+        onAlternarVariante={onAlternarVariante}
+        onElegirVersion={onElegirVersion}
+        versionColor={versionColor}
+        onNuevoColor={onNuevoColorEn}
       />
 
       {tiposComplemento.length > 0 && (
@@ -195,7 +206,7 @@ export default function PasoVariantes({
 
       {combinaciones.length === 0 ? (
         <div className="text-muted border rounded p-3 bg-light">
-          Elige al menos un nivel/tamaño, un material y un color (y modelo y color de cada complemento que lleve) para ver los productos.
+          Elige al menos un nivel/tamaño, un material y un color de ese material (y modelo y color de cada complemento que lleve) para ver los productos.
         </div>
       ) : (
         <div className="table-responsive border rounded" style={{ maxHeight: "420px" }}>
@@ -230,9 +241,12 @@ export default function PasoVariantes({
                     <td>
                       <span
                         className="d-inline-block rounded-circle border me-2 align-middle"
-                        style={{ width: "12px", height: "12px", backgroundColor: combinacion.color.hex || "#ccc" }}
+                        style={{ width: "12px", height: "12px", ...fondoColor({ hex: combinacion.color.hex, urlImagen: fotoDeCombinacion(combinacion.color, combinacion.colorMaterial || combinacion.material, previasFotos) }, "#ccc") }}
                       />
                       {combinacion.color.nombre}
+                      {combinacion.colorMaterial && combinacion.colorMaterial.key !== combinacion.material.key && (
+                        <small className="text-muted ms-1">({combinacion.colorMaterial.nombre})</small>
+                      )}
                     </td>
                     {conComplementos && (
                       <td>
@@ -241,7 +255,7 @@ export default function PasoVariantes({
                             <span className="text-muted">{item.tipo.nombre}:</span> {item.modelo.nombre}{" "}
                             <span
                               className="d-inline-block rounded-circle border ms-1 me-1 align-middle"
-                              style={{ width: "12px", height: "12px", backgroundColor: item.color.hex || "#ccc" }}
+                              style={{ width: "12px", height: "12px", ...fondoColor(item.color, "#ccc") }}
                             />
                             {item.color.nombre}
                           </div>

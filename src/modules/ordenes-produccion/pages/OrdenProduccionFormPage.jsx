@@ -7,8 +7,7 @@ import { obtenerProductos } from "../../productos/services/productos";
 import { actualizarOrdenProduccion, crearOrdenProduccion, obtenerOrdenProduccion } from "../services/ordenesProduccion";
 import "./ordenesProduccion.css";
 
-const COLOR_ESTRUCTURA_DEFAULT = "NEGRO";
-const COLORES_ESTRUCTURA = ["NEGRO", "GRIS", "BLANCO", "CROMO", "ALUMINIO"];
+import { COLOR_ESTRUCTURA_DEFAULT, COLORES_ESTRUCTURA } from "../../../utils/colorEstructura";
 
 const getLista = (respuesta) => {
   if (Array.isArray(respuesta)) return respuesta;
