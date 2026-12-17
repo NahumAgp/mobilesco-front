@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fondoColor, fotoColorVersion, urlFotoColor } from "./fondoColor.js";
+import { fondoColor, fotoColorEnMaterial, perteneceAMaterial, urlFotoColor } from "./fondoColor.js";
 
 describe("fondoColor", () => {
   it("usa el hex cuando el color no tiene foto", () => {
@@ -21,24 +21,25 @@ describe("fondoColor", () => {
   });
 });
 
-describe("fotoColorVersion", () => {
+describe("color por material", () => {
   const blanco = {
     hex: "#F2F2F2",
-    urlImagen: "/uploads/colores/25/general.jpg",
-    versiones: [
-      { id: 1, nombre: "FORMAICA", urlImagen: "/uploads/colores/25/formaica.jpg" },
-      { id: 2, nombre: "Tela lisa", urlImagen: "/uploads/colores/25/tela.jpg" },
+    materiales: [
+      { materialId: 4, materialNombre: "PANELART", urlImagen: "/uploads/colores/25/panelart.jpg" },
+      { materialId: 5, materialNombre: "POLIPROPILENO", urlImagen: null },
     ],
   };
 
-  it("usa la foto de la versión por su nombre, sin distinguir mayúsculas ni espacios", () => {
-    expect(fotoColorVersion(blanco, "FORMAICA")).toBe("/uploads/colores/25/formaica.jpg");
-    expect(fotoColorVersion(blanco, "  tela   LISA ")).toBe("/uploads/colores/25/tela.jpg");
+  it("usa la foto del color en ese material y, si no tiene, nada (se pinta el hex)", () => {
+    expect(fotoColorEnMaterial(blanco, 4)).toBe("/uploads/colores/25/panelart.jpg");
+    expect(fotoColorEnMaterial(blanco, "5")).toBe("");
+    expect(fotoColorEnMaterial(blanco, 9)).toBe("");
+    expect(fotoColorEnMaterial(null, 4)).toBe("");
   });
 
-  it("sin versión es color sólido: queda vacía (hex), aunque haya foto general", () => {
-    expect(fotoColorVersion(blanco, "PANELART")).toBe("");
-    expect(fotoColorVersion(blanco, null)).toBe("");
-    expect(fotoColorVersion(null, "FORMAICA")).toBe("");
+  it("sabe si el color pertenece al material", () => {
+    expect(perteneceAMaterial(blanco, 5)).toBe(true);
+    expect(perteneceAMaterial(blanco, 9)).toBe(false);
+    expect(perteneceAMaterial(blanco, null)).toBe(false);
   });
 });

@@ -8,8 +8,10 @@ import { useGeneratedCatalogCode } from "../../../hooks/useGeneratedCatalogCode.
 import ColorPickerEditor from "../components/ColorPickerEditor.jsx";
 import ColorMuestra from "../../../components/ui/ColorMuestra.jsx";
 import { fondoColor, urlFotoColor } from "../../../utils/fondoColor.js";
-import VersionesColor from "../components/VersionesColor.jsx";
-import { TIPOS_FOTO, filasVersiones, validarFoto } from "../utils/fotoColor.js";
+import MaterialesColor from "../components/MaterialesColor.jsx";
+import { TIPOS_FOTO, filasMaterialesColor, validarFoto } from "../utils/fotoColor.js";
+import useUrlsDeArchivos from "../../../hooks/useUrlsDeArchivos.js";
+import { obtenerMaterialesActivos } from "../../materiales/services/materiales.js";
 
 export default function ColorForm({ colorId, color, onSave, onCancel, errores: erroresExternos = {} }) {
   const [toastMessage, setToastMessage] = useState("");
@@ -35,11 +37,15 @@ export default function ColorForm({ colorId, color, onSave, onCancel, errores: e
   const [errorFoto, setErrorFoto] = useState("");
   const [guardando, setGuardando] = useState(false);
   const inputFotoRef = useRef(null);
-  // Versiones del color (nombre libre + foto): las guardadas, las nuevas (nombre → archivo) y
-  // las que se quitarán al guardar (ids).
-  const [versiones, setVersiones] = useState([]);
-  const [versionesNuevas, setVersionesNuevas] = useState({});
-  const [versionesQuitar, setVersionesQuitar] = useState([]);
+  // Materiales del color (cada uno con su foto o sólido): los guardados y los cambios pendientes.
+  const [matGuardados, setMatGuardados] = useState([]);
+  const [matAgregados, setMatAgregados] = useState([]);
+  const [matFotos, setMatFotos] = useState({});
+  const [matSinFoto, setMatSinFoto] = useState([]);
+  const [matQuitados, setMatQuitados] = useState([]);
+  const [materiales, setMateriales] = useState([]);
+  const [errorMateriales, setErrorMateriales] = useState("");
+  const previasMat = useUrlsDeArchivos(matFotos);
   const [arrastrando, setArrastrando] = useState(false);
   const { codigoGenerado, generandoCodigo } = useGeneratedCatalogCode(
     formData.nombre,
@@ -57,31 +63,53 @@ export default function ColorForm({ colorId, color, onSave, onCancel, errores: e
   const cargarFoto = (data = {}) => {
     setFotoGuardada(data.urlImagen || "");
     setModo(data.urlImagen ? "foto" : "hex");
-    setVersiones(Array.isArray(data.versiones) ? data.versiones : []);
-    setVersionesNuevas({});
-    setVersionesQuitar([]);
+    setMatGuardados(Array.isArray(data.materiales) ? data.materiales : []);
+    setMatAgregados([]);
+    setMatFotos({});
+    setMatSinFoto([]);
+    setMatQuitados([]);
   };
 
-  // Una foto nueva con el mismo nombre que otra pendiente la reemplaza.
-  function elegirFotoVersion(nombre, archivo) {
-    setVersionesNuevas((prev) => {
-      const copia = Object.fromEntries(Object.entries(prev)
-        .filter(([otro]) => otro.trim().toLowerCase() !== nombre.trim().toLowerCase()));
-      return { ...copia, [nombre]: archivo };
-    });
+  useEffect(() => {
+    let vigente = true;
+    obtenerMaterialesActivos()
+      .then((lista) => {
+        if (!vigente) return;
+        const items = Array.isArray(lista) ? lista : lista?.content || [];
+        setMateriales([...items].sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), "es")));
+      })
+      .catch(() => vigente && setErrorMateriales("No se pudieron cargar los materiales."));
+    return () => { vigente = false; };
+  }, []);
+
+  const sinClave = (obj, clave) => Object.fromEntries(Object.entries(obj).filter(([otra]) => otra !== clave));
+  const esGuardado = (id) => matGuardados.some((item) => String(item.materialId) === id);
+
+  function agregarMaterial(id, archivo) {
+    if (!id) return;
+    if (matQuitados.includes(id)) setMatQuitados((prev) => prev.filter((otro) => otro !== id));
+    else if (!esGuardado(id)) setMatAgregados((prev) => (prev.includes(id) ? prev : [...prev, id]));
+    if (archivo) fotoMaterial(id, archivo);
   }
 
-  // Una versión nueva se descarta; una guardada se marca para quitarse al guardar.
-  function quitarVersion(fila) {
-    if (fila.pendiente) {
-      setVersionesNuevas((prev) => {
-        const copia = { ...prev };
-        delete copia[fila.nombreNuevo];
-        return copia;
-      });
-      return;
+  function fotoMaterial(id, archivo) {
+    setMatFotos((prev) => ({ ...prev, [id]: archivo }));
+    setMatSinFoto((prev) => prev.filter((otro) => otro !== id));
+  }
+
+  function quitarFotoMaterial(id) {
+    if (matFotos[id]) {
+      setMatFotos((prev) => sinClave(prev, id));
+      if (!matGuardados.some((item) => String(item.materialId) === id && item.urlImagen)) return;
     }
-    setVersionesQuitar((prev) => (prev.includes(fila.versionId) ? prev : [...prev, fila.versionId]));
+    setMatSinFoto((prev) => (prev.includes(id) ? prev : [...prev, id]));
+  }
+
+  function quitarMaterial(id) {
+    setMatFotos((prev) => sinClave(prev, id));
+    setMatSinFoto((prev) => prev.filter((otro) => otro !== id));
+    if (matAgregados.includes(id)) setMatAgregados((prev) => prev.filter((otro) => otro !== id));
+    else setMatQuitados((prev) => (prev.includes(id) ? prev : [...prev, id]));
   }
 
   useEffect(() => {
@@ -195,11 +223,17 @@ export default function ColorForm({ colorId, color, onSave, onCancel, errores: e
         } else if (modo === "hex" && respuesta?.urlImagen) {
           respuesta = await colorGateway.quitarFotoColor(idGuardado);
         }
-        for (const versionId of versionesQuitar) {
-          respuesta = await colorGateway.quitarVersionColor(idGuardado, versionId);
+        for (const materialId of matQuitados) {
+          respuesta = await colorGateway.quitarColorDeMaterial(idGuardado, materialId);
         }
-        for (const [nombre, archivo] of Object.entries(versionesNuevas)) {
-          respuesta = await colorGateway.subirVersionColor(idGuardado, nombre, archivo);
+        for (const materialId of matAgregados.filter((id) => !matFotos[id])) {
+          respuesta = await colorGateway.agregarColorAMaterial(idGuardado, materialId);
+        }
+        for (const [materialId, archivo] of Object.entries(matFotos)) {
+          respuesta = await colorGateway.subirFotoColorMaterial(idGuardado, materialId, archivo);
+        }
+        for (const materialId of matSinFoto) {
+          respuesta = await colorGateway.quitarFotoColorMaterial(idGuardado, materialId);
         }
       } catch (errorDeFoto) {
         // El color ya quedó guardado; solo falló la foto. Se queda en el formulario para reintentar.
@@ -271,14 +305,20 @@ export default function ColorForm({ colorId, color, onSave, onCancel, errores: e
   };
 
   const fotoGeneral = modo === "foto" ? (vistaPrevia || urlFotoColor(fotoGuardada)) : "";
-  const filasPreview = filasVersiones({
-    guardadas: versiones,
-    nuevas: versionesNuevas,
-    quitadas: versionesQuitar,
+  const filasPreview = filasMaterialesColor({
+    guardados: matGuardados,
+    agregados: matAgregados,
+    fotos: matFotos,
+    sinFoto: matSinFoto,
+    quitados: matQuitados,
+    materiales,
+    previas: previasMat,
   });
+  const materialesDisponibles = materiales.filter((material) =>
+    !filasPreview.some((fila) => fila.materialId === String(material.id)));
   const nombreVisible = formData.nombre?.trim() || "Nuevo color";
   const codigoVisible = esEdicion ? formData.codigo : codigoGenerado;
-  const cambiosPendientes = Object.keys(versionesNuevas).length + versionesQuitar.length
+  const cambiosPendientes = matAgregados.length + Object.keys(matFotos).length + matSinFoto.length + matQuitados.length
     + (fotoNueva ? 1 : 0);
 
   return (
@@ -492,22 +532,22 @@ export default function ColorForm({ colorId, color, onSave, onCancel, errores: e
               <div className="cf-card-head">
                 <div>
                   <h2 className="cf-card-title" id="cf-materiales">
-                    <span className="cf-step">3</span>Versiones del color
-                    <span className="text-muted fw-normal fs-6">(opcional)</span>
+                    <span className="cf-step">3</span>Materiales del color
                   </h2>
                   <p className="cf-card-sub">
-                    Cada versión es una foto del color con un nombre que la identifica (FORMAICA, Tela lisa…).
-                    Al crear un producto se elige qué versión lleva; sin versión va en color sólido.
+                    En qué materiales se ofrece este color. En cada uno va con su foto o, si no tiene, en color sólido.
                   </p>
                 </div>
               </div>
-              <VersionesColor
-                guardadas={versiones}
-                nuevas={versionesNuevas}
-                quitadas={versionesQuitar}
+              <MaterialesColor
+                filas={filasPreview}
+                disponibles={materialesDisponibles}
                 hex={formData.hex}
-                onElegir={elegirFotoVersion}
-                onQuitar={quitarVersion}
+                errorMateriales={errorMateriales}
+                onAgregar={agregarMaterial}
+                onFoto={fotoMaterial}
+                onQuitarFoto={quitarFotoMaterial}
+                onQuitar={quitarMaterial}
               />
             </section>
           </div>
@@ -526,28 +566,20 @@ export default function ColorForm({ colorId, color, onSave, onCancel, errores: e
                 {fotoGeneral && <span className="cf-chip"><i className="bi bi-image" aria-hidden="true"></i>Con foto</span>}
               </div>
 
-              <div className="cf-sub-label mb-1">Versiones</div>
+              <div className="cf-sub-label mb-1">Así se verá en cada material</div>
               {filasPreview.length === 0 ? (
                 <p className="cf-preview-nota mt-0">
-                  Sin versiones: los productos se mostrarán en color sólido.
+                  Aún no está en ningún material.
                 </p>
               ) : (
                 <ul className="cf-preview-lista">
                   {filasPreview.map((fila) => (
-                    <li key={fila.clave}>
-                      <span
-                        className="cf-mini"
-                        style={fondoColor({ hex: formData.hex, urlImagen: fila.pendiente ? "" : fila.url })}
-                      />
+                    <li key={fila.materialId}>
+                      <span className="cf-mini" style={fondoColor({ hex: formData.hex, urlImagen: fila.url })} />
                       <span className="text-truncate">{fila.nombre}</span>
-                      <span className="cf-fuente">{fila.pendiente ? "Foto nueva" : "Foto propia"}</span>
+                      <span className="cf-fuente">{fila.url ? (fila.fotoNueva ? "Foto nueva" : "Foto") : "Color sólido"}</span>
                     </li>
                   ))}
-                  <li>
-                    <span className="cf-mini" style={fondoColor({ hex: formData.hex })} />
-                    <span>Sin versión</span>
-                    <span className="cf-fuente">Color sólido</span>
-                  </li>
                 </ul>
               )}
             </div>
@@ -557,7 +589,7 @@ export default function ColorForm({ colorId, color, onSave, onCancel, errores: e
         <div className="cf-acciones">
           <span className="cf-acciones-estado">
             {cambiosPendientes > 0
-              ? `${cambiosPendientes} ${cambiosPendientes === 1 ? "foto pendiente" : "fotos pendientes"} de guardar`
+              ? `${cambiosPendientes} ${cambiosPendientes === 1 ? "cambio pendiente" : "cambios pendientes"} de guardar`
               : "Los cambios se aplican al guardar"}
           </span>
           {!esModal && esEdicion && (

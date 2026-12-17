@@ -1,4 +1,4 @@
-import { claveVersion, urlFotoColor } from "../../../utils/fondoColor.js";
+import { urlFotoColor } from "../../../utils/fondoColor.js";
 
 export const TIPOS_FOTO = ["image/jpeg", "image/png", "image/webp"];
 export const MAX_FOTO_BYTES = 20 * 1024 * 1024;
@@ -11,32 +11,33 @@ export function validarFoto(archivo) {
 }
 
 /**
- * Versiones del color que se ven en pantalla: guardadas menos las quitadas (por id), más las
- * nuevas ({ nombre: File }); una nueva con el mismo nombre reemplaza a la guardada. Por nombre.
+ * Materiales del color que se ven en pantalla, con los cambios pendientes aplicados:
+ * - guardados: [{ materialId, materialNombre, urlImagen }] (lo que ya tiene el color)
+ * - agregados: [materialId] nuevos (sólidos salvo que tengan foto nueva)
+ * - fotos: { materialId: File } fotos nuevas; sinFoto: [materialId] fotos a quitar
+ * - quitados: [materialId] materiales a quitar
+ * - materiales: catálogo para los nombres; previas: { materialId: url } de las fotos nuevas
  */
-export function filasVersiones({ guardadas = [], nuevas = {}, quitadas = [], previas = {} }) {
-  const porNombre = new Map();
-  guardadas
-    .filter((version) => !quitadas.includes(String(version.id)))
-    .forEach((version) => porNombre.set(claveVersion(version.nombre), {
-      clave: claveVersion(version.nombre),
-      versionId: String(version.id),
-      nombre: version.nombre,
-      url: urlFotoColor(version.urlImagen),
-      pendiente: false,
-    }));
-  Object.keys(nuevas).forEach((nombre) => {
-    const clave = claveVersion(nombre);
-    const guardada = porNombre.get(clave);
-    porNombre.set(clave, {
-      clave,
-      versionId: guardada?.versionId || "",
-      nombre: guardada?.nombre || nombre,
-      nombreNuevo: nombre,
-      url: previas[nombre] || "",
-      pendiente: true,
-    });
+export function filasMaterialesColor({
+  guardados = [], agregados = [], fotos = {}, sinFoto = [], quitados = [], materiales = [], previas = {},
+}) {
+  const nombreDe = (id) => materiales.find((item) => String(item.id) === String(id))?.nombre || "";
+  const filas = new Map();
+  guardados.forEach((item) => filas.set(String(item.materialId), {
+    materialId: String(item.materialId),
+    nombre: item.materialNombre || nombreDe(item.materialId),
+    url: urlFotoColor(item.urlImagen),
+    nuevo: false,
+  }));
+  agregados.forEach((id) => {
+    if (!filas.has(String(id))) filas.set(String(id), { materialId: String(id), nombre: nombreDe(id), url: "", nuevo: true });
   });
-  return [...porNombre.values()].sort((a, b) =>
-    String(a.nombre).localeCompare(String(b.nombre), "es", { sensitivity: "base" }));
+  quitados.forEach((id) => filas.delete(String(id)));
+  return [...filas.values()]
+    .map((fila) => {
+      if (fotos[fila.materialId]) return { ...fila, url: previas[fila.materialId] || "", fotoNueva: true };
+      if (sinFoto.includes(fila.materialId)) return { ...fila, url: "", fotoQuitada: true };
+      return fila;
+    })
+    .sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), "es", { sensitivity: "base" }));
 }

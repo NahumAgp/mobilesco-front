@@ -10,11 +10,15 @@ const gateway = vi.hoisted(() => ({
   actualizarColor: vi.fn(),
   subirFotoColor: vi.fn(),
   quitarFotoColor: vi.fn(),
-  subirVersionColor: vi.fn(),
-  quitarVersionColor: vi.fn(),
+  agregarColorAMaterial: vi.fn(),
+  subirFotoColorMaterial: vi.fn(),
+  quitarFotoColorMaterial: vi.fn(),
+  quitarColorDeMaterial: vi.fn(),
   eliminarColor: vi.fn(),
 }));
 vi.mock("../services/colorGateway.js", () => ({ colorGateway: gateway }));
+const obtenerMaterialesActivos = vi.hoisted(() => vi.fn());
+vi.mock("../../materiales/services/materiales.js", () => ({ obtenerMaterialesActivos }));
 
 import ColorForm from "./ColorForm.jsx";
 
@@ -37,6 +41,9 @@ describe("color con foto o hex", () => {
     gateway.crearColor.mockResolvedValue(NOGAL);
     gateway.actualizarColor.mockImplementation(async (id, data) => ({ ...NOGAL, ...data, urlImagen: null }));
     gateway.subirFotoColor.mockResolvedValue({ ...NOGAL, urlImagen: "/uploads/colores/7/a.jpg" });
+    obtenerMaterialesActivos.mockResolvedValue([
+      { id: 8, nombre: "FORMAICA" }, { id: 5, nombre: "POLIPROPILENO" }, { id: 3, nombre: "TELA" },
+    ]);
     globalThis.URL.createObjectURL = vi.fn(() => "blob:vista");
     globalThis.URL.revokeObjectURL = vi.fn();
   });
@@ -115,39 +122,43 @@ describe("color con foto o hex", () => {
     expect(gateway.quitarFotoColor).not.toHaveBeenCalled();
   });
 
-  it("blanco con versiones de nombre libre: agrega «Tela lisa» y quita FORMAICA", async () => {
+  it("blanco por material: agrega TELA con foto, deja POLIPROPILENO sólido y quita FORMAICA", async () => {
     const user = userEvent.setup();
-    const onSave = vi.fn();
     const blanco = {
       ...NOGAL, id: 25, nombre: "BLANCO", hex: "#F2F2F2",
-      versiones: [{ id: 11, nombre: "FORMAICA", urlImagen: "/uploads/colores/25/formaica.jpg" }],
+      materiales: [
+        { materialId: 8, materialNombre: "FORMAICA", urlImagen: "/uploads/colores/25/f.jpg" },
+        { materialId: 5, materialNombre: "POLIPROPILENO", urlImagen: "/uploads/colores/25/p.jpg" },
+      ],
     };
     gateway.actualizarColor.mockResolvedValue(blanco);
-    gateway.quitarVersionColor.mockResolvedValue({ ...blanco, versiones: [] });
-    gateway.subirVersionColor.mockResolvedValue({
-      ...blanco,
-      versiones: [{ id: 12, nombre: "Tela lisa", urlImagen: "/uploads/colores/25/tela.jpg" }],
-    });
+    gateway.subirFotoColorMaterial.mockResolvedValue(blanco);
+    gateway.quitarFotoColorMaterial.mockResolvedValue(blanco);
+    gateway.quitarColorDeMaterial.mockResolvedValue(blanco);
+    const onSave = vi.fn();
     renderForm({ color: blanco, onSave, onCancel: vi.fn() });
 
-    expect(await screen.findByAltText("Foto FORMAICA")).toBeInTheDocument();
-    // Se queda en modo Color: el hex sigue siendo el color general.
-    expect(screen.getByLabelText(/^Color$/)).toBeChecked();
+    expect(await screen.findByRole("group", { name: "Color en FORMAICA" })).toBeInTheDocument();
+    // Solo se pueden agregar los materiales que aún no tiene.
+    const selector = screen.getByLabelText("Material para agregar");
+    await waitFor(() => expect(selector).toHaveTextContent("TELA"));
+    expect(selector).not.toHaveTextContent("FORMAICA");
 
+    await user.selectOptions(selector, "3");
+    await user.click(screen.getByRole("button", { name: /Con foto/ }));
+    await user.upload(screen.getByLabelText("Foto del color en el material"), foto());
+    expect(screen.getByRole("group", { name: "Color en TELA" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Quitar foto en POLIPROPILENO" }));
+    expect(screen.getByRole("img", { name: "Color sólido en POLIPROPILENO" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Quitar FORMAICA" }));
-    // El nombre es texto libre, no un material del catálogo.
-    await user.type(screen.getByLabelText("Nombre de la versión"), "Tela lisa");
-    await user.click(screen.getByRole("button", { name: /Foto/ }));
-    await user.upload(screen.getByLabelText("Foto de la versión"), foto());
-    expect(screen.getByAltText("Foto Tela lisa")).toBeInTheDocument();
-    expect(screen.queryByAltText("Foto FORMAICA")).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Color en FORMAICA" })).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Guardar Cambios" }));
-
+    await user.click(screen.getByRole("button", { name: /Guardar/ }));
     await waitFor(() => expect(onSave).toHaveBeenCalled());
-    expect(gateway.quitarVersionColor).toHaveBeenCalledWith(25, "11");
-    expect(gateway.subirVersionColor).toHaveBeenCalledWith(25, "Tela lisa", expect.any(File));
-    expect(gateway.subirFotoColor).not.toHaveBeenCalled();
-    expect(gateway.quitarFotoColor).not.toHaveBeenCalled();
+    expect(gateway.quitarColorDeMaterial).toHaveBeenCalledWith(25, "8");
+    expect(gateway.subirFotoColorMaterial).toHaveBeenCalledWith(25, "3", expect.any(File));
+    expect(gateway.quitarFotoColorMaterial).toHaveBeenCalledWith(25, "5");
+    expect(gateway.agregarColorAMaterial).not.toHaveBeenCalled();
   });
 });

@@ -15,7 +15,7 @@ export default function ColorTable({ data, onEditar, onCambiarEstado }) {
               <th>Descripción</th>
               <th>Hex</th>
               <th>Muestra</th>
-              <th>Versiones</th>
+              <th>Materiales</th>
               <th>Estado</th>
               <th>Acciones</th>
             </tr>
@@ -48,7 +48,7 @@ export default function ColorTable({ data, onEditar, onCambiarEstado }) {
                     />
                   </td>
                   <td className="small text-muted">
-                    {(color.versiones || []).map((version) => version.nombre).join(", ") || "-"}
+                    {(color.materiales || []).map((item) => item.materialNombre).join(", ") || "-"}
                   </td>
                   <td>
                     <CatalogStatusBadge active={color.activo} />

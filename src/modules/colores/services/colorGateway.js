@@ -9,8 +9,10 @@ import {
   eliminarColor,
   subirFotoColor,
   quitarFotoColor,
-  subirVersionColor,
-  quitarVersionColor,
+  agregarColorAMaterial,
+  subirFotoColorMaterial,
+  quitarFotoColorMaterial,
+  quitarColorDeMaterial,
 } from "./color.js";
 
 export function createHttpColorGateway() {
@@ -25,8 +27,10 @@ export function createHttpColorGateway() {
     eliminarColor,
     subirFotoColor,
     quitarFotoColor,
-    subirVersionColor,
-    quitarVersionColor,
+    agregarColorAMaterial,
+    subirFotoColorMaterial,
+    quitarFotoColorMaterial,
+    quitarColorDeMaterial,
   };
 }
 

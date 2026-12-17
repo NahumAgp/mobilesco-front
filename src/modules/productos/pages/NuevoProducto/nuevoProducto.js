@@ -134,9 +134,7 @@ export const complementosDeProductos = (productos = []) => {
 export const materialDeProducto = (producto) => idDe(producto, "materialId", "id_material");
 
 /**
- * Todas las combinaciones de lo seleccionado. `versionDe(material, color)` da el nombre de la
- * versión del color que lleva ("FORMAICA", "Tela lisa"…); sin ella, color sólido. Queda en
- * `colorVersion`. Si llega `coloresPorMaterial` ({ [materialKey]: [color] }),
+ * Todas las combinaciones de lo seleccionado. Si llega `coloresPorMaterial` ({ [materialKey]: [color] }),
  * cada material se combina sólo con sus colores (FORMAICA con los blancos de formaica,
  * POLIPROPILENO con los suyos); si no, todos los materiales con `colores`. Cada grupo de complemento ({ tipo, modelos, colores })
  * multiplica las combinaciones por sus modelos × colores. Las que el modelo ya tiene se marcan
@@ -147,7 +145,6 @@ export const construirCombinaciones = ({
   materiales = [],
   colores = [],
   coloresPorMaterial,
-  versionDe,
   gruposComplemento = [],
   productosExistentes = [],
   modeloNombre = ""
@@ -179,7 +176,6 @@ export const construirCombinaciones = ({
             categoria,
             material,
             color,
-            colorVersion: versionDe?.(material, color) || undefined,
             complementos,
             nombre: nombreProducto(modeloNombre, categoria, material, color, complementos),
             existe: (conIds && existentes.has(firma))
@@ -292,7 +288,7 @@ export const construirSolicitud = ({
         nombre: borrador.nombre,
         descripcion: borrador.descripcion || undefined
       })),
-    variantes: seleccionadas.map(({ key, categoria, material, colorVersion, color, complementos = [], nombre }) => {
+    variantes: seleccionadas.map(({ key, categoria, material, color, complementos = [], nombre }) => {
       const materialRef = idOReferencia(material);
       const colorRef = idOReferencia(color);
       return {
@@ -309,8 +305,6 @@ export const construirSolicitud = ({
         materialRef: materialRef.ref,
         colorId: colorRef.id,
         colorRef: colorRef.ref,
-        // Versión del color por su nombre; sin ella, color sólido.
-        colorVersion: colorVersion || undefined,
         complementos: complementos.map((item) => {
           const modeloRef = idOReferencia(item.modelo);
           const colorComplementoRef = idOReferencia(item.color);

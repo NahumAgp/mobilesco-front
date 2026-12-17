@@ -6,6 +6,7 @@ import Toast from "../../../components/ui/Toast.jsx";
 import "../../../styles/fichaCatalogo.css";
 import "./MaterialesPage.css";
 import { useGeneratedCatalogCode } from "../../../hooks/useGeneratedCatalogCode.js";
+import ColoresDelMaterial from "../components/ColoresDelMaterial.jsx";
 
 export default function MaterialForm({ 
   materialId,     // para la página
@@ -286,6 +287,10 @@ export default function MaterialForm({
           </div>
           {campos}
         </section>
+
+        {esEdicion && (material?.id || materialId) && (
+          <ColoresDelMaterial materialId={material?.id || materialId} nombreMaterial={nombreVisible} />
+        )}
 
         <div className="cf-acciones">
           <span className="cf-acciones-estado">

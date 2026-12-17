@@ -55,21 +55,29 @@ export function quitarFotoColor(id) {
   });
 }
 
-/** Versión del color con su foto y un nombre libre ("FORMAICA", "Tela lisa"…). Mismo nombre: reemplaza la foto. */
-export function subirVersionColor(id, nombre, archivo) {
+/** Agrega el color a un material, en color sólido. */
+export function agregarColorAMaterial(id, materialId) {
+  return request(`${API_PATHS.COLORES}/${id}/materiales/${materialId}`, { method: "PUT" });
+}
+
+/** Foto del color en un material (lo agrega al material si hace falta). */
+export function subirFotoColorMaterial(id, materialId, archivo) {
   const formData = new FormData();
-  formData.append("nombre", nombre);
   formData.append("archivo", archivo);
-  return request(`${API_PATHS.COLORES}/${id}/versiones`, {
+  return request(`${API_PATHS.COLORES}/${id}/materiales/${materialId}/imagen`, {
     method: "POST",
-    body: formData
+    body: formData,
   });
 }
 
-export function quitarVersionColor(id, versionId) {
-  return request(`${API_PATHS.COLORES}/${id}/versiones/${versionId}`, {
-    method: "DELETE"
-  });
+/** Quita la foto del color en un material: sigue en el material, en color sólido. */
+export function quitarFotoColorMaterial(id, materialId) {
+  return request(`${API_PATHS.COLORES}/${id}/materiales/${materialId}/imagen`, { method: "DELETE" });
+}
+
+/** Quita el color de un material (el servidor lo impide si hay productos con esa combinación). */
+export function quitarColorDeMaterial(id, materialId) {
+  return request(`${API_PATHS.COLORES}/${id}/materiales/${materialId}`, { method: "DELETE" });
 }
 
 export function activarColor(id) {

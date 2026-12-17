@@ -7,19 +7,18 @@ export function urlFotoColor(ruta) {
   return `${API_BASE_URL}${ruta.startsWith("/") ? "" : "/"}${ruta}`;
 }
 
-/** Nombre de versión comparable: sin espacios de más ni distinguir mayúsculas. */
-export const claveVersion = (nombre) => String(nombre ?? "").trim().replace(/\s+/g, " ").toLowerCase();
-
-/** Versión del color por su nombre libre ("FORMAICA", "Tela lisa"…), o undefined. */
-export function versionDelColor(color, nombre) {
-  const buscado = claveVersion(nombre);
-  if (!color || !buscado) return undefined;
-  return (color.versiones || []).find((version) => claveVersion(version.nombre) === buscado);
+/** El color en ese material ({ materialId, materialNombre, urlImagen }), o undefined si no pertenece. */
+export function colorEnMaterial(color, materialId) {
+  if (!color || materialId === undefined || materialId === null || materialId === "") return undefined;
+  return (color.materiales || []).find((item) => String(item.materialId) === String(materialId));
 }
 
-/** Foto de un color en su versión; "" si no tiene (color sólido: se pinta el hex). */
-export function fotoColorVersion(color, nombre) {
-  return versionDelColor(color, nombre)?.urlImagen || "";
+/** ¿El color pertenece al material? */
+export const perteneceAMaterial = (color, materialId) => Boolean(colorEnMaterial(color, materialId));
+
+/** Foto del color en ese material; "" si no tiene (color sólido: se pinta el hex). */
+export function fotoColorEnMaterial(color, materialId) {
+  return colorEnMaterial(color, materialId)?.urlImagen || "";
 }
 
 /**

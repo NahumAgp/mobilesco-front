@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { fondoColor } from "../../../../utils/fondoColor.js";
-import { fotoDeVersion } from "./subirImagenes.js";
+import { fotoDeCombinacion } from "./subirImagenes.js";
 import ColoresConVariantes from "./ColoresConVariantes.jsx";
 
 const normalizar = (valor = "") =>
@@ -95,9 +95,8 @@ export default function PasoVariantes({
   onNuevoColorEn = () => {},
   onAlternarVariante = () => {},
   onFijarColores = () => {},
-  onAgregarFoto = () => {},
-  onElegirVersion = () => {},
-  versionColor = {},
+  onAgregarColor = () => {},
+  extrasPorMaterial = {},
   previasFotos = {},
   modeloExistente = false,
   error
@@ -140,9 +139,8 @@ export default function PasoVariantes({
         previasFotos={previasFotos}
         onAlternarVariante={onAlternarVariante}
         onFijarColores={onFijarColores}
-        onAgregarFoto={onAgregarFoto}
-        onElegirVersion={onElegirVersion}
-        versionColor={versionColor}
+        onAgregarColor={onAgregarColor}
+        extrasPorMaterial={extrasPorMaterial}
         onNuevoColor={onNuevoColorEn}
       />
 
@@ -245,12 +243,9 @@ export default function PasoVariantes({
                     <td>
                       <span
                         className="d-inline-block rounded-circle border me-2 align-middle"
-                        style={{ width: "12px", height: "12px", ...fondoColor({ hex: combinacion.color.hex, urlImagen: fotoDeVersion(combinacion.color, combinacion.colorVersion, previasFotos) }, "#ccc") }}
+                        style={{ width: "12px", height: "12px", ...fondoColor({ hex: combinacion.color.hex, urlImagen: fotoDeCombinacion(combinacion.color, combinacion.material, previasFotos) }, "#ccc") }}
                       />
                       {combinacion.color.nombre}
-                      {combinacion.colorVersion && (
-                        <small className="text-muted ms-1">({combinacion.colorVersion})</small>
-                      )}
                     </td>
                     {conComplementos && (
                       <td>
