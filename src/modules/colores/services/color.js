@@ -55,17 +55,19 @@ export function quitarFotoColor(id) {
   });
 }
 
-export function subirFotoMaterialColor(id, materialId, archivo) {
+/** Versión del color con su foto y un nombre libre ("FORMAICA", "Tela lisa"…). Mismo nombre: reemplaza la foto. */
+export function subirVersionColor(id, nombre, archivo) {
   const formData = new FormData();
+  formData.append("nombre", nombre);
   formData.append("archivo", archivo);
-  return request(`${API_PATHS.COLORES}/${id}/materiales/${materialId}/imagen`, {
+  return request(`${API_PATHS.COLORES}/${id}/versiones`, {
     method: "POST",
     body: formData
   });
 }
 
-export function quitarFotoMaterialColor(id, materialId) {
-  return request(`${API_PATHS.COLORES}/${id}/materiales/${materialId}/imagen`, {
+export function quitarVersionColor(id, versionId) {
+  return request(`${API_PATHS.COLORES}/${id}/versiones/${versionId}`, {
     method: "DELETE"
   });
 }

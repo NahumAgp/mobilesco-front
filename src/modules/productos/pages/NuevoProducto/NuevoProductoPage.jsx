@@ -14,7 +14,8 @@ import PasoVariantes from "./PasoVariantes.jsx";
 import NuevoColorModal from "./NuevoColorModal.jsx";
 import PasoRevisar from "./PasoRevisar.jsx";
 import ImagenesStep from "../ProductosCompletos/components/steps/ImagenesStep.jsx";
-import { contarImagenes, subirFotosColorMaterial, subirImagenesCreadas, variantesParaImagenes } from "./subirImagenes.js";
+import { claveFotoVersion, contarImagenes, subirFotosVersiones, subirImagenesCreadas, variantesParaImagenes } from "./subirImagenes.js";
+import { claveVersion } from "../../../../utils/fondoColor.js";
 import useUrlsDeArchivos from "../../../../hooks/useUrlsDeArchivos.js";
 import {
   construirCombinaciones,
@@ -36,8 +37,8 @@ const PASO_REVISAR = 3;
 
 // coloresPorMaterial: { [materialKey]: [colorKeys] } — cada material con sus colores.
 // complementos: { [tipoId]: { activo, modelos: [keys], colores: [keys] } }
-// versionColor: { "materialKey|colorKey": materialKey } — de qué material es la foto del color
-// en ese producto (BLANCO formaica en polipropileno); sin entrada, la del propio material.
+// versionColor: { "materialKey|colorKey": "Nombre" } — versión del color (foto con nombre libre:
+// "FORMAICA", "Tela lisa"…) que lleva ese material del producto; sin entrada, color sólido.
 const SELECCION_VACIA = { categorias: [], materiales: [], coloresPorMaterial: {}, versionColor: {}, complementos: {} };
 const GRUPO_VACIO = { activo: false, modelos: [], colores: [] };
 const BORRADORES_VACIOS = { lineas: [], familias: [], categorias: [], materiales: [], colores: [], complementos: [] };
@@ -233,10 +234,7 @@ export default function NuevoProductoPage() {
       materiales: elegir(opcionesMaterial, seleccion.materiales),
       coloresPorMaterial: Object.fromEntries(Object.entries(seleccion.coloresPorMaterial || {})
         .map(([materialKey, claves]) => [materialKey, elegir(opcionesColor, claves)])),
-      versionDe: (material, color) => {
-        const versionKey = seleccion.versionColor?.[`${material.key}|${color.key}`];
-        return versionKey ? opcionesMaterial.find((opcion) => opcion.key === versionKey) : undefined;
-      },
+      versionDe: (material, color) => seleccion.versionColor?.[`${material.key}|${color.key}`] || undefined,
       gruposComplemento: tiposComplemento
         .filter((tipo) => seleccion.complementos[tipo.id]?.activo)
         .map((tipo) => ({
@@ -294,6 +292,12 @@ export default function NuevoProductoPage() {
       setError(`Elige al menos un modelo y un color de ${incompleto.nombre.toLowerCase()}, o quita «Lleva ${incompleto.nombre.toLowerCase()}».`);
       return false;
     }
+    const sinColores = paso === 1 && opcionesMaterial.find((material) =>
+      seleccion.materiales.includes(material.key) && (seleccion.coloresPorMaterial[material.key] || []).length === 0);
+    if (sinColores) {
+      setError(`Agrega al menos un color a ${sinColores.nombre} (márcalos y da Guardar), o quita ${sinColores.nombre} de los materiales.`);
+      return false;
+    }
     if (paso === 1 && aCrear.length === 0) {
       setError("Elige al menos un nivel/tamaño, un material y un color que formen un producto nuevo.");
       return false;
@@ -322,12 +326,11 @@ export default function NuevoProductoPage() {
       const destino = resultado?.modelo?.id || modelo?.id;
       const total = resultado?.productos?.length ?? aCrear.length;
       const fallidas = await subirImagenesCreadas({ imagenes, modeloId: destino, productos: resultado?.productos || [] })
-        + await subirFotosColorMaterial({
+        + await subirFotosVersiones({
           fotos: fotosColorMaterial,
           combinaciones,
           productos: resultado?.productos || [],
-          colores: opcionesColor,
-          materiales: opcionesMaterial
+          colores: opcionesColor
         });
       const avisoImagenes = fallidas > 0
         ? ` ${fallidas === 1 ? "Una imagen no se pudo subir" : `${fallidas} imágenes no se pudieron subir`}; cárgalas desde el producto.`
@@ -397,12 +400,32 @@ export default function NuevoProductoPage() {
     };
   });
 
-  // Qué versión del color lleva ese material del producto (la de su mismo material no se guarda).
-  const elegirVersion = (colorKey, materialKey, versionKey) => setSeleccion((prev) => {
+  // Deja exactamente esos colores en el material (lo que se guarda en el selector «Colores para X»).
+  // versiones: { colorKey: "Nombre" } — versión de cada color; vacío, color sólido.
+  const fijarColores = (materialKey, claves, versiones = {}) => setSeleccion((prev) => {
+    const versionColor = Object.fromEntries(Object.entries(prev.versionColor || {})
+      .filter(([clave]) => !clave.startsWith(`${materialKey}|`)));
+    Object.entries(versiones).forEach(([colorKey, nombre]) => {
+      if (nombre) versionColor[`${materialKey}|${colorKey}`] = nombre;
+    });
+    return { ...prev, versionColor, coloresPorMaterial: { ...prev.coloresPorMaterial, [materialKey]: claves } };
+  });
+
+  // Versión nueva de un color (nombre libre + foto) desde el selector; se sube al crear los productos.
+  // Una con el mismo nombre (sin distinguir mayúsculas) reemplaza la foto.
+  const agregarFotoColor = (colorKey, nombre, archivo) => setFotosColorMaterial((prev) => {
+    const prefijo = `${colorKey}|`;
+    const sinRepetida = Object.fromEntries(Object.entries(prev).filter(([clave]) =>
+      !(clave.startsWith(prefijo) && claveVersion(clave.slice(prefijo.length)) === claveVersion(nombre))));
+    return { ...sinRepetida, [claveFotoVersion({ key: colorKey }, nombre)]: archivo };
+  });
+
+  // Qué versión del color lleva ese material del producto; vacío, color sólido.
+  const elegirVersion = (colorKey, materialKey, nombre) => setSeleccion((prev) => {
     const versionColor = { ...(prev.versionColor || {}) };
     const clave = `${materialKey}|${colorKey}`;
-    if (!versionKey || versionKey === materialKey) delete versionColor[clave];
-    else versionColor[clave] = versionKey;
+    if (!nombre) delete versionColor[clave];
+    else versionColor[clave] = nombre;
     const actuales = prev.coloresPorMaterial[materialKey] || [];
     return {
       ...prev,
@@ -411,15 +434,22 @@ export default function NuevoProductoPage() {
     };
   });
 
-  // Color nuevo completo (hex, foto general, fotos por material) desde el asistente.
-  const guardarColorNuevo = ({ borrador, fotoGeneral, fotos = {}, enMateriales = [] }) => {
+  // Color nuevo (hex y versiones con foto) desde el asistente. En el material donde se pidió lleva
+  // la versión con el nombre de ese material o, si tiene una sola, esa; si no, color sólido.
+  const guardarColorNuevo = ({ borrador, fotos = {}, enMateriales = [] }) => {
     agregarBorrador("colores", borrador);
     setFotosColorMaterial((prev) => ({
       ...prev,
-      ...(fotoGeneral ? { [`${borrador.ref}|general`]: fotoGeneral } : {}),
-      ...Object.fromEntries(Object.entries(fotos).map(([materialKey, archivo]) => [`${borrador.ref}|${materialKey}`, archivo]))
+      ...Object.fromEntries(Object.entries(fotos).map(([nombre, archivo]) => [claveFotoVersion({ key: borrador.ref }, nombre), archivo]))
     }));
-    enMateriales.forEach((materialKey) => alternarVariante(borrador.ref, materialKey, true));
+    const nombres = Object.keys(fotos);
+    enMateriales.forEach((materialKey) => {
+      alternarVariante(borrador.ref, materialKey, true);
+      const material = opcionesMaterial.find((item) => item.key === materialKey);
+      const version = nombres.find((nombre) => claveVersion(nombre) === claveVersion(material?.nombre))
+        || (nombres.length === 1 ? nombres[0] : "");
+      if (version) elegirVersion(borrador.ref, materialKey, version);
+    });
     cerrarModal();
   };
 
@@ -448,7 +478,7 @@ export default function NuevoProductoPage() {
       borradores.familias.filter((item) => item.ref === familiaId).forEach((item) => nombres.push(`familia ${item.nombre}`));
     }
     const categorias = usados("categoria");
-    const materiales = new Set([...usados("material"), ...usados("colorMaterial")]);
+    const materiales = new Set(usados("material"));
     const deComplementos = aCrear.flatMap((combinacion) => combinacion.complementos || []);
     const colores = new Set([...usados("color"), ...deComplementos.map((item) => item.color.key)]);
     const complementos = new Set(deComplementos.map((item) => item.modelo.key));
@@ -456,16 +486,14 @@ export default function NuevoProductoPage() {
     borradores.materiales.filter((item) => materiales.has(item.ref)).forEach((item) => nombres.push(`material ${item.nombre}`));
     borradores.colores.filter((item) => colores.has(item.ref)).forEach((item) => nombres.push(`color ${item.nombre}`));
     borradores.complementos.filter((item) => complementos.has(item.ref)).forEach((item) => nombres.push(`complemento ${item.nombre}`));
-    // Fotos de color por material que se suben al crear.
+    // Versiones nuevas de colores (foto con nombre) que se suben al crear.
     Object.keys(fotosColorMaterial).forEach((clave) => {
-      const [colorKey, materialKey] = clave.split("|");
-      const color = opcionesColor.find((item) => item.key === colorKey);
-      const material = opcionesMaterial.find((item) => item.key === materialKey);
-      if (color && materialKey === "general") nombres.push(`foto general de ${color.nombre}`);
-      else if (color && material) nombres.push(`foto de ${color.nombre} en ${material.nombre}`);
+      const separador = clave.indexOf("|");
+      const color = opcionesColor.find((item) => item.key === clave.slice(0, separador));
+      if (color) nombres.push(`foto ${clave.slice(separador + 1)} de ${color.nombre}`);
     });
     return nombres;
-  }, [aCrear, borradores, modo, modeloNuevo.clasificacion, fotosColorMaterial, opcionesColor, opcionesMaterial]);
+  }, [aCrear, borradores, modo, modeloNuevo.clasificacion, fotosColorMaterial, opcionesColor]);
 
   const propsModal = (() => {
     const [tipoModal] = modal.split(":");
@@ -565,6 +593,8 @@ export default function NuevoProductoPage() {
               coloresPorMaterial={seleccion.coloresPorMaterial}
               onNuevoColorEn={(materialKey) => { setMaterialParaColor(materialKey); setModal("color"); }}
               onAlternarVariante={alternarVariante}
+              onFijarColores={fijarColores}
+              onAgregarFoto={agregarFotoColor}
               onElegirVersion={elegirVersion}
               versionColor={seleccion.versionColor}
               previasFotos={previasFotos}

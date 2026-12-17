@@ -1,15 +1,16 @@
 import { useMemo, useState } from "react";
-import { fondoColor } from "../../../../utils/fondoColor.js";
+import { claveVersion, fondoColor } from "../../../../utils/fondoColor.js";
 import useUrlsDeArchivos from "../../../../hooks/useUrlsDeArchivos.js";
 import { TIPOS_FOTO, validarFoto } from "../../../colores/utils/fotoColor.js";
+import { limpiarNombreVersion } from "./subirImagenes.js";
 import { crearCodigoColorDisponible, crearRefBorrador, normalizarComparacion } from "../ProductosCompletos/components/codigosBorrador.js";
 
 const HEX_VALIDO = /^#[0-9A-Fa-f]{6}$/;
 
 /**
- * Color nuevo desde el asistente, completo: nombre, hex, foto general (opcional), una foto por
- * material (formaica, polipropileno… o cualquier otro) y en qué cajas del producto va. Queda como
- * borrador: el color y sus fotos se guardan al crear los productos.
+ * Color nuevo desde el asistente: nombre, hex y sus materiales (versiones: un nombre libre que
+ * identifica la foto, como «FORMAICA» o «Tela lisa», y la foto). Va al material del selector donde
+ * se pidió. Queda como borrador: el color y sus fotos se guardan al crear los productos.
  */
 export default function NuevoColorModal({
   show,
@@ -39,22 +40,28 @@ function Formulario({ colores, materiales, materialesDelProducto, materialInicia
   const [nombre, setNombre] = useState("");
   const [hex, setHex] = useState("#808080");
   const [descripcion, setDescripcion] = useState("");
-  const [fotoGeneral, setFotoGeneral] = useState(null);
-  // { materialKey: File }
-  const [fotos, setFotos] = useState({});
-  // Materiales con renglón de foto: los del producto y los que se agreguen.
-  const [conRenglon, setConRenglon] = useState(() => materialesDelProducto);
-  const [enMateriales, setEnMateriales] = useState(() => (materialInicial ? [materialInicial] : []));
-  const [otro, setOtro] = useState("");
+  // Renglones de material: { id, nombre, archivo }. Empiezan con los materiales del producto
+  // (el nombre se puede cambiar) y se agregan más con «+ Agregar material».
+  const [renglones, setRenglones] = useState(() => materialesDelProducto
+    .map((key) => materiales.find((material) => material.key === key)?.nombre)
+    .filter(Boolean)
+    .map((nombreMaterial, indice) => ({ id: indice + 1, nombre: nombreMaterial, archivo: null })));
+  const enMateriales = materialInicial ? [materialInicial] : [];
   const [errores, setErrores] = useState({});
 
   const codigo = useMemo(() => crearCodigoColorDisponible(nombre, colores, ref), [nombre, colores, ref]);
   const duplicado = nombre.trim()
     && colores.find((color) => normalizarComparacion(color.nombre) === normalizarComparacion(nombre));
-  const previas = useUrlsDeArchivos(useMemo(() => ({ ...fotos, ...(fotoGeneral ? { general: fotoGeneral } : {}) }), [fotos, fotoGeneral]));
+  const archivos = useMemo(
+    () => Object.fromEntries(renglones.filter((item) => item.archivo).map((item) => [item.id, item.archivo])),
+    [renglones]
+  );
+  const previas = useUrlsDeArchivos(archivos);
 
-  const renglones = materiales.filter((material) => conRenglon.includes(material.key));
-  const disponibles = materiales.filter((material) => !conRenglon.includes(material.key));
+  const cambiarRenglon = (id, cambios) =>
+    setRenglones((prev) => prev.map((item) => (item.id === id ? { ...item, ...cambios } : item)));
+  const agregarRenglon = () =>
+    setRenglones((prev) => [...prev, { id: Math.max(0, ...prev.map((item) => item.id)) + 1, nombre: "", archivo: null }]);
 
   function tomarFoto(event, alElegir) {
     const archivo = event.target.files?.[0];
@@ -73,6 +80,15 @@ function Formulario({ colores, materiales, materialesDelProducto, materialInicia
     else if (duplicado) siguientes.nombre = `Ya existe el color ${duplicado.nombre}`;
     if (!codigo) siguientes.nombre = siguientes.nombre || "No fue posible generar un código";
     if (!HEX_VALIDO.test(hex)) siguientes.hex = "Usa el formato #RRGGBB";
+    // Solo cuentan los renglones con foto; cada uno necesita un nombre distinto.
+    const fotos = {};
+    renglones.filter((item) => item.archivo).forEach((item) => {
+      const nombreVersion = limpiarNombreVersion(item.nombre);
+      if (!nombreVersion) siguientes.foto = "Escribe el nombre de cada material con foto.";
+      else if (Object.keys(fotos).some((otro) => claveVersion(otro) === claveVersion(nombreVersion))) {
+        siguientes.foto = `El material ${nombreVersion} está repetido.`;
+      } else fotos[nombreVersion] = item.archivo;
+    });
     if (Object.keys(siguientes).length) {
       setErrores(siguientes);
       return;
@@ -88,13 +104,10 @@ function Formulario({ colores, materiales, materialesDelProducto, materialInicia
         activo: true,
         _pending: true,
       },
-      fotoGeneral,
       fotos,
       enMateriales,
     });
   }
-
-  const muestraGeneral = fondoColor({ hex, urlImagen: previas.general }, "#ccc");
 
   return (
     <div
@@ -149,77 +162,35 @@ function Formulario({ colores, materiales, materialesDelProducto, materialInicia
 
                 <div className="col-12">
                   <div className="ncm-seccion">
-                    <div className="ncm-titulo">Foto general <small className="text-muted">(opcional: se usa en los materiales sin foto)</small></div>
-                    <div className="d-flex align-items-center gap-3">
-                      <span className="ncm-muestra" style={muestraGeneral} />
-                      <input id="nc-foto-general" type="file" className="d-none" accept={TIPOS_FOTO.join(",")}
-                        aria-label="Foto general del color" onChange={(event) => tomarFoto(event, setFotoGeneral)} />
-                      <label htmlFor="nc-foto-general" className="btn btn-sm btn-outline-primary mb-0">
-                        <i className="bi bi-camera me-1" aria-hidden="true"></i>{fotoGeneral ? "Cambiar foto" : "Subir foto"}
-                      </label>
-                      {fotoGeneral && (
-                        <button type="button" className="btn btn-sm btn-link text-danger" onClick={() => setFotoGeneral(null)}>Quitar</button>
-                      )}
-                      {!fotoGeneral && <small className="text-muted">Sin foto se ve el hex.</small>}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="col-12">
-                  <div className="ncm-seccion">
-                    <div className="ncm-titulo">Fotos por material <small className="text-muted">(la textura del color en cada material)</small></div>
-                    {renglones.length === 0 && <div className="text-muted small mb-2">Agrega un material para subir su foto.</div>}
-                    {renglones.map((material) => {
-                      const id = `nc-foto-${material.key}`.replace(/[^\w-]/g, "_");
-                      const delProducto = materialesDelProducto.includes(material.key);
+                    <div className="ncm-titulo">Materiales <small className="text-muted">(un nombre para identificar cada foto del color)</small></div>
+                    {renglones.length === 0 && <div className="text-muted small mb-2">Sin materiales, el color va en sólido.</div>}
+                    {renglones.map((item, indice) => {
+                      const id = `nc-foto-${item.id}`;
+                      const etiqueta = item.nombre.trim() || `material ${indice + 1}`;
                       return (
-                        <div key={material.key} className="ncm-renglon">
-                          <span className="ncm-muestra" style={fondoColor({ hex, urlImagen: previas[material.key] || previas.general }, "#ccc")} />
-                          <div className="flex-fill">
-                            <div className="fw-semibold small">{material.nombre}</div>
-                            <small className="text-muted">{fotos[material.key] ? "Foto nueva" : previas.general ? "Usa la foto general" : "Solo color"}</small>
-                          </div>
-                          {delProducto && (
-                            <div className="form-check form-switch mb-0 me-2">
-                              <input
-                                className="form-check-input"
-                                type="checkbox"
-                                id={`${id}-usa`}
-                                checked={enMateriales.includes(material.key)}
-                                onChange={(event) => setEnMateriales((prev) => event.target.checked
-                                  ? [...prev, material.key]
-                                  : prev.filter((key) => key !== material.key))}
-                              />
-                              <label className="form-check-label small" htmlFor={`${id}-usa`}>Usar en {material.nombre}</label>
-                            </div>
-                          )}
+                        <div key={item.id} className="ncm-renglon">
+                          <span className="ncm-muestra" style={fondoColor({ hex, urlImagen: previas[item.id] }, "#ccc")} />
+                          <input type="text" className="form-control form-control-sm flex-fill" maxLength={120}
+                            placeholder="Ej. FORMAICA, Tela lisa…" value={item.nombre}
+                            aria-label={`Nombre del material ${indice + 1}`}
+                            onChange={(event) => cambiarRenglon(item.id, { nombre: event.target.value })} />
                           <input id={id} type="file" className="d-none" accept={TIPOS_FOTO.join(",")}
-                            aria-label={`Foto en ${material.nombre}`}
-                            onChange={(event) => tomarFoto(event, (archivo) => setFotos((prev) => ({ ...prev, [material.key]: archivo })))} />
-                          <label htmlFor={id} className="btn btn-sm btn-outline-primary mb-0">
-                            <i className="bi bi-camera me-1" aria-hidden="true"></i>{fotos[material.key] ? "Cambiar" : "Foto"}
+                            aria-label={`Foto en ${etiqueta}`}
+                            onChange={(event) => tomarFoto(event, (archivo) => cambiarRenglon(item.id, { archivo }))} />
+                          <label htmlFor={id} className="btn btn-sm btn-outline-primary mb-0 text-nowrap">
+                            <i className="bi bi-plus-lg me-1" aria-hidden="true"></i>{item.archivo ? "Cambiar foto" : "Foto"}
                           </label>
-                          {fotos[material.key] && (
-                            <button type="button" className="btn btn-sm btn-link text-danger px-1"
-                              aria-label={`Quitar foto en ${material.nombre}`}
-                              onClick={() => setFotos((prev) => Object.fromEntries(Object.entries(prev).filter(([key]) => key !== material.key)))}>
-                              <i className="bi bi-x-lg" aria-hidden="true"></i>
-                            </button>
-                          )}
+                          <button type="button" className="btn btn-sm btn-link text-danger px-1"
+                            aria-label={`Quitar ${etiqueta}`}
+                            onClick={() => setRenglones((prev) => prev.filter((otro) => otro.id !== item.id))}>
+                            <i className="bi bi-x-lg" aria-hidden="true"></i>
+                          </button>
                         </div>
                       );
                     })}
-                    <div className="d-flex gap-2 mt-2">
-                      <select className="form-select form-select-sm" style={{ maxWidth: "240px" }}
-                        aria-label="Otro material para foto" value={otro} onChange={(event) => setOtro(event.target.value)}>
-                        <option value="">Otro material…</option>
-                        {disponibles.map((material) => <option key={material.key} value={material.key}>{material.nombre}</option>)}
-                      </select>
-                      <button type="button" className="btn btn-sm btn-outline-secondary" disabled={!otro}
-                        onClick={() => { setConRenglon((prev) => [...prev, otro]); setOtro(""); }}>
-                        + Agregar material
-                      </button>
-                    </div>
+                    <button type="button" className="btn btn-sm btn-outline-secondary mt-2" onClick={agregarRenglon}>
+                      + Agregar material
+                    </button>
                     {errores.foto && <div className="text-danger small mt-1">{errores.foto}</div>}
                   </div>
                 </div>

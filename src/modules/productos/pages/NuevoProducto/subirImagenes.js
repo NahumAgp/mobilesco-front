@@ -1,24 +1,45 @@
 import { subirImagenModelo } from "../../../modelos/services/modelos.js";
 import { subirImagenArchivo } from "../../services/imagenes";
-import { fotoColorEnMaterial } from "../../../../utils/fondoColor.js";
+import { claveVersion } from "../../../../utils/fondoColor.js";
 import { colorGateway } from "../../../colores/services/colorGateway.js";
-import { claveFotoColorMaterial } from "./nuevoProducto.js";
 
-/** Foto del color en el material: la recién elegida (aún sin subir) o la guardada en el color. */
-// Foto del color en el material: la nueva de ese material, la guardada de ese material o la
-// general (nueva o guardada); "" si no tiene (se pinta el hex).
-export const fotoDeCombinacion = (color, material, previas = {}) => {
-  const porMaterial = (color?.imagenesPorMaterial || [])
-    .find((foto) => material?.id != null && String(foto.materialId) === String(material.id));
-  return previas[claveFotoColorMaterial(color, material)]
-    || porMaterial?.urlImagen
-    || previas[`${color?.key}|general`]
-    || fotoColorEnMaterial(color, null);
+/** Nombre de versión limpio (sin espacios de más); conserva mayúsculas como se escribió. */
+export const limpiarNombreVersion = (nombre) => String(nombre ?? "").trim().replace(/\s+/g, " ");
+
+/** Clave de una foto nueva de versión: "colorKey|Nombre". */
+export const claveFotoVersion = (color, nombre) => `${color?.key}|${limpiarNombreVersion(nombre)}`;
+
+/**
+ * Versiones del color ({ nombre, url, nueva }): las del catálogo y las nuevas elegidas en el
+ * asistente (`previas`: { "colorKey|Nombre": url }); una nueva con el mismo nombre reemplaza la foto.
+ */
+export function versionesDeColor(color, previas = {}) {
+  const porNombre = new Map();
+  (color?.versiones || []).forEach((version) => porNombre.set(claveVersion(version.nombre), {
+    nombre: version.nombre,
+    url: version.urlImagen || "",
+    nueva: false,
+  }));
+  const prefijo = `${color?.key}|`;
+  Object.entries(previas).forEach(([clave, url]) => {
+    if (!color || !clave.startsWith(prefijo)) return;
+    const nombre = clave.slice(prefijo.length);
+    const anterior = porNombre.get(claveVersion(nombre));
+    porNombre.set(claveVersion(nombre), { nombre: anterior?.nombre || nombre, url, nueva: true });
+  });
+  return [...porNombre.values()].sort((x, y) => x.nombre.localeCompare(y.nombre, "es", { sensitivity: "base" }));
+}
+
+/** Foto del color en su versión (nueva o guardada); "" sin versión: color sólido (hex). */
+export const fotoDeVersion = (color, nombre, previas = {}) => {
+  const buscado = claveVersion(nombre);
+  if (!buscado) return "";
+  return versionesDeColor(color, previas).find((version) => claveVersion(version.nombre) === buscado)?.url || "";
 };
 
 /** Variantes en el formato que espera el paso de imágenes (una por producto a crear). */
 export const variantesParaImagenes = (aCrear = [], previas = {}) =>
-  aCrear.map(({ key, nombre, categoria, material, colorMaterial, color }) => ({
+  aCrear.map(({ key, nombre, categoria, material, colorVersion, color }) => ({
     id: key,
     sku: nombre,
     categoriaNombre: categoria.nombre,
@@ -27,7 +48,7 @@ export const variantesParaImagenes = (aCrear = [], previas = {}) =>
     colorNombre: color.nombre,
     colorId: color.id ?? color.key,
     colorHex: color.hex || "",
-    colorImagen: fotoDeCombinacion(color, colorMaterial || material, previas)
+    colorImagen: fotoDeVersion(color, colorVersion, previas)
   }));
 
 export const contarImagenes = (imagenes = {}, claves = []) =>
@@ -85,45 +106,27 @@ export async function subirImagenesCreadas({ imagenes, modeloId, productos = [] 
 }
 
 /**
- * Sube las fotos de color por material elegidas en el asistente ({ "colorKey|materialKey": File }).
- * Va después de crear los productos porque el color o el material pueden ser nuevos: sus ids
- * salen de los productos creados. Una foto que falle no detiene las demás.
+ * Sube las fotos nuevas de versiones del color ({ "colorKey|Nombre": File }). Va después de crear
+ * los productos porque el color puede ser nuevo: su id sale de un producto creado con él.
+ * Una foto que falle no detiene las demás.
  */
-export async function subirFotosColorMaterial({ fotos = {}, combinaciones = [], productos = [], colores = [], materiales = [] }) {
+export async function subirFotosVersiones({ fotos = {}, combinaciones = [], productos = [], colores = [] }) {
   const porRef = new Map(productos.map(({ clientRef, producto }) => [String(clientRef), producto]));
   const creados = combinaciones.filter((item) => porRef.has(String(item.key)));
   let fallidas = 0;
   for (const [clave, archivo] of Object.entries(fotos)) {
     if (!(archivo instanceof File)) continue;
-    const [colorKey, materialKey] = clave.split("|");
-    // El id del color: del catálogo o, si era nuevo, de cualquier producto creado con él.
+    const separador = clave.indexOf("|");
+    const colorKey = clave.slice(0, separador);
+    const nombre = clave.slice(separador + 1);
     const conColor = creados.find((item) => item.color.key === colorKey);
-    const idColor = colores.find((item) => item.key === colorKey)?.id
+    const colorId = colores.find((item) => item.key === colorKey)?.id
       ?? (conColor ? porRef.get(String(conColor.key))?.colorId : undefined);
-    if (materialKey === "general") {
-      if (!idColor) continue;
-      try {
-        await colorGateway.subirFotoColor(Number(idColor), archivo);
-      } catch (error) {
-        console.error("No se pudo subir la foto general del color:", error);
-        fallidas += 1;
-      }
-      continue;
-    }
-    // La foto es de una versión (color + material); si un producto creado la usa, de ahí salen
-    // los ids de lo que era borrador. Si no, del catálogo (foto de una versión sin producto).
-    const combinacion = creados.find((item) => claveFotoColorMaterial(item.color, item.colorMaterial || item.material) === clave);
-    const creado = combinacion ? porRef.get(String(combinacion.key)) : null;
-    const esDelProducto = combinacion && (combinacion.colorMaterial || combinacion.material).key === combinacion.material.key;
-    const colorId = combinacion?.color?.id ?? creado?.colorId ?? idColor;
-    const materialId = (combinacion?.colorMaterial || combinacion?.material)?.id
-      ?? (creado ? (esDelProducto ? creado.materialId : creado.colorMaterialId) : undefined)
-      ?? materiales.find((item) => item.key === materialKey)?.id;
-    if (!colorId || !materialId) continue;
+    if (!colorId || !nombre) continue;
     try {
-      await colorGateway.subirFotoMaterialColor(Number(colorId), Number(materialId), archivo);
+      await colorGateway.subirVersionColor(Number(colorId), nombre, archivo);
     } catch (error) {
-      console.error("No se pudo subir la foto del color en el material:", error);
+      console.error("No se pudo subir la foto de la versión del color:", error);
       fallidas += 1;
     }
   }

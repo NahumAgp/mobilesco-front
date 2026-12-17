@@ -7,16 +7,19 @@ export function urlFotoColor(ruta) {
   return `${API_BASE_URL}${ruta.startsWith("/") ? "" : "/"}${ruta}`;
 }
 
-/**
- * Foto de un color en un material: la que se subió para ese material (BLANCO en formaica…),
- * si no la general del color, si no "" (se pinta el hex).
- */
-export function fotoColorEnMaterial(color, materialId) {
-  if (!color) return "";
-  const porMaterial = (color.imagenesPorMaterial || []).find(
-    (foto) => materialId != null && String(foto.materialId) === String(materialId)
-  );
-  return porMaterial?.urlImagen || color.urlImagen || "";
+/** Nombre de versión comparable: sin espacios de más ni distinguir mayúsculas. */
+export const claveVersion = (nombre) => String(nombre ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+
+/** Versión del color por su nombre libre ("FORMAICA", "Tela lisa"…), o undefined. */
+export function versionDelColor(color, nombre) {
+  const buscado = claveVersion(nombre);
+  if (!color || !buscado) return undefined;
+  return (color.versiones || []).find((version) => claveVersion(version.nombre) === buscado);
+}
+
+/** Foto de un color en su versión; "" si no tiene (color sólido: se pinta el hex). */
+export function fotoColorVersion(color, nombre) {
+  return versionDelColor(color, nombre)?.urlImagen || "";
 }
 
 /**

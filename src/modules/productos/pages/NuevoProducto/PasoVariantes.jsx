@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { fondoColor } from "../../../../utils/fondoColor.js";
-import { fotoDeCombinacion } from "./subirImagenes.js";
+import { fotoDeVersion } from "./subirImagenes.js";
 import ColoresConVariantes from "./ColoresConVariantes.jsx";
 
 const normalizar = (valor = "") =>
@@ -94,6 +94,8 @@ export default function PasoVariantes({
   coloresPorMaterial = {},
   onNuevoColorEn = () => {},
   onAlternarVariante = () => {},
+  onFijarColores = () => {},
+  onAgregarFoto = () => {},
   onElegirVersion = () => {},
   versionColor = {},
   previasFotos = {},
@@ -109,7 +111,7 @@ export default function PasoVariantes({
     <div>
       <h4 className="mb-1">¿Qué combinaciones vas a vender?</h4>
       <p className="text-muted mb-4">
-        Marca niveles/tamaños y materiales; luego elige los colores de cada material en su caja. Se crea un producto por cada combinación; si alguna no existe, quítale la marca en la lista.
+        Marca niveles/tamaños y materiales; luego elige los colores de cada material y da Guardar. Se crea un producto por cada combinación; si alguna no existe, quítale la marca en la lista.
       </p>
 
       <GrupoOpciones
@@ -137,6 +139,8 @@ export default function PasoVariantes({
         coloresPorMaterial={coloresPorMaterial}
         previasFotos={previasFotos}
         onAlternarVariante={onAlternarVariante}
+        onFijarColores={onFijarColores}
+        onAgregarFoto={onAgregarFoto}
         onElegirVersion={onElegirVersion}
         versionColor={versionColor}
         onNuevoColor={onNuevoColorEn}
@@ -241,11 +245,11 @@ export default function PasoVariantes({
                     <td>
                       <span
                         className="d-inline-block rounded-circle border me-2 align-middle"
-                        style={{ width: "12px", height: "12px", ...fondoColor({ hex: combinacion.color.hex, urlImagen: fotoDeCombinacion(combinacion.color, combinacion.colorMaterial || combinacion.material, previasFotos) }, "#ccc") }}
+                        style={{ width: "12px", height: "12px", ...fondoColor({ hex: combinacion.color.hex, urlImagen: fotoDeVersion(combinacion.color, combinacion.colorVersion, previasFotos) }, "#ccc") }}
                       />
                       {combinacion.color.nombre}
-                      {combinacion.colorMaterial && combinacion.colorMaterial.key !== combinacion.material.key && (
-                        <small className="text-muted ms-1">({combinacion.colorMaterial.nombre})</small>
+                      {combinacion.colorVersion && (
+                        <small className="text-muted ms-1">({combinacion.colorVersion})</small>
                       )}
                     </td>
                     {conComplementos && (

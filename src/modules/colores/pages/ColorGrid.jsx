@@ -19,7 +19,7 @@ export default function ColorGrid({ data = [], onEditar, onCambiarEstado }) {
   return (
     <ul className="colores-grid" aria-label="Colores">
       {data.map((color) => {
-        const fotos = color.imagenesPorMaterial || [];
+        const fotos = color.versiones || [];
         const extra = fotos.length - MAX_MINIATURAS;
         return (
           <li key={color.id} className={`colores-tarjeta${color.activo ? "" : " is-inactivo"}`}>
@@ -34,10 +34,10 @@ export default function ColorGrid({ data = [], onEditar, onCambiarEstado }) {
                 <span className="colores-tarjeta-mats">
                   {fotos.slice(0, MAX_MINIATURAS).map((foto) => (
                     <img
-                      key={foto.materialId}
+                      key={foto.id}
                       src={urlFotoColor(foto.urlImagen)}
                       alt=""
-                      title={foto.materialNombre}
+                      title={foto.nombre}
                       loading="lazy"
                     />
                   ))}

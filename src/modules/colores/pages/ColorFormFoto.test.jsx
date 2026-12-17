@@ -10,25 +10,11 @@ const gateway = vi.hoisted(() => ({
   actualizarColor: vi.fn(),
   subirFotoColor: vi.fn(),
   quitarFotoColor: vi.fn(),
-  subirFotoMaterialColor: vi.fn(),
-  quitarFotoMaterialColor: vi.fn(),
+  subirVersionColor: vi.fn(),
+  quitarVersionColor: vi.fn(),
   eliminarColor: vi.fn(),
 }));
 vi.mock("../services/colorGateway.js", () => ({ colorGateway: gateway }));
-const { obtenerMaterialesActivos } = vi.hoisted(() => ({ obtenerMaterialesActivos: vi.fn() }));
-vi.mock("../../materiales/services/materiales.js", () => ({ obtenerMaterialesActivos }));
-// El alta de material usa el formulario real de Materiales; aquí basta con uno que "crea" MELAMINA.
-vi.mock("../../materiales/pages/MaterialForm.jsx", () => ({
-  default: ({ onSave }) => (
-    <form onSubmit={(e) => { e.preventDefault(); onSave({ id: 9, nombre: "MELAMINA" }); }}>
-      <button type="submit">Crear MELAMINA</button>
-    </form>
-  ),
-}));
-vi.mock("../../auth/services/authService", () => ({
-  getUser: () => ({ permisos: [] }),
-  hasPermission: () => true,
-}));
 
 import ColorForm from "./ColorForm.jsx";
 
@@ -51,11 +37,6 @@ describe("color con foto o hex", () => {
     gateway.crearColor.mockResolvedValue(NOGAL);
     gateway.actualizarColor.mockImplementation(async (id, data) => ({ ...NOGAL, ...data, urlImagen: null }));
     gateway.subirFotoColor.mockResolvedValue({ ...NOGAL, urlImagen: "/uploads/colores/7/a.jpg" });
-    obtenerMaterialesActivos.mockReset().mockResolvedValue([
-      { id: 3, nombre: "FORMAICA" },
-      { id: 4, nombre: "PANELART" },
-      { id: 5, nombre: "POLIPROPILENO" },
-    ]);
     globalThis.URL.createObjectURL = vi.fn(() => "blob:vista");
     globalThis.URL.revokeObjectURL = vi.fn();
   });
@@ -134,53 +115,39 @@ describe("color con foto o hex", () => {
     expect(gateway.quitarFotoColor).not.toHaveBeenCalled();
   });
 
-  it("blanco con hex y una foto por material: sube la de panelart y quita la de formaica", async () => {
+  it("blanco con versiones de nombre libre: agrega «Tela lisa» y quita FORMAICA", async () => {
     const user = userEvent.setup();
     const onSave = vi.fn();
     const blanco = {
       ...NOGAL, id: 25, nombre: "BLANCO", hex: "#F2F2F2",
-      imagenesPorMaterial: [{ materialId: 3, materialNombre: "FORMAICA", urlImagen: "/uploads/colores/25/formaica.jpg" }],
+      versiones: [{ id: 11, nombre: "FORMAICA", urlImagen: "/uploads/colores/25/formaica.jpg" }],
     };
     gateway.actualizarColor.mockResolvedValue(blanco);
-    gateway.quitarFotoMaterialColor.mockResolvedValue({ ...blanco, imagenesPorMaterial: [] });
-    gateway.subirFotoMaterialColor.mockResolvedValue({
+    gateway.quitarVersionColor.mockResolvedValue({ ...blanco, versiones: [] });
+    gateway.subirVersionColor.mockResolvedValue({
       ...blanco,
-      imagenesPorMaterial: [{ materialId: 4, materialNombre: "PANELART", urlImagen: "/uploads/colores/25/panelart.jpg" }],
+      versiones: [{ id: 12, nombre: "Tela lisa", urlImagen: "/uploads/colores/25/tela.jpg" }],
     });
     renderForm({ color: blanco, onSave, onCancel: vi.fn() });
 
-    expect(await screen.findByAltText("Foto en FORMAICA")).toBeInTheDocument();
+    expect(await screen.findByAltText("Foto FORMAICA")).toBeInTheDocument();
     // Se queda en modo Color: el hex sigue siendo el color general.
     expect(screen.getByLabelText(/^Color$/)).toBeChecked();
 
-    await user.click(screen.getByRole("button", { name: "Quitar foto en FORMAICA" }));
-    await screen.findByRole("option", { name: "PANELART" });
-    await user.selectOptions(screen.getByLabelText("Material para la foto"), "4");
-    await user.click(screen.getByRole("button", { name: /Agregar foto/ }));
-    await user.upload(screen.getByLabelText("Foto del material"), foto());
-    expect(screen.getByAltText("Foto en PANELART")).toBeInTheDocument();
-    expect(screen.queryByAltText("Foto en FORMAICA")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Quitar FORMAICA" }));
+    // El nombre es texto libre, no un material del catálogo.
+    await user.type(screen.getByLabelText("Nombre de la versión"), "Tela lisa");
+    await user.click(screen.getByRole("button", { name: /Foto/ }));
+    await user.upload(screen.getByLabelText("Foto de la versión"), foto());
+    expect(screen.getByAltText("Foto Tela lisa")).toBeInTheDocument();
+    expect(screen.queryByAltText("Foto FORMAICA")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Guardar Cambios" }));
 
     await waitFor(() => expect(onSave).toHaveBeenCalled());
-    expect(gateway.quitarFotoMaterialColor).toHaveBeenCalledWith(25, "3");
-    expect(gateway.subirFotoMaterialColor).toHaveBeenCalledWith(25, "4", expect.any(File));
+    expect(gateway.quitarVersionColor).toHaveBeenCalledWith(25, "11");
+    expect(gateway.subirVersionColor).toHaveBeenCalledWith(25, "Tela lisa", expect.any(File));
     expect(gateway.subirFotoColor).not.toHaveBeenCalled();
     expect(gateway.quitarFotoColor).not.toHaveBeenCalled();
-  });
-
-  it("crea un material nuevo desde el color y lo deja elegido para la foto", async () => {
-    const user = userEvent.setup();
-    renderForm({ color: { ...NOGAL, imagenesPorMaterial: [] }, onSave: vi.fn(), onCancel: vi.fn() });
-
-    await screen.findByRole("option", { name: "PANELART" });
-    await user.click(screen.getByRole("button", { name: /Nuevo material/ }));
-    await user.click(await screen.findByRole("button", { name: "Crear MELAMINA" }));
-
-    expect(screen.getByLabelText("Material para la foto")).toHaveValue("9");
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    // Guardar el material no debe guardar el color.
-    expect(gateway.actualizarColor).not.toHaveBeenCalled();
   });
 });

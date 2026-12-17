@@ -1,4 +1,4 @@
-import { urlFotoColor } from "../../../utils/fondoColor.js";
+import { claveVersion, urlFotoColor } from "../../../utils/fondoColor.js";
 
 export const TIPOS_FOTO = ["image/jpeg", "image/png", "image/webp"];
 export const MAX_FOTO_BYTES = 20 * 1024 * 1024;
@@ -11,28 +11,32 @@ export function validarFoto(archivo) {
 }
 
 /**
- * Fotos por material que se ven en pantalla: guardadas menos las quitadas, más las nuevas
- * (una nueva reemplaza a la guardada del mismo material). Ordenadas por nombre de material.
+ * Versiones del color que se ven en pantalla: guardadas menos las quitadas (por id), más las
+ * nuevas ({ nombre: File }); una nueva con el mismo nombre reemplaza a la guardada. Por nombre.
  */
-export function filasFotosMaterial({ guardadas = [], nuevas = {}, quitadas = [], materiales = [], previas = {} }) {
-  const porId = new Map();
+export function filasVersiones({ guardadas = [], nuevas = {}, quitadas = [], previas = {} }) {
+  const porNombre = new Map();
   guardadas
-    .filter((foto) => !quitadas.includes(String(foto.materialId)))
-    .forEach((foto) => porId.set(String(foto.materialId), {
-      materialId: String(foto.materialId),
-      nombre: foto.materialNombre,
-      url: urlFotoColor(foto.urlImagen),
+    .filter((version) => !quitadas.includes(String(version.id)))
+    .forEach((version) => porNombre.set(claveVersion(version.nombre), {
+      clave: claveVersion(version.nombre),
+      versionId: String(version.id),
+      nombre: version.nombre,
+      url: urlFotoColor(version.urlImagen),
       pendiente: false,
     }));
-  Object.keys(nuevas).forEach((id) => {
-    const material = materiales.find((m) => String(m.id) === id);
-    porId.set(id, {
-      materialId: id,
-      nombre: material?.nombre || porId.get(id)?.nombre || `Material ${id}`,
-      url: previas[id] || "",
+  Object.keys(nuevas).forEach((nombre) => {
+    const clave = claveVersion(nombre);
+    const guardada = porNombre.get(clave);
+    porNombre.set(clave, {
+      clave,
+      versionId: guardada?.versionId || "",
+      nombre: guardada?.nombre || nombre,
+      nombreNuevo: nombre,
+      url: previas[nombre] || "",
       pendiente: true,
     });
   });
-  return [...porId.values()].sort((a, b) =>
+  return [...porNombre.values()].sort((a, b) =>
     String(a.nombre).localeCompare(String(b.nombre), "es", { sensitivity: "base" }));
 }

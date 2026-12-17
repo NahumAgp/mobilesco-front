@@ -7,7 +7,7 @@ import { obtenerFamiliaPorId } from "../../../../../familias/services/familias.j
 import { obtenerLineaProductoPorId } from "../../../../../lineas-producto/services/lineaProducto.js";
 import SearchableSelect from "../../../../../../components/ui/SearchableSelect.jsx";
 import { SimpleDraftModal, crearRefBorrador } from "../WizardDraftModal.jsx";
-import { fondoColor, fotoColorEnMaterial } from "../../../../../../utils/fondoColor.js";
+import { fondoColor, fotoColorVersion } from "../../../../../../utils/fondoColor.js";
 
 const getLista = (respuesta) => {
   if (Array.isArray(respuesta)) return respuesta;
@@ -884,7 +884,8 @@ export default function VariantesStep({
             colorNombre: color.nombre || "",
             colorCodigo: color.codigo || "",
             colorHex: color.hex || "",
-            colorImagen: fotoColorEnMaterial(color, material.id),
+            // Sin versión elegida el producto va en color sólido.
+            colorImagen: fotoColorVersion(color, existente?.colorVersion),
             sku,
             descripcionCorta: existente?.descripcionCorta || data?.modelo?.descripcionCorta || "",
             pesoVolumetrico: existente?.pesoVolumetrico ?? "",

@@ -133,13 +133,10 @@ export const complementosDeProductos = (productos = []) => {
 
 export const materialDeProducto = (producto) => idDe(producto, "materialId", "id_material");
 
-/** Clave de la foto de un color en un material (BLANCO en FORMAICA). */
-export const claveFotoColorMaterial = (color, material) => `${color?.key}|${material?.key}`;
-
 /**
- * Todas las combinaciones de lo seleccionado. `versionDe(material, color)` da la versión del color
- * (el material de cuya foto sale: BLANCO formaica en un producto de polipropileno); sin ella, el
- * del producto. Queda en `colorMaterial`. Si llega `coloresPorMaterial` ({ [materialKey]: [color] }),
+ * Todas las combinaciones de lo seleccionado. `versionDe(material, color)` da el nombre de la
+ * versión del color que lleva ("FORMAICA", "Tela lisa"…); sin ella, color sólido. Queda en
+ * `colorVersion`. Si llega `coloresPorMaterial` ({ [materialKey]: [color] }),
  * cada material se combina sólo con sus colores (FORMAICA con los blancos de formaica,
  * POLIPROPILENO con los suyos); si no, todos los materiales con `colores`. Cada grupo de complemento ({ tipo, modelos, colores })
  * multiplica las combinaciones por sus modelos × colores. Las que el modelo ya tiene se marcan
@@ -182,7 +179,7 @@ export const construirCombinaciones = ({
             categoria,
             material,
             color,
-            colorMaterial: versionDe?.(material, color) || material,
+            colorVersion: versionDe?.(material, color) || undefined,
             complementos,
             nombre: nombreProducto(modeloNombre, categoria, material, color, complementos),
             existe: (conIds && existentes.has(firma))
@@ -222,10 +219,9 @@ export const construirSolicitud = ({
   const materialesUsados = new Map();
   const coloresUsados = new Map();
   const complementosUsados = new Map();
-  seleccionadas.forEach(({ categoria, material, colorMaterial, color, complementos = [] }) => {
+  seleccionadas.forEach(({ categoria, material, color, complementos = [] }) => {
     categoriasUsadas.set(categoria.key, categoria);
     materialesUsados.set(material.key, material);
-    if (colorMaterial) materialesUsados.set(colorMaterial.key, colorMaterial);
     coloresUsados.set(color.key, color);
     complementos.forEach((item) => {
       complementosUsados.set(item.modelo.key, item.modelo);
@@ -296,11 +292,9 @@ export const construirSolicitud = ({
         nombre: borrador.nombre,
         descripcion: borrador.descripcion || undefined
       })),
-    variantes: seleccionadas.map(({ key, categoria, material, colorMaterial, color, complementos = [], nombre }) => {
+    variantes: seleccionadas.map(({ key, categoria, material, colorVersion, color, complementos = [], nombre }) => {
       const materialRef = idOReferencia(material);
       const colorRef = idOReferencia(color);
-      // La versión del color sólo se manda si es de otro material.
-      const versionRef = colorMaterial && colorMaterial.key !== material.key ? idOReferencia(colorMaterial) : {};
       return {
         clientRef: key,
         nombre,
@@ -315,8 +309,8 @@ export const construirSolicitud = ({
         materialRef: materialRef.ref,
         colorId: colorRef.id,
         colorRef: colorRef.ref,
-        colorMaterialId: versionRef.id,
-        colorMaterialRef: versionRef.ref,
+        // Versión del color por su nombre; sin ella, color sólido.
+        colorVersion: colorVersion || undefined,
         complementos: complementos.map((item) => {
           const modeloRef = idOReferencia(item.modelo);
           const colorComplementoRef = idOReferencia(item.color);

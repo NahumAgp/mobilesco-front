@@ -16,11 +16,11 @@ const mocks = vi.hoisted(() => ({
   obtenerProductosPorModelo: vi.fn(),
   obtenerTiposComplemento: vi.fn(),
   obtenerComplementosActivos: vi.fn(),
-  subirFotoMaterialColor: vi.fn(),
+  subirVersionColor: vi.fn(),
   subirFotoColor: vi.fn(),
 }));
 vi.mock("../../../colores/services/colorGateway.js", () => ({
-  colorGateway: { subirFotoMaterialColor: mocks.subirFotoMaterialColor, subirFotoColor: mocks.subirFotoColor },
+  colorGateway: { subirVersionColor: mocks.subirVersionColor, subirFotoColor: mocks.subirFotoColor },
 }));
 vi.mock("../../../complementos-producto/services/complementos.js", () => ({
   obtenerTiposComplemento: mocks.obtenerTiposComplemento,
@@ -61,13 +61,30 @@ vi.mock("../ProductosCompletos/components/WizardDraftModal.jsx", async () => {
 
 import NuevoProductoPage from "./NuevoProductoPage.jsx";
 
-// Agrega el color en la caja de ese material: «Agregar color» y se elige de la cuadrícula.
-async function elegirColor(user, color, material) {
-  const caja = screen.getByRole("region", { name: `Colores para ${material}` });
-  await user.click(within(caja).getByRole("button", { name: "Agregar color" }));
-  const buscador = within(caja).getByRole("dialog", { name: `Agregar color a ${material}` });
-  await user.click(within(buscador).getByRole("button", { name: color }));
-  expect(within(caja).getByRole("group", { name: `${color} en ${material}` })).toBeInTheDocument();
+// Toca un color en el selector y, en su panel, elige el material (o «Color sólido»).
+async function marcarColor(user, selector, color, opcion = "Color sólido") {
+  await user.click(within(selector).getByRole("button", { name: new RegExp(`^${color}\\s?(nuevo)?$`) }));
+  const panel = within(selector).getByRole("group", { name: `Materiales de ${color}` });
+  const nombre = opcion === "Color sólido" ? `${color} en color sólido` : `${color} con foto de ${opcion}`;
+  await user.click(within(panel).getByRole("button", { name: nombre }));
+  expect(within(selector).queryByRole("group", { name: `Materiales de ${color}` })).not.toBeInTheDocument();
+}
+
+// El selector único va material por material: se marcan los colores y «Guardar» los deja abajo.
+async function elegirColores(user, colores, material) {
+  const selector = screen.getByRole("group", { name: `Selector de colores para ${material}` });
+  for (const color of colores) await marcarColor(user, selector, color);
+  await user.click(within(selector).getByRole("button", { name: "Guardar" }));
+  const renglon = screen.getByRole("region", { name: `Colores para ${material}` });
+  for (const color of colores) {
+    expect(within(renglon).getByRole("group", { name: `${color} en ${material}` })).toBeInTheDocument();
+  }
+}
+
+// «Editar» del renglón guardado vuelve a abrir el selector con ese material.
+async function editarColores(user, material) {
+  await user.click(screen.getByRole("button", { name: `Editar colores de ${material}` }));
+  return screen.getByRole("group", { name: `Selector de colores para ${material}` });
 }
 
 function Destino() {
@@ -125,7 +142,7 @@ describe("asistente de nuevo producto", () => {
     await user.click(screen.getByRole("button", { name: /Siguiente/ }));
 
     await screen.findByRole("region", { name: "Colores" });
-    await elegirColor(user, "Azul", "Metal");
+    await elegirColores(user, ["Azul"], "Metal");
     await user.click(screen.getByLabelText("Lleva paleta"));
     await user.click(screen.getByRole("button", { name: /Siguiente/ }));
     expect(screen.getByText(/Elige al menos un modelo y un color de paleta/)).toBeInTheDocument();
@@ -191,11 +208,13 @@ describe("asistente de nuevo producto", () => {
       await user.click(screen.getByRole("button", { name: "Guardar borrador" }));
     }
     await user.click(within(screen.getByRole("region", { name: "Materiales" })).getByRole("button", { name: /Metal/ }));
-    const cajaMetal = screen.getByRole("region", { name: "Colores para Metal" });
-    await user.click(within(cajaMetal).getByRole("button", { name: "Agregar color" }));
-    expect(within(cajaMetal).queryByRole("button", { name: /Viejo/ })).not.toBeInTheDocument();
-    await elegirColor(user, "Negro", "Metal");
-    await elegirColor(user, "Azul", "Metal");
+    // Un material sin colores no deja avanzar.
+    await user.click(screen.getByRole("button", { name: /Siguiente/ }));
+    expect(screen.getByText(/Agrega al menos un color a Metal/)).toBeInTheDocument();
+    const selector = screen.getByRole("group", { name: "Selector de colores para Metal" });
+    expect(within(selector).queryByRole("button", { name: /Viejo/ })).not.toBeInTheDocument();
+    expect(within(selector).getByRole("button", { name: "Guardar" })).toBeDisabled();
+    await elegirColores(user, ["Negro", "Azul"], "Metal");
 
     expect(screen.getByTestId("total-a-crear")).toHaveTextContent("4 productos");
     await user.click(screen.getByRole("checkbox", { name: "Crear SILLA NOVA EJECUTIVA METAL AZUL" }));
@@ -221,7 +240,7 @@ describe("asistente de nuevo producto", () => {
     globalThis.URL.revokeObjectURL = vi.fn();
     mocks.obtenerMaterialesActivos.mockResolvedValue([{ id: 8, nombre: "FORMAICA" }, { id: 5, nombre: "POLIPROPILENO" }]);
     mocks.obtenerColores.mockResolvedValue([
-      { id: 25, nombre: "BLANCO", hex: "#F2F2F2", imagenesPorMaterial: [{ materialId: 8, materialNombre: "FORMAICA", urlImagen: "/uploads/colores/25/f.jpg" }] },
+      { id: 25, nombre: "BLANCO", hex: "#F2F2F2", versiones: [{ id: 3, nombre: "FORMAICA", urlImagen: "/uploads/colores/25/f.jpg" }] },
       { id: 6, nombre: "AZUL", hex: "#3358AE" },
     ]);
     // Al crear, el servidor devuelve los ids del color nuevo (GRIS = 40) en sus productos.
@@ -232,7 +251,7 @@ describe("asistente de nuevo producto", () => {
         producto: { id: 1, materialId: variante.materialId, colorId: variante.colorId ?? 40 },
       })),
     }));
-    mocks.subirFotoMaterialColor.mockResolvedValue({});
+    mocks.subirVersionColor.mockResolvedValue({});
     mocks.subirFotoColor.mockResolvedValue({});
     renderPagina();
 
@@ -251,35 +270,73 @@ describe("asistente de nuevo producto", () => {
     await user.click(within(materiales).getByRole("button", { name: /FORMAICA/ }));
     await user.click(within(materiales).getByRole("button", { name: /POLIPROPILENO/ }));
 
-    // Una caja de colores por material. Al marcar BLANCO en polipropileno salen sus fotos:
-    // la de FORMAICA (el color no siempre es del material del producto) o solo el color.
-    const formaica = screen.getByRole("region", { name: "Colores para FORMAICA" });
-    const polipropileno = screen.getByRole("region", { name: "Colores para POLIPROPILENO" });
-    await elegirColor(user, "BLANCO", "FORMAICA");
-    await elegirColor(user, "AZUL", "FORMAICA");
-    await elegirColor(user, "BLANCO", "POLIPROPILENO");
-    // BLANCO tiene foto en FORMAICA: debajo de su muestra se elige cuál foto lleva en polipropileno.
-    const fotoBlanco = within(polipropileno).getByLabelText("Foto de BLANCO en POLIPROPILENO");
-    expect(fotoBlanco).toHaveDisplayValue("Solo color");
-    await user.selectOptions(fotoBlanco, "FORMAICA");
-    expect(fotoBlanco).toHaveDisplayValue("FORMAICA");
-    expect(within(polipropileno).queryByText("Subir foto")).not.toBeInTheDocument();
-    // AZUL no tiene fotos: no hay nada que elegir.
-    expect(within(formaica).queryByLabelText("Foto de AZUL en FORMAICA")).not.toBeInTheDocument();
+    // Un solo selector: primero FORMAICA; al guardar pasa a POLIPROPILENO.
+    // Al tocar un color se abre su panel (uno a la vez) con sus materiales (versiones con nombre
+    // libre) y «Color sólido»; al elegir se cierra.
+    const selectorFormaica0 = screen.getByRole("group", { name: "Selector de colores para FORMAICA" });
+    await user.click(within(selectorFormaica0).getByRole("button", { name: /^BLANCO/ }));
+    const materialesBlanco = within(selectorFormaica0).getByRole("group", { name: "Materiales de BLANCO" });
+    expect(within(materialesBlanco).getByRole("button", { name: "BLANCO en color sólido" })).toBeInTheDocument();
+    await user.click(within(materialesBlanco).getByRole("button", { name: "BLANCO con foto de FORMAICA" }));
+    expect(within(selectorFormaica0).getByRole("button", { name: /^BLANCO/ })).toHaveAttribute("aria-pressed", "true");
+    expect(within(selectorFormaica0).queryByRole("group", { name: "Materiales de BLANCO" })).not.toBeInTheDocument();
 
-    // Color nuevo GRIS desde la caja de polipropileno, completo: hex, foto general y foto en polipropileno.
-    await user.click(within(polipropileno).getByRole("button", { name: "+ Nuevo color" }));
+    // AZUL no tiene fotos: «+ Material» abre el registro; el nombre es texto libre, no del catálogo.
+    await user.click(within(selectorFormaica0).getByRole("button", { name: /^AZUL/ }));
+    const materialesAzul = within(selectorFormaica0).getByRole("group", { name: "Materiales de AZUL" });
+    expect(within(materialesAzul).getByRole("button", { name: "AZUL en color sólido" })).toBeInTheDocument();
+    await user.click(within(materialesAzul).getByRole("button", { name: "Agregar material a AZUL" }));
+    const registro = screen.getByRole("dialog", { name: "Agregar material a AZUL" });
+    expect(within(registro).queryByRole("combobox")).not.toBeInTheDocument();
+    await user.type(within(registro).getByLabelText("Nombre *"), "  Tela   lisa ");
+    await user.upload(within(registro).getByLabelText("Foto de AZUL en el material"), new File(["a"], "azul.jpg", { type: "image/jpeg" }));
+    await user.click(within(registro).getByRole("button", { name: "Guardar material" }));
+    expect(within(selectorFormaica0).getByRole("button", { name: /^AZUL/ })).toHaveAttribute("aria-pressed", "true");
+    await user.click(within(selectorFormaica0).getByRole("button", { name: "Guardar" }));
+    expect(screen.queryByRole("group", { name: "Selector de colores para FORMAICA" })).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Foto de AZUL en FORMAICA")).toHaveTextContent("TEL");
+
+    // En POLIPROPILENO, BLANCO ofrece «Color sólido» o su foto de FORMAICA: se elige FORMAICA.
+    const selectorPoli0 = screen.getByRole("group", { name: "Selector de colores para POLIPROPILENO" });
+    await marcarColor(user, selectorPoli0, "BLANCO", "FORMAICA");
+    await user.click(within(selectorPoli0).getByRole("button", { name: "Guardar" }));
+    // Con todos los materiales completos el selector se oculta.
+    expect(screen.queryByRole("group", { name: /Selector de colores/ })).not.toBeInTheDocument();
+    // En el renglón se ven las 3 primeras letras de la versión.
+    expect(screen.getByLabelText("Foto de BLANCO en POLIPROPILENO")).toHaveTextContent("FOR");
+    // La «x» de cada color guardado lo quita; si el material se queda sin colores, vuelve el selector.
+    await user.click(screen.getByRole("button", { name: "Quitar BLANCO de POLIPROPILENO" }));
+    expect(screen.getByRole("group", { name: "Selector de colores para POLIPROPILENO" })).toBeInTheDocument();
+    await marcarColor(user, screen.getByRole("group", { name: "Selector de colores para POLIPROPILENO" }), "BLANCO", "FORMAICA");
+    await user.click(within(screen.getByRole("group", { name: "Selector de colores para POLIPROPILENO" })).getByRole("button", { name: "Guardar" }));
+
+    // Color nuevo GRIS desde el selector de polipropileno: su renglón trae el nombre del material
+    // del producto y lleva esa versión en polipropileno.
+    const selectorPoli = await editarColores(user, "POLIPROPILENO");
+    await user.click(within(selectorPoli).getByRole("button", { name: "+ Nuevo color" }));
     const modal = screen.getByRole("dialog", { name: "Nuevo color" });
     await user.type(within(modal).getByLabelText("Nombre *"), "Gris");
-    await user.upload(within(modal).getByLabelText("Foto general del color"), new File(["g"], "general.jpg", { type: "image/jpeg" }));
+    expect(within(modal).getByLabelText("Nombre del material 2")).toHaveValue("POLIPROPILENO");
     await user.upload(within(modal).getByLabelText("Foto en POLIPROPILENO"), new File(["y"], "gris.jpg", { type: "image/jpeg" }));
-    expect(within(modal).getByLabelText("Usar en POLIPROPILENO")).toBeChecked();
-    expect(within(modal).getByLabelText("Usar en FORMAICA")).not.toBeChecked();
+    // Un material más con nombre libre.
+    await user.click(within(modal).getByRole("button", { name: "+ Agregar material" }));
+    await user.type(within(modal).getByLabelText("Nombre del material 3"), "Mate");
+    await user.upload(within(modal).getByLabelText("Foto en Mate"), new File(["m"], "mate.jpg", { type: "image/jpeg" }));
+    // Sin foto general ni interruptores «Usar en…»: el color va al material del selector.
+    expect(within(modal).queryByLabelText("Foto general del color")).not.toBeInTheDocument();
+    expect(within(modal).queryByLabelText(/Usar en/)).not.toBeInTheDocument();
     await user.click(within(modal).getByRole("button", { name: "Guardar color" }));
+    // El color nuevo queda marcado en el selector.
+    expect(within(selectorPoli).getByRole("button", { name: /^GRIS\s?(nuevo)?$/ })).toHaveAttribute("aria-pressed", "true");
+    await user.click(within(selectorPoli).getByRole("button", { name: "Guardar" }));
+    const polipropileno = screen.getByRole("region", { name: "Colores para POLIPROPILENO" });
+    expect(within(polipropileno).getByLabelText("Foto de GRIS en POLIPROPILENO")).toHaveTextContent("POL");
     expect(within(polipropileno).getByRole("group", { name: "GRIS en POLIPROPILENO" })).toBeInTheDocument();
-    // GRIS también en FORMAICA, con la foto de polipropileno.
-    await elegirColor(user, "GRIS", "FORMAICA");
-    await user.selectOptions(within(formaica).getByLabelText("Foto de GRIS en FORMAICA"), "POLIPROPILENO");
+    expect(within(polipropileno).getByRole("group", { name: "BLANCO en POLIPROPILENO" })).toBeInTheDocument();
+    // GRIS también en FORMAICA, con su foto de polipropileno.
+    const selectorFormaica = await editarColores(user, "FORMAICA");
+    await marcarColor(user, selectorFormaica, "GRIS", "POLIPROPILENO");
+    await user.click(within(selectorFormaica).getByRole("button", { name: "Guardar" }));
 
     // 2 niveles × (3 colores en formaica + 2 en polipropileno); nada de AZUL en polipropileno.
     expect(screen.getByTestId("total-a-crear")).toHaveTextContent("10 productos");
@@ -288,23 +345,26 @@ describe("asistente de nuevo producto", () => {
 
     await user.click(screen.getByRole("button", { name: /Siguiente/ }));
     await user.click(screen.getByRole("button", { name: /Siguiente/ }));
-    expect(screen.getByText(/foto de GRIS en POLIPROPILENO/)).toBeInTheDocument();
-    expect(screen.getByText(/foto general de GRIS/)).toBeInTheDocument();
+    expect(screen.getByText(/foto POLIPROPILENO de GRIS/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Crear 10 productos" }));
 
     const solicitud = mocks.crearProductoCompleto.mock.calls[0][0];
     expect(solicitud.colores).toEqual([expect.objectContaining({ nombre: "GRIS" })]);
     const grisFormaica = solicitud.variantes.find((variante) => variante.nombre === "MESA BINARIA MAESTRO PRIMARIA FORMAICA GRIS");
-    expect(grisFormaica).toEqual(expect.objectContaining({ materialId: 8, colorMaterialId: 5 }));
+    expect(grisFormaica).toEqual(expect.objectContaining({ materialId: 8, colorVersion: "POLIPROPILENO" }));
     const blancoFormaica = solicitud.variantes.find((variante) => variante.nombre === "MESA BINARIA MAESTRO PRIMARIA FORMAICA BLANCO");
-    expect(blancoFormaica.colorMaterialId).toBeUndefined();
+    expect(blancoFormaica.colorVersion).toBe("FORMAICA");
+    const azulFormaica = solicitud.variantes.find((variante) => variante.nombre === "MESA BINARIA MAESTRO PRIMARIA FORMAICA AZUL");
+    expect(azulFormaica.colorVersion).toBe("Tela lisa");
     await screen.findByText(/ficha \/modelos\/31 Se crearon 10 productos/);
-    // Las fotos del color nuevo GRIS (40): la general y la de POLIPROPILENO (5).
-    expect(mocks.subirFotoMaterialColor).toHaveBeenCalledTimes(1);
-    expect(mocks.subirFotoMaterialColor).toHaveBeenCalledWith(40, 5, expect.any(File));
-    expect(mocks.subirFotoColor).toHaveBeenCalledWith(40, expect.any(File));
+    // AZUL (6) «Tela lisa», agregada desde el selector, y las dos del color nuevo GRIS (40).
+    expect(mocks.subirVersionColor).toHaveBeenCalledTimes(3);
+    expect(mocks.subirVersionColor).toHaveBeenCalledWith(6, "Tela lisa", expect.any(File));
+    expect(mocks.subirVersionColor).toHaveBeenCalledWith(40, "POLIPROPILENO", expect.any(File));
+    expect(mocks.subirVersionColor).toHaveBeenCalledWith(40, "Mate", expect.any(File));
+    expect(mocks.subirFotoColor).not.toHaveBeenCalled();
     const blancoPolipropileno = solicitud.variantes.find((variante) => variante.nombre === "MESA BINARIA MAESTRO PRIMARIA POLIPROPILENO BLANCO");
-    expect(blancoPolipropileno.colorMaterialId).toBe(8);
+    expect(blancoPolipropileno.colorVersion).toBe("FORMAICA");
   }, 30000);
 
   it("encuentra la familia sin acentos y recarga la lista al pedir una nueva", async () => {
@@ -356,8 +416,7 @@ describe("asistente de nuevo producto", () => {
     await user.click(screen.getByRole("button", { name: /Siguiente/ }));
 
     await screen.findByRole("region", { name: "Colores" });
-    await elegirColor(user, "Negro", "Metal");
-    await elegirColor(user, "Azul", "Metal");
+    await elegirColores(user, ["Negro", "Azul"], "Metal");
 
     expect(screen.getByText("Ya existe")).toBeInTheDocument();
     expect(screen.getByTestId("total-a-crear")).toHaveTextContent("1 producto");
